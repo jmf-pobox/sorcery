@@ -59,9 +59,7 @@ key() {
     expect_screen "$next"
 }
 
-leave_game() {
-    key "$1:dialog" Escape
-    key MAINMENU Return
+quit_from_menu() {
     key MAINMENU:dialog Escape
     xdotool key Return
     timeout 20 tail --pid="$pid" -f /dev/null
@@ -69,6 +67,14 @@ leave_game() {
     pid=
 }
 
+leave_game() {
+    key "$1:dialog" Escape
+    key MAINMENU Return
+    quit_from_menu
+}
+
+# shellcheck source=nix/journeys.sh
+source nix/journeys.sh
 start
 capture mainmenu
 if [[ $mode == gameplay ]]; then
@@ -94,16 +100,26 @@ if [[ $mode == gameplay ]]; then
         xdotool mousemove 0 0
         expect_screen "${entry%:*}"
         capture "${entry%:*}"
+        case $entry in
+            INN:*) stay_at_inn ;;
+            SHOP:*) buy_and_sell ;;
+        esac
         if [[ $entry != EDGEOFTOWN:* ]]; then key CASTLE Escape; fi
+        if [[ $entry == SHOP:* ]]; then
+            transfer_item
+            rotate_party
+        fi
     done
     key TRAINING Return
     capture training
+    create_character
     key EDGEOFTOWN Escape
     leave_game EDGEOFTOWN
     test -s "$work/sav/game.json"
     start
     key CASTLE Down Return
     capture continued
+    check_roster continued
 fi
 # Normal SDL shutdown flushes GCC's counters and detects teardown failures.
 leave_game CASTLE
@@ -130,9 +146,11 @@ if [[ $mode == gameplay ]]; then
     key AUTOMAP m
     capture automap
     key ENGINE Escape
+    explore_maze
     key ENGINE:dialog Escape
     capture camp
     key CASTLE Down Down Down Return
     leave_game CASTLE
+    browse_reference
 fi
 echo "Passed $mode. Screenshots and screen trace: $out"

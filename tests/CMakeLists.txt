@@ -19,7 +19,7 @@ target_link_libraries(sorcery_menu_tests PRIVATE dear_imgui)
 add_test(NAME menu_keyboard_navigation COMMAND sorcery_menu_tests)
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
-add_executable(sorcery_save_tests save_restore.cpp)
+add_executable(sorcery_save_tests save_restore.cpp campaign.cpp)
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})
@@ -30,6 +30,9 @@ add_dependencies(sorcery_save_tests sorcery)
 add_test(NAME saved_game_runtime_restoration
     COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(saved_game_runtime_restoration PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+add_test(NAME campaign_progression COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" campaign)
+set_tests_properties(campaign_progression PROPERTIES LABELS "integration;campaign"
+    ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1")
 
 set_tests_properties(enum_resource_compatibility PROPERTIES LABELS "unit;compatibility")
 set_tests_properties(menu_keyboard_navigation PROPERTIES LABELS "component;input")
