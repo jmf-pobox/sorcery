@@ -2,6 +2,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 out=build/nix
 read -ra flags <<< "$SORCERY_CMAKE_FLAGS"
+flags+=(-DSORCERY_GUI_PROBES=ON)
 
 configure() {
     cmake -S . -B "$1" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSORCERY_BUILD_TESTS=ON \
@@ -22,7 +23,8 @@ build() {
 test_game() {
     local registered name
     registered=$(ctest --test-dir "$out" -N)
-    for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration dice_notation; do
+    for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration \
+        dice_notation character_rules inventory_rules expedition_state save_file_integrity; do
         if ! grep -q ": $name$" <<< "$registered"; then
             echo "Missing required test: $name" >&2
             exit 1
@@ -37,6 +39,8 @@ coverage() {
     build
     find "$out" -name '*.gcda' -delete
     test_game
+    smoke gameplay
+    test -s "$out/CMakeFiles/sorcery.dir/src/sorcery.cpp.gcda"
     local reports=$out/reports
     mkdir -p "$reports"
     gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches --exclude-unreachable-branches \
@@ -53,7 +57,7 @@ lint() {
 
 smoke() {
     xvfb-run -a -s '-screen 0 1440x900x24' env SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
-        __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 bash nix/smoke.sh "$out"
+        __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 bash nix/smoke.sh "$out" "${1:-smoke}"
 }
 
 case ${1:-verify} in
@@ -64,7 +68,7 @@ case ${1:-verify} in
     index) configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON ;;
     lint) shift; lint "$@" ;;
     play) build; shift; exec "$out/dist/sorcery" "$@" ;;
-    smoke) build; smoke ;;
+    smoke|gameplay) build; smoke "$1" ;;
     verify)
         build
         test_game

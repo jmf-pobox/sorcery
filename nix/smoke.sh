@@ -13,29 +13,90 @@ trap cleanup EXIT
 cp -r "$out/dist/sorcery" cfg dat "$work/"
 mkdir -p "$work/sav/characters" "$work/sav/states"
 ln -s "$PWD/$out/dist/"{doc,gfx,sfx,vfx} "$work/"
-"$work/sorcery" > "$out/smoke.log" 2>&1 &
-pid=$!
-window=$(timeout 20 xdotool search --onlyvisible --sync --name '^Sorcery$')
-xdotool windowfocus "$window"
+log=$out/smoke.log
+mode=${2:-smoke}
+: > "$log"
 
-# FFmpeg keeps the active screen's music file open even with SDL dummy audio.
 capture() {
-    local deadline=$((SECONDS + 20))
-    until readlink /proc/"$pid"/fd/* | grep -q "/$1.mp3$"; do
-        if ! kill -0 "$pid" || (( SECONDS >= deadline )); then
-            echo "Did not reach $1; see $out/smoke.log" >&2
-            exit 1
-        fi
-        sleep 0.2
-    done
-    sleep 2 # Let the fade and resource loading finish before capturing.
     magick import -window "$window" "$out/$1.png"
     test "$(magick identify -format '%k' "$out/$1.png")" -gt 100
 }
+
+expect_screen() {
+    local deadline=$((SECONDS + 20))
+    until [[ $(awk '/^FRAME / {screen=$2} END {print screen}' "$log") == "$1" ]]; do
+        if ! kill -0 "$pid" || (( SECONDS >= deadline )); then
+            echo "Did not reach $1; see $log" >&2
+            tail -15 "$log" >&2
+            capture failure || true
+            exit 1
+        fi
+        sleep 0.1
+    done
+    # Module::_fade consumes input for 500 ms after the first presented frame.
+    if [[ $1 == MAINMENU || $1 == CASTLE ]]; then sleep 1.6; else sleep 0.8; fi
+    if [[ $(awk '/^FRAME / {screen=$2} END {print screen}' "$log") != "$1" ]]; then
+        echo "Left $1 before input; see $log" >&2
+        capture failure || true
+        exit 1
+    fi
+}
+
+start() {
+    echo 'FRAME START' >> "$log"
+    SORCERY_TEST_SESSION=1 "$work/sorcery" >> "$log" 2>&1 &
+    pid=$!
+    window=$(timeout 20 xdotool search --onlyvisible --sync --name '^Sorcery$')
+    xdotool windowfocus "$window"
+    xdotool mousemove 0 0
+    expect_screen MAINMENU
+}
+
+key() {
+    local next=$1
+    shift
+    xdotool key --delay 160 "$@"
+    expect_screen "$next"
+}
+
+leave_game() {
+    key "$1:dialog" Escape
+    key MAINMENU Return
+    key MAINMENU:dialog Escape
+    xdotool key Return
+    timeout 20 tail --pid="$pid" -f /dev/null
+    wait "$pid"
+    pid=
+}
+
+start
 capture mainmenu
-xdotool key Return
-sleep 1
-xdotool key Return
+key MAINMENU:dialog Return
+capture confirm
+key CASTLE Return
 capture town
 test -s "$work/sav/characters/1.json"
+if [[ $mode == gameplay ]]; then
+    key TAVERN Return
+    capture tavern
+    key CASTLE Escape
+    # Exercise mouse selection followed by keyboard navigation on the stock 1028x600 layout.
+    for entry in INN:219 SHOP:240 TEMPLE:261 EDGEOFTOWN:282; do
+        xdotool mousemove --window "$window" 510 "${entry#*:}" sleep 0.3 click 1
+        xdotool mousemove 0 0
+        expect_screen "${entry%:*}"
+        capture "${entry%:*}"
+        if [[ $entry != EDGEOFTOWN:* ]]; then key CASTLE Escape; fi
+    done
+    key TRAINING Return
+    capture training
+    key EDGEOFTOWN Escape
+    leave_game EDGEOFTOWN
+    test -s "$work/sav/game.json"
+    start
+    key CASTLE Down Return
+    capture continued
+fi
+# Normal SDL shutdown flushes GCC's counters and detects teardown failures.
+leave_game CASTLE
 echo "New game reached the castle. Screenshots: $out/{mainmenu,town}.png"

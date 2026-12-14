@@ -288,6 +288,22 @@ auto Sorcery::UI::close_all_popups() -> void {
 	popup_manager->reset();
 }
 
+#ifdef SORCERY_GUI_PROBES
+namespace {
+auto trace_frame(Sorcery::Enums::Screen screen, bool popup) -> void {
+	static const bool enabled{std::getenv("SORCERY_TEST_SESSION") != nullptr};
+	if (!enabled)
+		return;
+	static auto previous = std::pair{Sorcery::Enums::Screen::NONE, false};
+	const auto current = std::pair{screen, popup};
+	if (previous != current) {
+		std::cerr << "FRAME " << Sorcery::enum_name(screen) << (popup ? ":dialog" : "") << '\n';
+		previous = current;
+	}
+}
+}
+#endif
+
 // TODO: Don't move this for now
 auto Sorcery::UI::display_engine() -> void {
 
@@ -341,6 +357,9 @@ auto Sorcery::UI::display_engine() -> void {
 	ImGui::Render();
 
 	_ctx.display->present(ImGui::GetDrawData());
+#ifdef SORCERY_GUI_PROBES
+	trace_frame(Enums::Screen::ENGINE, popup_manager->active());
+#endif
 }
 
 auto Sorcery::UI::display_screen(const Enums::Screen screen, const std::any &payload) -> void {
@@ -364,6 +383,9 @@ auto Sorcery::UI::display_screen(const Enums::Screen screen, const std::any &pay
 	ImGui::Render();
 
 	_ctx.display->present(ImGui::GetDrawData());
+#ifdef SORCERY_GUI_PROBES
+	trace_frame(screen, popup_manager->active());
+#endif
 }
 
 // Preset all the (transparent) windows we will need (this should be called before anything else is drawn to the screen

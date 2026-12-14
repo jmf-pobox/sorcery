@@ -47,7 +47,7 @@
 
       apps.${system} = lib.genAttrs [
         "build" "test" "verify" "play" "lint" "index" "smoke"
-        "unit" "component" "integration" "coverage"
+        "unit" "component" "integration" "coverage" "gameplay"
       ] app;
 
       checks.${system}.sorcery = gcc16Stdenv.mkDerivation {
