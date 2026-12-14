@@ -1,0 +1,77 @@
+name: Sorcery macOS
+on:
+  pull_request:
+  push:
+    branches: [master, ci/macos]
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Optional branch or SHA in this fork to build with its own tests
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}-${{ inputs.source_ref || github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          lfs: true
+          persist-credentials: false
+      - name: Check toolchain and artwork
+        run: |
+          git log -1 --oneline
+          git lfs fsck
+          xcodebuild -version
+          xcrun clang++ --version
+          brew install cmake ninja pkgconf sdl2 freetype glm glew jsoncpp ffmpeg catch2
+      - name: Configure Apple Clang and portable enums
+        run: |
+          options=()
+          if grep -q 'option(SORCERY_RULE_TESTS' tests/CMakeLists.txt; then
+            options+=(-DSORCERY_RULE_TESTS=ON)
+          fi
+          cmake -S . -B build/macos -G Ninja \
+            -DCMAKE_CXX_COMPILER="$(xcrun --find clang++)" \
+            -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
+            -DSORCERY_PORTABLE_ENUMS=ON -DSORCERY_BUILD_TESTS=ON "${options[@]}"
+      - name: Build game and tests
+        run: cmake --build build/macos --parallel 3
+      - name: Run native tests
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          ctest --test-dir build/macos --no-tests=error --output-on-failure --output-junit results.xml
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          tests = ET.parse('build/macos/results.xml').findall('testcase')
+          expected = {'enum_resource_compatibility', 'preserve_saves_on_rebuild',
+                      'menu_keyboard_navigation', 'saved_game_runtime_restoration'}
+          if not os.environ['SOURCE_REF'] or 'SORCERY_RULE_TESTS:BOOL=ON' in open('build/macos/CMakeCache.txt').read():
+              expected.update({'campaign_progression', 'dice_notation', 'character_rules', 'inventory_rules',
+                               'expedition_state', 'save_file_integrity', 'state_reliability'})
+          missing = expected - {t.get('name') for t in tests if t.find('skipped') is None}
+          if missing:
+              raise SystemExit(f'Missing or skipped: {sorted(missing)}')
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: macos-test-results
+          path: |
+            build/macos/results.xml
+            build/macos/Testing/Temporary/LastTest.log
+          retention-days: 14
