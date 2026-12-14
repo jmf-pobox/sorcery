@@ -96,4 +96,30 @@ TEST_CASE_METHOD(Scratch, "Roster changes persist independently and wipe preserv
 	REQUIRE(reopened.get_character_ids(id).empty());
 	REQUIRE(fs::exists(roster / "notes.txt"));
 }
+
+TEST_CASE_METHOD(Scratch, "Reject every truncated prefix without altering the damaged file", "[reliability]") {
+	Sorcery::SaveStore store{game, roster};
+	for (std::size_t length = 0; length < version_one.size(); ++length) {
+		CAPTURE(length);
+		const auto prefix = version_one.substr(0, length);
+		std::ofstream{game, std::ios::binary} << prefix;
+		REQUIRE_THROWS_AS(store.load_game_state(), std::runtime_error);
+		std::ifstream input{game, std::ios::binary};
+		const std::string bytes{std::istreambuf_iterator<char>{input}, {}};
+		REQUIRE(bytes == prefix);
+	}
+}
+
+TEST_CASE_METHOD(Scratch, "Repeated replacements retain only the latest payload", "[reliability]") {
+	Sorcery::SaveStore store{game, roster};
+	const auto id = store.create_game_state("cycle", "start");
+	for (int cycle = 1; cycle <= 50; ++cycle) {
+		CAPTURE(cycle);
+		const std::string data = std::to_string(cycle) + std::string(cycle % 2 ? 4096 : 1, 'x');
+		store.save_game_state(id, "cycle", data);
+		Sorcery::SaveStore reopened{game, roster};
+		REQUIRE(reopened.load_game_state().value().data == data);
+		REQUIRE_FALSE(fs::exists(game.string() + ".tmp"));
+	}
+}
 }

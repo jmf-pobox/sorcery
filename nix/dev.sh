@@ -24,7 +24,7 @@ test_game() {
     local registered name
     registered=$(ctest --test-dir "$out" -N)
     for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration \
-        dice_notation character_rules inventory_rules expedition_state save_file_integrity; do
+        dice_notation character_rules inventory_rules expedition_state save_file_integrity state_reliability; do
         if ! grep -q ": $name$" <<< "$registered"; then
             echo "Missing required test: $name" >&2
             exit 1
