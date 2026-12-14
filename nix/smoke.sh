@@ -114,7 +114,19 @@ if [[ $mode == gameplay ]]; then
     capture training
     create_character
     key EDGEOFTOWN Escape
-    leave_game EDGEOFTOWN
+    key CASTLE Escape
+    click 510 282 # Edge of Town
+    expect_screen EDGEOFTOWN
+    key EDGEOFTOWN F1
+    key EDGEOFTOWN Escape # Dismiss help without leaving town.
+    click 510 282 # Leave Game
+    expect_screen EDGEOFTOWN:dialog
+    key EDGEOFTOWN Escape # Cancel the confirmation.
+    click 510 282
+    expect_screen EDGEOFTOWN:dialog
+    click 435 318 # Yes
+    expect_screen MAINMENU
+    quit_from_menu
     test -s "$work/sav/game.json"
     start
     key CASTLE Down Return
