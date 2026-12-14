@@ -39,7 +39,7 @@ set_tests_properties(preserve_saves_on_rebuild saved_game_runtime_restoration
 option(SORCERY_RULE_TESTS "Build the Catch2 gameplay and persistence suites" OFF)
 if(SORCERY_RULE_TESTS)
     find_package(Catch2 3 CONFIG REQUIRED)
-    add_executable(sorcery_rules rules.cpp)
+    add_executable(sorcery_rules rules.cpp persistence.cpp)
     target_include_directories(sorcery_rules PRIVATE ../inc)
     # The game starts in core, but these tests enter through types. Rescan cyclic archives on Linux.
     target_link_libraries(sorcery_rules PRIVATE Catch2::Catch2WithMain
@@ -50,4 +50,6 @@ if(SORCERY_RULE_TESTS)
     add_test(NAME expedition_state COMMAND sorcery_rules "[expedition]")
     set_tests_properties(dice_notation character_rules inventory_rules PROPERTIES LABELS "unit;rules")
     set_tests_properties(expedition_state PROPERTIES LABELS "component;rules")
+    add_test(NAME save_file_integrity COMMAND sorcery_rules "[persistence]")
+    set_tests_properties(save_file_integrity PROPERTIES LABELS "integration;persistence")
 endif()
