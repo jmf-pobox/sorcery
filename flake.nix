@@ -47,7 +47,7 @@
       };
 
       apps.${system} = lib.genAttrs [
-        "build" "test" "verify" "play" "lint" "index" "smoke"
+        "build" "test" "verify" "play" "lint" "quality" "index" "smoke"
         "unit" "component" "integration" "coverage" "gameplay" "visual" "sanitize" "stress" "verify-all"
       ] app;
 
