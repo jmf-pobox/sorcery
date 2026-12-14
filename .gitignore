@@ -37,6 +37,7 @@ _deps
 # Binaries
 bin/*
 build/*
+/.direnv/
 build/dist/*
 dist/*
 obj/*

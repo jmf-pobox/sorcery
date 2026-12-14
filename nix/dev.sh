@@ -1,0 +1,62 @@
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+out=build/nix
+read -ra flags <<< "$SORCERY_CMAKE_FLAGS"
+
+configure() {
+    cmake -S . -B "$1" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSORCERY_BUILD_TESTS=ON \
+        "${flags[@]}" "${@:2}"
+}
+
+build() {
+    while IFS= read -r image; do
+        if [[ ! -s $image ]] || head -c 80 "$image" | grep -aq 'git-lfs.github.com/spec'; then
+            echo "Missing artwork: $image. Run git lfs pull." >&2
+            exit 1
+        fi
+    done < <(git ls-files 'gfx/*.tga')
+    configure "$out"
+    cmake --build "$out" -j "${CMAKE_BUILD_PARALLEL_LEVEL:-6}"
+}
+
+test_game() {
+    local registered name
+    registered=$(ctest --test-dir "$out" -N)
+    for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration; do
+        if ! grep -q ": $name$" <<< "$registered"; then
+            echo "Missing required test: $name" >&2
+            exit 1
+        fi
+    done
+    ctest --test-dir "$out" --output-on-failure --no-tests=error
+}
+
+lint() {
+    configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON
+    if (( $# == 0 )); then set -- src/display/ui/menunavigation.cpp src/types/meta.cpp; fi
+    clang-tidy -p "$out/index" --checks='-*,bugprone-use-after-move,performance-unnecessary-value-param,bugprone-dangling-handle' \
+        --header-filter='/(inc|src)/' "$@"
+}
+
+smoke() {
+    xvfb-run -a -s '-screen 0 1440x900x24' env SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
+        __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 bash nix/smoke.sh "$out"
+}
+
+case ${1:-verify} in
+    build) build ;;
+    test) build; test_game ;;
+    index) configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON ;;
+    lint) shift; lint "$@" ;;
+    play) build; shift; exec "$out/dist/sorcery" "$@" ;;
+    smoke) build; smoke ;;
+    verify)
+        build
+        test_game
+        ldd "$out/dist/sorcery" > "$out/libraries.txt"
+        if grep -E 'linuxbrew|not found' "$out/libraries.txt"; then exit 1; fi
+        lint
+        smoke
+        ;;
+    *) echo 'Usage: sorcery-dev {build|test|verify|index|lint|play|smoke}' >&2; exit 2 ;;
+esac
