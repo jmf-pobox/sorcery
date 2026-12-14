@@ -35,6 +35,7 @@
           (pkgs.writeShellScriptBin "sorcery-dev" (builtins.readFile ./nix/dev.sh))
         ];
         SORCERY_CMAKE_FLAGS = lib.concatStringsSep " " flags;
+        SORCERY_SDL3_LIB = "${lib.getLib pkgs.sdl3}/lib";
         shellHook = ''
           unset CPATH CPLUS_INCLUDE_PATH C_INCLUDE_PATH LIBRARY_PATH CMAKE_PREFIX_PATH
           export PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '/linuxbrew/' | paste -sd:)
@@ -47,7 +48,7 @@
 
       apps.${system} = lib.genAttrs [
         "build" "test" "verify" "play" "lint" "index" "smoke"
-        "unit" "component" "integration" "coverage" "gameplay"
+        "unit" "component" "integration" "coverage" "gameplay" "sanitize" "stress"
       ] app;
 
       checks.${system}.sorcery = gcc16Stdenv.mkDerivation {
