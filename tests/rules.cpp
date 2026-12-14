@@ -4,8 +4,10 @@
 #include "types/dice.hpp"
 #include "types/state.hpp"
 #include "types/world/level.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <random>
 
 using namespace Sorcery;
 
@@ -138,5 +140,32 @@ TEST_CASE("Movement remembers the previous square and light expires", "[expediti
 	for (const auto turns : {1, 0, 0}) {
 		state.pass_turn(1);
 		REQUIRE(state.get_lit_turns() == turns);
+	}
+}
+
+TEST_CASE("Randomized party edits preserve membership and bidirectional selection", "[reliability]") {
+	const auto seed = GENERATE(7u, 42u, 12345u);
+	std::mt19937 random{seed};
+	State state;
+	std::vector<unsigned int> roster;
+	for (unsigned int step = 1; step <= 500; ++step) {
+		CAPTURE(seed, step, roster);
+		if (roster.empty() || (roster.size() < 6 && random() % 2 == 0)) {
+			REQUIRE(state.add_character_to_party(step));
+			roster.push_back(step);
+		} else if (random() % 2 == 0) {
+			const auto index = random() % roster.size();
+			REQUIRE(state.remove_character_by_id(roster[index]));
+			roster.erase(roster.begin() + index);
+		} else {
+			std::shuffle(roster.begin(), roster.end(), random);
+			state.reorder_party(roster);
+		}
+		REQUIRE(state.get_party_characters() == roster);
+		for (const auto id : roster) {
+			const auto next = state.get_next_party_character(id);
+			REQUIRE(next);
+			REQUIRE(state.get_previous_party_character(*next) == id);
+		}
 	}
 }
