@@ -5,6 +5,11 @@ on:
     branches: [master, ci/macos]
   workflow_dispatch:
     inputs:
+      runner:
+        description: Mac architecture
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
       source_ref:
         description: Optional branch or SHA in this fork to build with its own tests
         required: false
@@ -14,12 +19,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ github.ref }}-${{ inputs.source_ref || github.event_name }}
+  group: macos-${{ github.ref }}-${{ inputs.source_ref || github.event_name }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   native:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
