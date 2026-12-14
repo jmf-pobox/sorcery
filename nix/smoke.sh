@@ -1,4 +1,4 @@
-# Run on sorcery-dev's private Xvfb display. Only the artwork and media are shared.
+# Native startup on macOS; interactive checks run on Linux's private Xvfb display.
 set -euo pipefail
 out=$1
 work=$(mktemp -d)
@@ -27,8 +27,11 @@ expect_screen() {
     until [[ $(awk '/^FRAME / {screen=$2} END {print screen}' "$log") == "$1" ]]; do
         if ! kill -0 "$pid" || (( SECONDS >= deadline )); then
             echo "Did not reach $1; see $log" >&2
+            if [[ $mode == startup ]]; then
+                echo 'Run the macOS startup check from an unlocked graphical session.' >&2
+            fi
             tail -15 "$log" >&2
-            capture failure || true
+            if [[ $mode != startup ]]; then capture failure || true; fi
             exit 1
         fi
         sleep 0.1
@@ -46,6 +49,7 @@ start() {
     echo 'FRAME START' >> "$log"
     SORCERY_TEST_SESSION=1 "$work/sorcery" "$@" >> "$log" 2>&1 &
     pid=$!
+    if [[ $mode == startup ]]; then return; fi
     window=$(timeout 20 xdotool search --onlyvisible --sync --name '^Sorcery$')
     xdotool windowfocus "$window"
     xdotool mousemove 0 0
@@ -72,6 +76,14 @@ leave_game() {
     key MAINMENU Return
     quit_from_menu
 }
+
+if [[ $mode == startup ]]; then
+    start
+    expect_screen MAINMENU
+    kill -0 "$pid"
+    echo 'Sorcery presented MAINMENU'
+    exit 0
+fi
 
 # shellcheck source=nix/journeys.sh
 source nix/journeys.sh

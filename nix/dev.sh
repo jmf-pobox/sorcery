@@ -3,6 +3,13 @@ cd "$(git rev-parse --show-toplevel)"
 out=build/nix
 read -ra flags <<< "$SORCERY_CMAKE_FLAGS"
 flags+=(-DSORCERY_GUI_PROBES=ON)
+if [[ $OSTYPE == darwin* ]]; then
+    case ${1:-verify} in
+        coverage|gameplay|visual|stress|verify-all)
+            echo "$1 requires the Linux X11 test environment" >&2
+            exit 2 ;;
+    esac
+fi
 
 configure() {
     cmake -S . -B "$1" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSORCERY_BUILD_TESTS=ON \
@@ -54,7 +61,9 @@ sanitize() {
     flags+=("-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -g1")
     build
     # ASan intercepts dlopen, bypassing SDL2-compat's own runpath.
-    export LD_LIBRARY_PATH="$SORCERY_SDL3_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    if [[ $OSTYPE != darwin* ]]; then
+        export LD_LIBRARY_PATH="$SORCERY_SDL3_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
     test_game
 }
 
@@ -94,6 +103,10 @@ quality() {
 }
 
 smoke() {
+    if [[ $OSTYPE == darwin* ]]; then
+        NSUnbufferedIO=YES SDL_AUDIODRIVER=dummy bash nix/smoke.sh "$out" startup
+        return
+    fi
     xvfb-run -a -s '-screen 0 1440x900x24' env SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
         __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 bash nix/smoke.sh "$out" "${1:-smoke}"
 }
@@ -121,8 +134,12 @@ case ${1:-verify} in
     verify)
         build
         test_game
-        ldd "$out/dist/sorcery" > "$out/libraries.txt"
-        if grep -E 'linuxbrew|not found' "$out/libraries.txt"; then exit 1; fi
+        if [[ $OSTYPE == darwin* ]]; then
+            otool -L "$out/dist/sorcery" > "$out/libraries.txt"
+        else
+            ldd "$out/dist/sorcery" > "$out/libraries.txt"
+        fi
+        if grep -E 'linuxbrew|/opt/homebrew/|/usr/local/|not found' "$out/libraries.txt"; then exit 1; fi
         lint
         smoke
         ;;

@@ -1,12 +1,16 @@
 {
-  description = "Sorcery Linux development and verification";
+  description = "Sorcery Linux and Apple Silicon development and verification";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = { self, nixpkgs }:
     let
-      system = "x86_64-linux";
+      systems = [ "x86_64-linux" "aarch64-darwin" ];
+      perSystem = system:
+      let
       pkgs = nixpkgs.legacyPackages.${system};
-      inherit (pkgs) lib gcc16Stdenv;
+      inherit (pkgs) lib;
+      darwin = pkgs.stdenv.hostPlatform.isDarwin;
+      stdenv = if darwin then pkgs.stdenv else pkgs.gcc16Stdenv;
       sources = import ./nix/sources.nix { inherit (pkgs) fetchzip; };
       # Nixpkgs' GLEW config sets a Windows import library on Linux. Use FindGLEW instead.
       flags = [
@@ -16,10 +20,14 @@
       ]
         ++ lib.mapAttrsToList (name: path: "-DFETCHCONTENT_SOURCE_DIR_${name}=${path}") sources;
       nativeBuildInputs = with pkgs; [ cmake ninja pkg-config ];
-      buildInputs = with pkgs; [ SDL2 libx11 libGL glew freetype glm jsoncpp libuuid elfutils ffmpeg_6 ];
+      buildInputs = with pkgs; [ SDL2 ] ++ lib.optionals (!darwin) [ libx11 libGL ]
+        ++ [ glew freetype glm jsoncpp ] ++ lib.optionals (!darwin) [ libuuid elfutils ] ++ [ ffmpeg_6 ]
+        # ComponentStore uses floating-point std::from_chars, available from macOS 26.
+        ++ lib.optionals darwin [ apple-sdk_26 (darwinMinVersionHook "26.0") ];
       tools = with pkgs; [
-        git git-lfs llvmPackages_22.clang-tools cppcheck include-what-you-use
-        gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov python3
+        git git-lfs llvmPackages_22.clang-tools cppcheck python3
+      ] ++ lib.optionals (!darwin) [
+        include-what-you-use gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov
       ];
       app = name: {
         type = "app";
@@ -29,14 +37,16 @@
         ''}";
       };
     in {
-      devShells.${system}.default = (pkgs.mkShell.override { stdenv = gcc16Stdenv; }) {
+      devShells.default = (pkgs.mkShell.override { inherit stdenv; }) {
         inherit buildInputs;
         nativeBuildInputs = nativeBuildInputs ++ tools ++ [
           (pkgs.writeShellScriptBin "sorcery-dev" (builtins.readFile ./nix/dev.sh))
         ];
         SORCERY_CMAKE_FLAGS = lib.concatStringsSep " " flags;
-        SORCERY_SDL3_LIB = "${lib.getLib pkgs.sdl3}/lib";
-        shellHook = ''
+        shellHook = if darwin then ''
+          export CC=clang CXX=clang++
+        '' else ''
+          export SORCERY_SDL3_LIB=${lib.getLib pkgs.sdl3}/lib
           unset CPATH CPLUS_INCLUDE_PATH C_INCLUDE_PATH LIBRARY_PATH CMAKE_PREFIX_PATH
           export PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '/linuxbrew/' | paste -sd:)
           export CC=gcc CXX=g++
@@ -46,12 +56,13 @@
         '';
       };
 
-      apps.${system} = lib.genAttrs [
-        "build" "test" "verify" "play" "lint" "quality" "index" "smoke"
-        "unit" "component" "integration" "coverage" "gameplay" "visual" "sanitize" "stress" "verify-all"
-      ] app;
+      apps = lib.genAttrs ([
+        "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke"
+      ] ++ lib.optionals (!darwin) [
+        "coverage" "gameplay" "visual" "stress" "verify-all"
+      ]) app;
 
-      checks.${system}.sorcery = gcc16Stdenv.mkDerivation {
+      checks.sorcery = stdenv.mkDerivation {
         name = "sorcery-tests";
         src = lib.fileset.toSource {
           root = ./.;
@@ -68,4 +79,6 @@
         installPhase = "touch $out";
       };
     };
+    in nixpkgs.lib.genAttrs [ "devShells" "apps" "checks" ]
+      (output: nixpkgs.lib.genAttrs systems (system: (perSystem system).${output}));
 }
