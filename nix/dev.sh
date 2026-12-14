@@ -22,13 +22,26 @@ build() {
 test_game() {
     local registered name
     registered=$(ctest --test-dir "$out" -N)
-    for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration; do
+    for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration dice_notation; do
         if ! grep -q ": $name$" <<< "$registered"; then
             echo "Missing required test: $name" >&2
             exit 1
         fi
     done
-    ctest --test-dir "$out" --output-on-failure --no-tests=error
+    ctest --test-dir "$out" --output-on-failure --no-tests=error "$@"
+}
+
+coverage() {
+    out=build/nix/coverage
+    flags+=("-DCMAKE_CXX_FLAGS=--coverage -fprofile-update=atomic -g1")
+    build
+    find "$out" -name '*.gcda' -delete
+    test_game
+    local reports=$out/reports
+    mkdir -p "$reports"
+    gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches --exclude-unreachable-branches \
+        --merge-mode-functions merge-use-line-min --print-summary --json-summary "$reports/summary.json" \
+        --lcov "$reports/coverage.info" --html-details "$reports/index.html" "$out"
 }
 
 lint() {
@@ -46,6 +59,8 @@ smoke() {
 case ${1:-verify} in
     build) build ;;
     test) build; test_game ;;
+    unit|component|integration) build; test_game -L "^$1$" ;;
+    coverage) coverage ;;
     index) configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON ;;
     lint) shift; lint "$@" ;;
     play) build; shift; exec "$out/dist/sorcery" "$@" ;;
