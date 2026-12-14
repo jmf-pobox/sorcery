@@ -30,3 +30,18 @@ add_dependencies(sorcery_save_tests sorcery)
 add_test(NAME saved_game_runtime_restoration
     COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(saved_game_runtime_restoration PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+
+set_tests_properties(enum_resource_compatibility PROPERTIES LABELS "unit;compatibility")
+set_tests_properties(menu_keyboard_navigation PROPERTIES LABELS "component;input")
+set_tests_properties(preserve_saves_on_rebuild saved_game_runtime_restoration
+    PROPERTIES LABELS "integration;persistence")
+
+option(SORCERY_RULE_TESTS "Build the Catch2 gameplay and persistence suites" OFF)
+if(SORCERY_RULE_TESTS)
+    find_package(Catch2 3 CONFIG REQUIRED)
+    add_executable(sorcery_rules rules.cpp)
+    target_include_directories(sorcery_rules PRIVATE ../inc)
+    target_link_libraries(sorcery_rules PRIVATE Catch2::Catch2WithMain ${sorcery_runtime_libraries})
+    add_test(NAME dice_notation COMMAND sorcery_rules "[dice]")
+    set_tests_properties(dice_notation PROPERTIES LABELS "unit;rules")
+endif()

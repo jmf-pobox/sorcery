@@ -9,13 +9,17 @@
       inherit (pkgs) lib gcc16Stdenv;
       sources = import ./nix/sources.nix { inherit (pkgs) fetchzip; };
       # Nixpkgs' GLEW config sets a Windows import library on Linux. Use FindGLEW instead.
-      flags = [ "-DCMAKE_IGNORE_PATH=${pkgs.glew.dev}/lib/cmake/glew" ]
+      flags = [
+        "-DCMAKE_IGNORE_PATH=${pkgs.glew.dev}/lib/cmake/glew"
+        "-DSORCERY_RULE_TESTS=ON"
+        "-DCatch2_DIR=${pkgs.catch2_3}/lib/cmake/Catch2"
+      ]
         ++ lib.mapAttrsToList (name: path: "-DFETCHCONTENT_SOURCE_DIR_${name}=${path}") sources;
       nativeBuildInputs = with pkgs; [ cmake ninja pkg-config ];
       buildInputs = with pkgs; [ SDL2 libx11 libGL glew freetype glm jsoncpp libuuid elfutils ffmpeg_6 ];
       tools = with pkgs; [
         git git-lfs llvmPackages_22.clang-tools cppcheck include-what-you-use
-        gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick
+        gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov
       ];
       app = name: {
         type = "app";
@@ -41,7 +45,10 @@
         '';
       };
 
-      apps.${system} = lib.genAttrs [ "build" "test" "verify" "play" "lint" "index" "smoke" ] app;
+      apps.${system} = lib.genAttrs [
+        "build" "test" "verify" "play" "lint" "index" "smoke"
+        "unit" "component" "integration" "coverage"
+      ] app;
 
       checks.${system}.sorcery = gcc16Stdenv.mkDerivation {
         name = "sorcery-tests";
