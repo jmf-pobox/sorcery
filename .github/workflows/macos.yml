@@ -5,11 +5,6 @@ on:
     branches: [master, ci/macos]
   workflow_dispatch:
     inputs:
-      runner:
-        description: Mac architecture
-        type: choice
-        options: [macos-26-intel, macos-26]
-        default: macos-26-intel
       source_ref:
         description: Optional branch or SHA in this fork to build with its own tests
         required: false
@@ -19,12 +14,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ github.ref }}-${{ inputs.source_ref || github.event_name }}-${{ inputs.runner }}
+  group: macos-${{ github.ref }}-${{ inputs.source_ref || github.event_name }}
   cancel-in-progress: true
 
 jobs:
   native:
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -36,12 +31,14 @@ jobs:
           lfs: true
           persist-credentials: false
       - name: Check toolchain and artwork
+        timeout-minutes: 12
         run: |
+          test "$(uname -m)" = arm64
           git log -1 --oneline
           git lfs fsck
           xcodebuild -version
           xcrun clang++ --version
-          brew install cmake ninja pkgconf sdl2 freetype glm glew jsoncpp ffmpeg catch2
+          brew install --force-bottle cmake ninja pkgconf sdl2 freetype glm glew jsoncpp ffmpeg catch2
       - name: Configure Apple Clang and portable enums
         run: |
           options=()
