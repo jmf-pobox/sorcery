@@ -44,6 +44,7 @@ coverage() {
     local reports=$out/reports
     mkdir -p "$reports"
     gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches --exclude-unreachable-branches \
+        --fail-under-line 48 --fail-under-branch 37 --fail-under-function 58 \
         --merge-mode-functions merge-use-line-min --print-summary --json-summary "$reports/summary.json" \
         --lcov "$reports/coverage.info" --html-details "$reports/index.html" "$out"
 }
@@ -91,6 +92,14 @@ case ${1:-verify} in
     lint) shift; lint "$@" ;;
     play) build; shift; exec "$out/dist/sorcery" "$@" ;;
     smoke|gameplay) build; smoke "$1" ;;
+    visual) build; smoke gameplay; bash tests/visual.sh "$out" ;;
+    verify-all)
+        sorcery-dev verify
+        sorcery-dev coverage
+        bash tests/visual.sh build/nix/coverage
+        sorcery-dev sanitize
+        sorcery-dev stress
+        ;;
     verify)
         build
         test_game
@@ -99,5 +108,5 @@ case ${1:-verify} in
         lint
         smoke
         ;;
-    *) echo 'Usage: sorcery-dev {build|test|verify|index|lint|play|smoke}' >&2; exit 2 ;;
+    *) echo 'Usage: sorcery-dev {build|unit|component|integration|test|verify|verify-all|index|lint|play|smoke|gameplay|visual|coverage|sanitize|stress}' >&2; exit 2 ;;
 esac

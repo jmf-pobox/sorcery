@@ -24,6 +24,9 @@
 #include "common/enum.hpp" // for Random
 #include "core/define.hpp" // for DELAY_TSLEEP, DELAY_ATTRACT, WALLPAPER_IN...
 #include "core/random.hpp" // for Random
+#ifdef SORCERY_GUI_PROBES
+#include <cstdlib>
+#endif
 #include <algorithm>	   // for __contains_fn, contains
 #include <chrono>		   // for milliseconds, duration, duration_cast
 #include <thread>		   // for jthread, sleep_for
@@ -179,6 +182,15 @@ auto Sorcery::Animation::_animate_attract(bool force) -> void {
 }
 
 auto Sorcery::Animation::_colcyc(bool force) -> void {
+
+#ifdef SORCERY_GUI_PROBES
+	// Fix the menu highlight phase before drawing; a worker must not change it during capture.
+	if (std::getenv("SORCERY_TEST_SESSION")) {
+		if (force)
+			lerp = 0.75;
+		return;
+	}
+#endif
 
 	// Calculate Colour Cycling
 	if (force)

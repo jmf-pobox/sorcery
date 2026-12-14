@@ -71,6 +71,14 @@ leave_game() {
 
 start
 capture mainmenu
+if [[ $mode == gameplay ]]; then
+    # Sorcery preserves its aspect ratio when the desktop window is resized.
+    xdotool windowsize --sync "$window" 1280 720
+    sleep 1
+    capture wide
+    xdotool windowsize --sync "$window" 1028 600
+    sleep 1
+fi
 key MAINMENU:dialog Return
 capture confirm
 key CASTLE Return
@@ -127,4 +135,4 @@ if [[ $mode == gameplay ]]; then
     key CASTLE Down Down Down Return
     leave_game CASTLE
 fi
-echo "New game reached the castle. Screenshots: $out/{mainmenu,town}.png"
+echo "Passed $mode. Screenshots and screen trace: $out"
