@@ -69,11 +69,28 @@ stress() {
     done
 }
 
+checks='-*,bugprone-use-after-move,performance-unnecessary-value-param,bugprone-dangling-handle'
+
 lint() {
     configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON
     if (( $# == 0 )); then set -- src/display/ui/menunavigation.cpp src/types/meta.cpp; fi
-    clang-tidy -p "$out/index" --checks='-*,bugprone-use-after-move,performance-unnecessary-value-param,bugprone-dangling-handle' \
+    clang-tidy -p "$out/index" --checks="$checks" \
         --header-filter='/(inc|src)/' "$@"
+}
+
+quality() {
+    local base=${1:-$(git merge-base origin/master HEAD)}
+    git diff --check "$base"
+    git-clang-format --diff "$base" -- src inc tests
+    configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON
+    git diff -U0 --no-color "$base" -- src inc tests |
+        clang-tidy-diff -p1 -j 2 -path "$out/index" -checks="$checks" -warnings-as-errors='*' -quiet
+    # Standalone cppcheck cannot parse Catch2's test-case macros. Clang checks the test changes above.
+    local -a files
+    mapfile -d '' files < <(git diff -z --name-only --diff-filter=ACMR "$base" -- 'src/*.cpp')
+    if (( ${#files[@]} )); then
+        cppcheck --enable=warning --std=c++23 --error-exitcode=1 --quiet "${files[@]}"
+    fi
 }
 
 smoke() {
@@ -90,6 +107,7 @@ case ${1:-verify} in
     stress) stress ;;
     index) configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON ;;
     lint) shift; lint "$@" ;;
+    quality) quality "${2:-}" ;;
     play) build; shift; exec "$out/dist/sorcery" "$@" ;;
     smoke|gameplay) build; smoke "$1" ;;
     visual) build; smoke gameplay; bash tests/visual.sh "$out" ;;
@@ -108,5 +126,5 @@ case ${1:-verify} in
         lint
         smoke
         ;;
-    *) echo 'Usage: sorcery-dev {build|unit|component|integration|test|verify|verify-all|index|lint|play|smoke|gameplay|visual|coverage|sanitize|stress}' >&2; exit 2 ;;
+    *) echo 'Usage: sorcery-dev {build|unit|component|integration|test|verify|verify-all|index|lint|quality|play|smoke|gameplay|visual|coverage|sanitize|stress}' >&2; exit 2 ;;
 esac

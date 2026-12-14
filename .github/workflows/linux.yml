@@ -1,0 +1,77 @@
+name: Sorcery Linux
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sorcery-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          lfs: true
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Check assets and changed lines
+        run: |
+          git lfs fsck
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            nix run .#quality -- "$BASE"
+          else
+            nix run .#lint
+          fi
+      - name: GCC coverage, all CTests and isolated gameplay
+        run: nix run .#coverage
+      - name: Check visual references
+        run: nix develop -c bash tests/visual.sh build/nix/coverage
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-test-evidence
+          retention-days: 14
+          path: |
+            build/nix/coverage/reports/
+            build/nix/coverage/Testing/Temporary/LastTest.log
+            build/nix/coverage/*.png
+            build/nix/coverage/smoke.log
+            build/nix/coverage/visual/
+
+  reliability:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - run: nix run .#sanitize
+      - run: nix run .#stress
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: reliability-failures
+          path: |
+            build/nix/**/LastTest.log
+            build/nix/*.png
+            build/nix/smoke.log
