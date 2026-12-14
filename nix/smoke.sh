@@ -44,12 +44,12 @@ expect_screen() {
 
 start() {
     echo 'FRAME START' >> "$log"
-    SORCERY_TEST_SESSION=1 "$work/sorcery" >> "$log" 2>&1 &
+    SORCERY_TEST_SESSION=1 "$work/sorcery" "$@" >> "$log" 2>&1 &
     pid=$!
     window=$(timeout 20 xdotool search --onlyvisible --sync --name '^Sorcery$')
     xdotool windowfocus "$window"
     xdotool mousemove 0 0
-    expect_screen MAINMENU
+    if [[ ${1:-} == --start-engine ]]; then expect_screen ENGINE:dialog; else expect_screen MAINMENU; fi
 }
 
 key() {
@@ -99,4 +99,32 @@ if [[ $mode == gameplay ]]; then
 fi
 # Normal SDL shutdown flushes GCC's counters and detects teardown failures.
 leave_game CASTLE
+if [[ $mode == gameplay ]]; then
+    start --start-engine
+    key ENGINE Escape
+    capture maze
+    xdotool key F9
+    sleep 1
+    test -s "$work/sav/states/save_state.b64"
+    # Compare the actual compass arrow, excluding the animated wallpaper and log.
+    compass() {
+        magick import -window "$window" png:- | magick png:- -crop 68x68+920+38 +repage -colorspace gray -threshold 35% -depth 8 gray:-
+    }
+    compass > "$work/north"
+    xdotool key Right
+    sleep 1
+    compass > "$work/east"
+    if cmp -s "$work/north" "$work/east"; then echo 'Turn did not change compass' >&2; exit 1; fi
+    xdotool key F10
+    sleep 1
+    compass > "$work/restored"
+    cmp "$work/north" "$work/restored"
+    key AUTOMAP m
+    capture automap
+    key ENGINE Escape
+    key ENGINE:dialog Escape
+    capture camp
+    key CASTLE Down Down Down Return
+    leave_game CASTLE
+fi
 echo "New game reached the castle. Screenshots: $out/{mainmenu,town}.png"

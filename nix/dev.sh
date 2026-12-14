@@ -48,6 +48,26 @@ coverage() {
         --lcov "$reports/coverage.info" --html-details "$reports/index.html" "$out"
 }
 
+sanitize() {
+    out=build/nix/sanitize
+    flags+=("-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -g1")
+    build
+    # ASan intercepts dlopen, bypassing SDL2-compat's own runpath.
+    export LD_LIBRARY_PATH="$SORCERY_SDL3_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    test_game
+}
+
+stress() {
+    local runs=${SORCERY_STRESS_RUNS:-10}
+    [[ $runs =~ ^[1-9][0-9]*$ ]] || { echo 'Expected a positive SORCERY_STRESS_RUNS' >&2; exit 2; }
+    build
+    test_game --repeat "until-fail:$runs"
+    for ((i=1; i<=runs; i++)); do
+        echo "Game launch $i/$runs"
+        smoke
+    done
+}
+
 lint() {
     configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON
     if (( $# == 0 )); then set -- src/display/ui/menunavigation.cpp src/types/meta.cpp; fi
@@ -65,6 +85,8 @@ case ${1:-verify} in
     test) build; test_game ;;
     unit|component|integration) build; test_game -L "^$1$" ;;
     coverage) coverage ;;
+    sanitize) sanitize ;;
+    stress) stress ;;
     index) configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON ;;
     lint) shift; lint "$@" ;;
     play) build; shift; exec "$out/dist/sorcery" "$@" ;;
