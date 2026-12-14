@@ -19,7 +19,7 @@
       buildInputs = with pkgs; [ SDL2 libx11 libGL glew freetype glm jsoncpp libuuid elfutils ffmpeg_6 ];
       tools = with pkgs; [
         git git-lfs llvmPackages_22.clang-tools cppcheck include-what-you-use
-        gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov
+        gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov python3
       ];
       app = name: {
         type = "app";
