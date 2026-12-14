@@ -7,7 +7,33 @@ predates that integration.
 This branch adds an experimental Apple Silicon build using Apple Clang and
 C++23. Linux/Windows continue to use the existing GCC/C++26 reflection path.
 
-## Build and run
+## Build and run with Nix
+
+Use Apple Silicon and macOS 26 or newer. The game parses floating-point
+values with `std::from_chars`, which requires macOS 26. Nix provides Clang,
+the Apple SDK, CMake, Ninja, and the game and test libraries.
+
+From the repository root with Nix flakes enabled:
+
+```sh
+nix develop -c git lfs pull
+nix run .#build
+nix run .#test
+nix run .#play
+```
+
+For an interactive shell, run `nix develop` and use `sorcery-dev test`
+or `sorcery-dev play`. The executable and runtime files are in `build/nix/dist`.
+Back up `build/nix/dist/sav` before removing that directory.
+
+`nix run .#test` runs all 11 tests without opening a window. `nix run .#verify`
+also checks linked libraries, runs clang-tidy, and launches `nix run .#smoke`'s
+startup check. Keep the Mac unlocked: the check opens a native window, waits
+for the main menu, then closes the game. It uses temporary saves and dummy audio.
+Linux runs the interactive X11 checks, visual comparisons, coverage, stress,
+and `verify-all`.
+
+## Build and run with Homebrew
 
 Install Xcode (or a sufficiently recent Command Line Tools release) and Homebrew.
 The verified compiler is Apple Clang 21; older toolchains have not been tested.
@@ -77,6 +103,6 @@ Existing warnings include duplicate static libraries and a stale
 SDK search path inherited from an installed dependency; neither prevented
 linking or startup.
 
-The executable currently depends on Homebrew libraries. Distribution still
+The Homebrew executable depends on Homebrew libraries. Distribution still
 needs a proper resource/save layout, bundled dependencies, signing/notarization,
 and testing on a clean Mac.
