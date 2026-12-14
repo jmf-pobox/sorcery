@@ -59,14 +59,18 @@ key() {
     expect_screen "$next"
 }
 
-leave_game() {
-    key "$1:dialog" Escape
-    key MAINMENU Return
+quit_from_menu() {
     key MAINMENU:dialog Escape
     xdotool key Return
     timeout 20 tail --pid="$pid" -f /dev/null
     wait "$pid"
     pid=
+}
+
+leave_game() {
+    key "$1:dialog" Escape
+    key MAINMENU Return
+    quit_from_menu
 }
 
 # shellcheck source=nix/journeys.sh
@@ -99,10 +103,12 @@ if [[ $mode == gameplay ]]; then
         case $entry in
             INN:*) stay_at_inn ;;
             SHOP:*) buy_and_sell ;;
-            TEMPLE:*) ;;
         esac
         if [[ $entry != EDGEOFTOWN:* ]]; then key CASTLE Escape; fi
-        if [[ $entry == SHOP:* ]]; then transfer_item; fi
+        if [[ $entry == SHOP:* ]]; then
+            transfer_item
+            rotate_party
+        fi
     done
     key TRAINING Return
     capture training
@@ -140,6 +146,7 @@ if [[ $mode == gameplay ]]; then
     key AUTOMAP m
     capture automap
     key ENGINE Escape
+    explore_maze
     key ENGINE:dialog Escape
     capture camp
     key CASTLE Down Down Down Return

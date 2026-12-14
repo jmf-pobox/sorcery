@@ -48,6 +48,26 @@ transfer_item() {
     expect_screen CASTLE
 }
 
+rotate_party() {
+    click 510 198
+    expect_screen TAVERN
+    click 510 219
+    expect_screen REMOVE
+    key REMOVE Return
+    check_roster removed
+    key TAVERN Escape
+    click 510 198
+    expect_screen ADD
+    key ADD Return
+    check_roster rejoined
+    key TAVERN Escape
+    click 510 240
+    expect_screen REORDER
+    capture order
+    key TAVERN Escape
+    key CASTLE Escape
+}
+
 create_character() {
     key CREATE_NAME Return
     click 500 302
@@ -59,6 +79,7 @@ create_character() {
     # Spend the human's bonus on strength, then vitality. Exhausted steppers disable themselves.
     click 490 250 12
     click 490 299 12
+    click 490 317 12
     click 640 230
     expect_screen CREATE_CONFIRM
     capture candidate
@@ -70,6 +91,24 @@ create_character() {
     key INSPECT Return
     key ROSTER Escape
     key TRAINING Escape
+}
+
+explore_maze() {
+    # At the starting staircase, walk two squares north and try the west wall.
+    key ENGINE F1
+    capture help
+    key ENGINE F1
+    key ENGINE Up
+    key ENGINE Up
+    key ENGINE Left
+    key ENGINE Up
+    capture blocked
+    key ENGINE Right
+    key ENGINE Down
+    key ENGINE x
+    # Only returning to the stairs should reopen their prompt.
+    key ENGINE:dialog Up
+    key ENGINE Escape
 }
 
 browse_reference() {
@@ -95,9 +134,5 @@ browse_reference() {
     click 510 524
     expect_screen LICENSE
     key MAINMENU Escape
-    key MAINMENU:dialog Escape
-    xdotool key Return
-    timeout 20 tail --pid="$pid" -f /dev/null
-    wait "$pid"
-    pid=
+    quit_from_menu
 }

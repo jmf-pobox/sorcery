@@ -1,4 +1,3 @@
-#include "test_assert.hpp"
 #include "common/cereal.hpp"
 #include "common/macro.hpp"
 #include "core/context.hpp"
@@ -10,6 +9,7 @@
 #include "resources/filestore.hpp"
 #include "resources/savestore.hpp"
 #include "resources/spellstore.hpp"
+#include "test_assert.hpp"
 #include "types/character/create.hpp"
 #include "types/character/magic.hpp"
 #include "types/state.hpp"
@@ -18,7 +18,10 @@
 #include <iostream>
 #include <map>
 #include <sstream>
+#include <string_view>
 #include <system_error>
+
+namespace Sorcery::Test { auto check_campaign(Context &ctx, Game &game) -> void; }
 
 namespace {
 
@@ -123,7 +126,8 @@ auto check_restoration(Context &ctx, Game &game) -> void {
 
 int main(int argc, char **argv) {
 	try {
-		require(argc == 2, "Usage: sorcery_save_tests <build-directory-for-test-saves>");
+		const bool campaign = argc == 3 && std::string_view{argv[2]} == "campaign";
+		require(argc == 2 || campaign, "Usage: sorcery_save_tests <build-directory-for-test-saves> [campaign]");
 		TemporarySaves temporary{argv[1]};
 		System system{argc, argv}; // CTest selects SDL's dummy audio backend; no graphics are initialized.
 		require(system.files != nullptr, "Headless system initialization failed");
@@ -140,6 +144,10 @@ int main(int argc, char **argv) {
 		ctx.saves = &saves;
 		Game game{ctx};
 		ctx.game = &game;
+		if (campaign) {
+			Sorcery::Test::check_campaign(ctx, game);
+			return 0;
+		}
 		check_restoration(ctx, game);
 		std::cout << "Binary quickload and XML character restoration checks passed\n";
 	} catch (const std::exception &error) {

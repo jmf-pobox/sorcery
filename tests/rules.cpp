@@ -4,6 +4,7 @@
 #include "types/dice.hpp"
 #include "types/state.hpp"
 #include "types/world/level.hpp"
+#include "types/world/tile.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -141,6 +142,40 @@ TEST_CASE("Movement remembers the previous square and light expires", "[expediti
 		state.pass_turn(1);
 		REQUIRE(state.get_lit_turns() == turns);
 	}
+}
+
+TEST_CASE("Editing a map edge changes movement only in that direction", "[expedition][specification]") {
+	using enum Enums::Map::Direction;
+	using enum Enums::Tile::Edge;
+	const auto facing = GENERATE(NORTH, EAST, SOUTH, WEST);
+	Tile tile{Coordinate{4, 6}};
+	tile.set(facing, WALL);
+	REQUIRE(tile.has(facing, WALL));
+	for (auto direction : {NORTH, EAST, SOUTH, WEST})
+		REQUIRE(tile.walkable(direction) == (facing != direction));
+	tile.set(facing, UNLOCKED_DOOR);
+	REQUIRE(tile.walkable(facing));
+	tile.reset(facing);
+	REQUIRE_FALSE(tile.has(facing));
+	REQUIRE(tile.walkable(facing));
+	REQUIRE(tile.loc() == Coordinate{4, 6});
+}
+
+TEST_CASE("A pit and spinner can be independently removed from a dark tile", "[expedition][specification]") {
+	using enum Enums::Tile::Features;
+	using enum Enums::Tile::Properties;
+	Tile tile;
+	tile.set(PIT);
+	tile.set(SPINNER);
+	tile.set(DARKNESS);
+	REQUIRE(tile.has_pit());
+	tile.reset(PIT);
+	REQUIRE_FALSE(tile.has_pit());
+	REQUIRE(tile.has_spinner());
+	tile.reset(SPINNER);
+	REQUIRE(tile.is(DARKNESS));
+	tile.reset(DARKNESS);
+	REQUIRE_FALSE(tile.is(DARKNESS));
 }
 
 TEST_CASE("Randomized party edits preserve membership and bidirectional selection", "[reliability]") {

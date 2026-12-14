@@ -32,11 +32,14 @@ def expect(actual, expected):
 
 armor, sword = 10, 1
 first, second = character(1), character(2)
-if stage == "before":
+if stage in ("removed", "rejoined"):
+    expect(first.findtext("value0"), "1" if stage == "removed" else "0")
+    expect(second.findtext("value0"), "0")
+elif stage == "before":
     expect(inventory(first), [armor, sword])
-    (directory.parent / "initial-gold").write_text(str(gold(first)))
+    (directory.parent.parent / "initial-gold").write_text(str(gold(first)))
 elif stage in ("bought", "sold", "traded", "created", "continued"):
-    initial = int((directory.parent / "initial-gold").read_text())
+    initial = int((directory.parent.parent / "initial-gold").read_text())
     expect(gold(first), initial - 25 if stage == "bought" else initial)
     if stage == "bought":
         expect(inventory(first), [armor, sword, sword])
