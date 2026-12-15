@@ -479,6 +479,11 @@ include(CPack)
 # Keep project checks separate from dependencies' BUILD_TESTING settings.
 option(SORCERY_BUILD_TESTS "Build Sorcery compatibility checks" OFF)
 if(SORCERY_BUILD_TESTS)
+    option(SORCERY_GUI_PROBES "Allow isolated GUI tests to trace presented screens and seed the RNG" OFF)
+    if(SORCERY_GUI_PROBES)
+        set_property(SOURCE src/core/random.cpp src/display/animation.cpp src/display/ui/ui.cpp
+            APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_GUI_PROBES)
+    endif()
     enable_testing()
     add_subdirectory(tests)
 endif()

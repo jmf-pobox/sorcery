@@ -21,6 +21,10 @@
 // the resulting work.
 
 #include "core/random.hpp"
+#ifdef SORCERY_GUI_PROBES
+#include "types/dice.hpp"
+#include <cstdlib>
+#endif
 #include "common/enum.hpp" // for Random, Random::D10, Random::D100, Random...
 #include "types/meta.hpp"  // for enum_cast
 #include <format>		   // for format
@@ -32,6 +36,12 @@ Sorcery::Random::Random() {
 
 	// Random Seeding Device
 	_random = std::mt19937_64(_device());
+#ifdef SORCERY_GUI_PROBES
+	if (std::getenv("SORCERY_TEST_SESSION")) {
+		_random.seed(12345);
+		Dice::_random.seed(12345);
+	}
+#endif
 
 	// Populate Ranges
 	using enum Enums::System::Random;

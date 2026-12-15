@@ -19,7 +19,7 @@ target_link_libraries(sorcery_menu_tests PRIVATE dear_imgui)
 add_test(NAME menu_keyboard_navigation COMMAND sorcery_menu_tests)
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
-add_executable(sorcery_save_tests save_restore.cpp)
+add_executable(sorcery_save_tests save_restore.cpp campaign.cpp)
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})
@@ -30,3 +30,31 @@ add_dependencies(sorcery_save_tests sorcery)
 add_test(NAME saved_game_runtime_restoration
     COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(saved_game_runtime_restoration PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+add_test(NAME campaign_progression COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" campaign)
+set_tests_properties(campaign_progression PROPERTIES LABELS "integration;campaign"
+    ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1")
+
+set_tests_properties(enum_resource_compatibility PROPERTIES LABELS "unit;compatibility")
+set_tests_properties(menu_keyboard_navigation PROPERTIES LABELS "component;input")
+set_tests_properties(preserve_saves_on_rebuild saved_game_runtime_restoration
+    PROPERTIES LABELS "integration;persistence")
+
+option(SORCERY_RULE_TESTS "Build the Catch2 gameplay and persistence suites" OFF)
+if(SORCERY_RULE_TESTS)
+    find_package(Catch2 3 CONFIG REQUIRED)
+    add_executable(sorcery_rules rules.cpp persistence.cpp)
+    target_include_directories(sorcery_rules PRIVATE ../inc)
+    # The game starts in core, but these tests enter through types. Rescan cyclic archives on Linux.
+    target_link_libraries(sorcery_rules PRIVATE Catch2::Catch2WithMain
+        $<$<PLATFORM_ID:Linux>:-Wl,--start-group> ${sorcery_runtime_libraries} $<$<PLATFORM_ID:Linux>:-Wl,--end-group>)
+    add_test(NAME dice_notation COMMAND sorcery_rules "[dice]")
+    add_test(NAME character_rules COMMAND sorcery_rules "[character]")
+    add_test(NAME inventory_rules COMMAND sorcery_rules "[inventory]")
+    add_test(NAME expedition_state COMMAND sorcery_rules "[expedition]")
+    set_tests_properties(dice_notation character_rules inventory_rules PROPERTIES LABELS "unit;rules")
+    set_tests_properties(expedition_state PROPERTIES LABELS "component;rules")
+    add_test(NAME save_file_integrity COMMAND sorcery_rules "[persistence]")
+    set_tests_properties(save_file_integrity PROPERTIES LABELS "integration;persistence")
+    add_test(NAME state_reliability COMMAND sorcery_rules "[reliability]")
+    set_tests_properties(state_reliability PROPERTIES LABELS "reliability" TIMEOUT 30)
+endif()
