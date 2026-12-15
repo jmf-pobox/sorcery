@@ -90,7 +90,7 @@ source nix/journeys.sh
 start
 capture mainmenu
 if [[ $mode == gameplay ]]; then
-    # Sorcery preserves its aspect ratio when the desktop window is resized.
+    # Capture the complete resized window, including its right edge.
     xdotool windowsize --sync "$window" 1280 720
     sleep 1
     capture wide

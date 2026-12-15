@@ -111,8 +111,36 @@ explore_maze() {
     key ENGINE Escape
 }
 
+check_console() {
+    local console
+    xdotool key grave
+    console=$(timeout 10 xdotool search --sync --onlyvisible --name '^Sorcery Developer Console$')
+    xdotool windowfocus "$console" mousemove --window "$console" 68 36 sleep 0.3 click 1 mousemove 0 0
+    sleep 0.5
+    magick import -window "$console" "${out:?}/profiler.png"
+    # The pause button and recording label change, independently of the measured times.
+    for state in paused resumed; do
+        xdotool mousemove --window "$console" 25 59 sleep 0.3 click 1 mousemove 0 0
+        sleep 0.4
+        magick import -window "$console" "$out/$state.png"
+    done
+    for state in profiler paused resumed; do
+        magick "$out/$state.png" -crop 280x21+5+49 +repage -depth 8 gray:- > "$work/$state"
+    done
+    if cmp -s "$work/profiler" "$work/paused"; then echo 'Profiler did not pause' >&2; exit 1; fi
+    cmp "$work/profiler" "$work/resumed"
+    xdotool windowfocus "$window" key grave
+    sleep 0.5
+    if xdotool search --onlyvisible --name '^Sorcery Developer Console$'; then
+        echo 'Developer console stayed open' >&2
+        exit 1
+    fi
+    xdotool windowfocus "$window"
+}
+
 browse_reference() {
-    start
+    start --debug --profile
+    check_console
     click 510 481
     expect_screen OPTIONS
     key MAINMENU Escape

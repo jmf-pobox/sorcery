@@ -21,7 +21,10 @@
 #include <string_view>
 #include <system_error>
 
-namespace Sorcery::Test { auto check_campaign(Context &ctx, Game &game) -> void; }
+namespace Sorcery::Test {
+auto check_campaign(Context &ctx, Game &game) -> void;
+auto check_encounters(Context &ctx, Game &game) -> void;
+}
 
 namespace {
 
@@ -127,7 +130,8 @@ auto check_restoration(Context &ctx, Game &game) -> void {
 int main(int argc, char **argv) {
 	try {
 		const bool campaign = argc == 3 && std::string_view{argv[2]} == "campaign";
-		require(argc == 2 || campaign, "Usage: sorcery_save_tests <build-directory-for-test-saves> [campaign]");
+		const bool encounters = argc == 3 && std::string_view{argv[2]} == "encounters";
+		require(argc == 2 || campaign || encounters, "Usage: sorcery_save_tests <save-root> [campaign|encounters]");
 		TemporarySaves temporary{argv[1]};
 		System system{argc, argv}; // CTest selects SDL's dummy audio backend; no graphics are initialized.
 		require(system.files != nullptr, "Headless system initialization failed");
@@ -144,6 +148,10 @@ int main(int argc, char **argv) {
 		ctx.saves = &saves;
 		Game game{ctx};
 		ctx.game = &game;
+		if (encounters) {
+			Sorcery::Test::check_encounters(ctx, game);
+			return 0;
+		}
 		if (campaign) {
 			Sorcery::Test::check_campaign(ctx, game);
 			return 0;

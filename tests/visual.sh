@@ -26,7 +26,7 @@ compare_region() {
 }
 
 compare_region mainmenu 650x132+189+425
-compare_region wide 780x158+250+506 1234x720
+compare_region wide 780x158+250+506 1280x720
 compare_region confirm 720x85+154+256
 compare_region town 350x110+339+187
 compare_region tavern 350x110+339+187

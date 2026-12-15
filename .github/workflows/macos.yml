@@ -63,7 +63,7 @@ jobs:
           expected = {'enum_resource_compatibility', 'preserve_saves_on_rebuild',
                       'menu_keyboard_navigation', 'saved_game_runtime_restoration'}
           if not os.environ['SOURCE_REF'] or 'SORCERY_RULE_TESTS:BOOL=ON' in open('build/macos/CMakeCache.txt').read():
-              expected.update({'campaign_progression', 'dice_notation', 'character_rules', 'inventory_rules',
+              expected.update({'campaign_progression', 'room_encounters', 'dice_notation', 'character_rules', 'inventory_rules',
                                'expedition_state', 'save_file_integrity', 'state_reliability'})
           missing = expected - {t.get('name') for t in tests if t.find('skipped') is None}
           if missing:

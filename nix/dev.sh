@@ -31,7 +31,8 @@ test_game() {
     local registered name
     registered=$(ctest --test-dir "$out" -N)
     for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration \
-        dice_notation character_rules inventory_rules expedition_state save_file_integrity state_reliability campaign_progression; do
+        dice_notation character_rules inventory_rules expedition_state save_file_integrity state_reliability \
+        campaign_progression room_encounters; do
         if ! grep -q ": $name$" <<< "$registered"; then
             echo "Missing required test: $name" >&2
             exit 1
@@ -107,7 +108,7 @@ smoke() {
         NSUnbufferedIO=YES SDL_AUDIODRIVER=dummy bash nix/smoke.sh "$out" startup
         return
     fi
-    xvfb-run -a -s '-screen 0 1440x900x24' env SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
+    xvfb-run -a -s '-screen 0 2800x1000x24' env SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
         __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 bash nix/smoke.sh "$out" "${1:-smoke}"
 }
 
