@@ -26,8 +26,9 @@
 #include "common/types.hpp" // for Coordinate
 #include "core/module.hpp"	// for Module
 #include <chrono>			// for steady_clock, time_point
-#include <memory>			// for unique_ptr
-#include <optional>			// for optional
+#include <cstddef>
+#include <memory>	// for unique_ptr
+#include <optional> // for optional
 
 namespace Sorcery { class Automap; }
 namespace Sorcery { class Chest; }
@@ -109,7 +110,7 @@ class Engine final : public Module {
 		[[nodiscard]] auto _process_current_tile() -> bool;
 		auto _apply_tile_environment(const Tile &tile) -> void;
 
-		auto _start_chest() -> int;
+		auto _start_chest(unsigned int reward_id, unsigned int gold_multiplier = 1) -> int;
 		auto _show_elevator_modal(const Elevator &elevator) -> void;
 
 		auto _seed_room_encounters() -> void;
@@ -125,6 +126,7 @@ class Engine final : public Module {
 
 		std::optional<PendingElevator> _pending_elevator;
 		std::optional<PendingChute> _pending_chute;
+		std::optional<std::size_t> _pending_seeded_room{};
 };
 
 }
