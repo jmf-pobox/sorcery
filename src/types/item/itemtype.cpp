@@ -29,9 +29,6 @@
 #include <ostream>		   // for basic_ostream, flush
 #include <utility>		   // for to_underlying
 
-std::random_device Sorcery::ItemType::_device;
-std::mt19937_64 Sorcery::ItemType::_random(_device());
-
 auto Sorcery::ItemType::get_type_id() const -> Enums::Items::TypeID {
 
 	return _type;

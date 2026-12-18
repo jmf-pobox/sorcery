@@ -1,10 +1,12 @@
 #include "core/context.hpp"
+#include "core/random.hpp"
 #include "core/resources.hpp"
 #include "game/game.hpp"
 #include "resources/encounterstore.hpp"
 #include "resources/levelstore.hpp"
 #include "resources/monsterstore.hpp"
 #include "test_assert.hpp"
+#include "types/dice.hpp"
 #include "types/monster/encountergenerator.hpp"
 #include "types/monster/monstergroup.hpp"
 #include "types/state.hpp"
@@ -47,6 +49,7 @@ auto check_encounters(Context &ctx, Game &game) -> void {
 	const auto &tables = *ctx.resources->encounters;
 	require(tables.loaded(), "Could not load encounter tables");
 	EncounterGenerator generator{*ctx.resources->monsters, tables};
+	std::cout << "RNG " << ctx.random->get(1, 1000000) << ' ' << Dice{3, 100}.roll() << '\n';
 	std::size_t total_rooms{};
 	for (int depth = -1; depth >= -10; --depth) {
 		std::cout << "Checking depth " << depth << '\n';
@@ -59,6 +62,8 @@ auto check_encounters(Context &ctx, Game &game) -> void {
 		const auto encounter = generator.generate_for_depth(depth);
 		require(!encounter.groups().empty() && encounter.groups().size() <= limits.max_groups, "Invalid group count");
 		for (const auto &group : encounter.groups()) {
+			std::cout << "GROUP " << depth << ' ' << static_cast<int>(group.type_id()) << ' ' << group.monsters().size()
+					  << '\n';
 			require(!group.monsters().empty() && group.monsters().size() <= limits.max_monsters_per_group,
 					"Invalid group size");
 			const auto type = ctx.resources->monsters->get(group.type_id());

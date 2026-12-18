@@ -164,9 +164,6 @@ class ItemType {
 		std::string _effects;							  // Textual Representation of Effects
 		std::string _invokage;							  // ...of Invoking
 		std::string _usage;								  // ...of Use
-
-		static std::random_device _device; // Shared RNG
-		static std::mt19937_64 _random;
 };
 
 }

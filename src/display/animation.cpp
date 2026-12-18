@@ -143,6 +143,12 @@ auto Sorcery::Animation::stop_colcyc_th() -> void {
 
 auto Sorcery::Animation::_change_wp(bool force) -> void {
 
+#ifdef SORCERY_GUI_PROBES
+	// Timed changes must not consume gameplay draws between recorded actions.
+	if (!force && std::getenv("SORCERY_TEST_SESSION"))
+		return;
+#endif
+
 	// Generate an attract mode sprite to display
 	if (force)
 		_do_wp();
@@ -163,6 +169,11 @@ auto Sorcery::Animation::_change_wp(bool force) -> void {
 }
 
 auto Sorcery::Animation::_animate_attract(bool force) -> void {
+
+#ifdef SORCERY_GUI_PROBES
+	if (!force && std::getenv("SORCERY_TEST_SESSION"))
+		return;
+#endif
 
 	// Generate an attract mode sprite to display
 	if (force)

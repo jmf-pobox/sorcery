@@ -3,6 +3,11 @@ set -euo pipefail
 out=$1
 work=$(mktemp -d)
 cleanup() {
+    local status=$?
+    if [[ $status != 0 && -n ${record:-} && -f $record ]]; then
+        if [[ -z ${SORCERY_REPLAY_FILE:-} ]]; then cp "$record" "$out/last-failure.replay"; fi
+        echo "Replay with: nix run .#replay -- $record" >&2
+    fi
     if [[ -n ${pid:-} ]]; then
         kill -KILL "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
@@ -23,6 +28,7 @@ capture() {
 }
 
 expect_screen() {
+    if [[ $mode != startup ]]; then step expect "$1"; fi
     local deadline=$((SECONDS + 20))
     until [[ $(awk '/^FRAME / {screen=$2} END {print screen}' "$log") == "$1" ]]; do
         if ! kill -0 "$pid" || (( SECONDS >= deadline )); then
@@ -46,6 +52,7 @@ expect_screen() {
 }
 
 start() {
+    if [[ $mode != startup ]]; then step launch "$@"; fi
     echo 'FRAME START' >> "$log"
     SORCERY_TEST_SESSION=1 "$work/sorcery" "$@" >> "$log" 2>&1 &
     pid=$!
@@ -87,6 +94,40 @@ fi
 
 # shellcheck source=nix/journeys.sh
 source nix/journeys.sh
+export SORCERY_TEST_SEED=${SORCERY_TEST_SEED:-12345}
+if [[ ! $SORCERY_TEST_SEED =~ ^[0-9]{1,10}$ ]] || (( 10#$SORCERY_TEST_SEED > 4294967295 )); then
+    echo 'Expected a decimal uint32 SORCERY_TEST_SEED' >&2
+    exit 2
+fi
+# Record inputs and screen assertions. On replay run only the checked-in scenario,
+# checking its recorded prefix before sending events. Never execute commands from a recording.
+if [[ -n ${SORCERY_REPLAY_FILE:-} ]]; then
+    cp -- "$SORCERY_REPLAY_FILE" "$work/expected"
+    exec 3< "$work/expected"
+fi
+record=$(mktemp "$out/$mode-XXXXXXXX.replay")
+step() {
+    local line expected
+    printf -v line '%s ' "$@"
+    line=${line% }
+    if [[ -n ${SORCERY_REPLAY_FILE:-} ]] && IFS= read -r expected <&3 && [[ $line != "$expected" ]]; then
+        echo "Replay diverged at: $line" >&2
+        exit 1
+    fi
+    printf '%s\n' "$line" >> "$record"
+}
+step sorcery-v1 "$mode" "$SORCERY_TEST_SEED"
+echo "Recording $mode with seed $SORCERY_TEST_SEED: $record"
+xdotool() {
+    local arg
+    local -a args=()
+    for arg in "$@"; do
+        if [[ $arg == "${window:-}" ]]; then arg=GAME; elif [[ $arg == "${console:-}" ]]; then arg=CONSOLE; fi
+        args+=("$arg")
+    done
+    step input "${args[@]}"
+    command xdotool "$@"
+}
 start
 capture mainmenu
 if [[ $mode == gameplay ]]; then
@@ -148,6 +189,14 @@ fi
 # Normal SDL shutdown flushes GCC's counters and detects teardown failures.
 leave_game CASTLE
 if [[ $mode == gameplay ]]; then
+    # Only change the copy in this disposable session. Trap effects are tested separately.
+    python3 - "$work/dat/rewards.json" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+data = json.loads(path.read_text())
+next(row for row in data['reward'] if row['id'] == 15)['trap mask'] = 0
+path.write_text(json.dumps(data))
+PY
     start --start-engine
     key ENGINE Escape
     capture maze
@@ -171,10 +220,17 @@ if [[ $mode == gameplay ]]; then
     capture automap
     key ENGINE Escape
     explore_maze
+    chest_journey
+    # Wait for queued treasure messages before opening camp.
+    sleep 9
     key ENGINE:dialog Escape
     capture camp
     key CASTLE Down Down Down Return
     leave_game CASTLE
     browse_reference
+fi
+if [[ -n ${SORCERY_REPLAY_FILE:-} ]] && IFS= read -r extra <&3; then
+    echo "Unhandled replay step: $extra" >&2
+    exit 1
 fi
 echo "Passed $mode. Screenshots and screen trace: $out"

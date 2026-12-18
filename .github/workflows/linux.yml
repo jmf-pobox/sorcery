@@ -2,7 +2,7 @@ name: Sorcery Linux
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, integration/alpha-3]
   workflow_dispatch:
   schedule:
     - cron: '17 4 * * *'
@@ -51,6 +51,7 @@ jobs:
             build/nix/coverage/Testing/Temporary/LastTest.log
             build/nix/coverage/*.png
             build/nix/coverage/smoke.log
+            build/nix/coverage/*.replay
             build/nix/coverage/visual/
 
   reliability:
@@ -75,3 +76,4 @@ jobs:
             build/nix/**/LastTest.log
             build/nix/*.png
             build/nix/smoke.log
+            build/nix/*.replay

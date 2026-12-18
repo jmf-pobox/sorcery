@@ -19,7 +19,7 @@ target_link_libraries(sorcery_menu_tests PRIVATE dear_imgui)
 add_test(NAME menu_keyboard_navigation COMMAND sorcery_menu_tests)
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
-add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp)
+add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp)
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})
@@ -32,6 +32,17 @@ add_test(NAME saved_game_runtime_restoration
 set_tests_properties(saved_game_runtime_restoration PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
 add_test(NAME campaign_progression COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" campaign)
 add_test(NAME room_encounters COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" encounters)
+if(SORCERY_GUI_PROBES)
+    add_test(NAME seed_reproducibility COMMAND ${CMAKE_COMMAND}
+        "-DGAME_TEST=$<TARGET_FILE:sorcery_save_tests>" "-DROOT=${CMAKE_CURRENT_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/seeds.cmake")
+    set_tests_properties(seed_reproducibility PROPERTIES LABELS "integration;random" TIMEOUT 45)
+endif()
+foreach(suite IN ITEMS rewards chests)
+    add_test(NAME ${suite} COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" ${suite})
+    set_tests_properties(${suite} PROPERTIES LABELS "integration;${suite}" TIMEOUT 30
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1")
+endforeach()
 set_tests_properties(campaign_progression room_encounters PROPERTIES LABELS "integration;campaign"
     ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1")
 

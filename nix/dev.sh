@@ -32,7 +32,7 @@ test_game() {
     registered=$(ctest --test-dir "$out" -N)
     for name in enum_resource_compatibility preserve_saves_on_rebuild menu_keyboard_navigation saved_game_runtime_restoration \
         dice_notation character_rules inventory_rules expedition_state save_file_integrity state_reliability \
-        campaign_progression room_encounters; do
+        campaign_progression room_encounters seed_reproducibility rewards chests; do
         if ! grep -q ": $name$" <<< "$registered"; then
             echo "Missing required test: $name" >&2
             exit 1
@@ -89,7 +89,7 @@ lint() {
 }
 
 quality() {
-    local base=${1:-$(git merge-base origin/master HEAD)}
+    local base=${1:-$(git merge-base origin/integration/alpha-3 HEAD)}
     git diff --check "$base"
     git-clang-format --diff "$base" -- src inc tests
     configure "$out/index" -DSORCERY_PORTABLE_ENUMS=ON
@@ -112,10 +112,23 @@ smoke() {
         __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 bash nix/smoke.sh "$out" "${1:-smoke}"
 }
 
+replay() {
+    local file=${1:-$out/last-failure.replay} version mode seed
+    if [[ ! -f $file ]]; then echo "No recording at $file" >&2; return 2; fi
+    read -r version mode seed < "$file"
+    if [[ $version != sorcery-v1 || ! $mode =~ ^(smoke|gameplay)$ || ! $seed =~ ^[0-9]{1,10}$ ]]; then
+        echo 'Invalid Sorcery replay header' >&2
+        return 2
+    fi
+    build
+    export SORCERY_REPLAY_FILE="$file" SORCERY_TEST_SEED="$seed"
+    smoke "$mode"
+}
+
 case ${1:-verify} in
     build) build ;;
     test) build; test_game ;;
-    unit|component|integration) build; test_game -L "^$1$" ;;
+    unit|component|integration|chests|rewards) build; test_game -L "^$1$" ;;
     coverage) coverage ;;
     sanitize) sanitize ;;
     stress) stress ;;
@@ -124,6 +137,7 @@ case ${1:-verify} in
     quality) quality "${2:-}" ;;
     play) build; shift; exec "$out/dist/sorcery" "$@" ;;
     smoke|gameplay) build; smoke "$1" ;;
+    replay) replay "${2:-}" ;;
     visual) build; smoke gameplay; bash tests/visual.sh "$out" ;;
     verify-all)
         sorcery-dev verify
@@ -144,5 +158,5 @@ case ${1:-verify} in
         lint
         smoke
         ;;
-    *) echo 'Usage: sorcery-dev {build|unit|component|integration|test|verify|verify-all|index|lint|quality|play|smoke|gameplay|visual|coverage|sanitize|stress}' >&2; exit 2 ;;
+    *) echo 'Usage: sorcery-dev {build|unit|component|integration|rewards|chests|test|verify|verify-all|index|lint|quality|play|smoke|gameplay|replay|visual|coverage|sanitize|stress}' >&2; exit 2 ;;
 esac

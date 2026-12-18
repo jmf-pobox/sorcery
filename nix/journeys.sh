@@ -93,6 +93,34 @@ create_character() {
     key TRAINING Escape
 }
 
+chest_journey() {
+    key CHEST F8
+    capture chest
+    key CHEST:dialog Return
+    key CHEST Escape
+    click 370 112 # Inspect with the thief.
+    expect_screen CHEST:dialog
+    click 480 299
+    expect_screen CHEST
+    sleep 1
+    click 510 112 # The quickstart fighter has no CALFO slots.
+    expect_screen CHEST:dialog
+    click 480 259
+    expect_screen CHEST:dialog
+    key CHEST Escape
+    click 650 112 # Choose a disarmer, then cancel the trap selection.
+    expect_screen CHEST:dialog
+    click 480 299
+    expect_screen CHEST:dialog
+    capture trap-selection
+    key CHEST Escape
+    key ENGINE Escape
+    key CHEST F8
+    click 225 112
+    expect_screen CHEST:dialog
+    key ENGINE Return
+}
+
 explore_maze() {
     # At the starting staircase, walk two squares north and try the west wall.
     key ENGINE F1

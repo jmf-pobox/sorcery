@@ -32,6 +32,7 @@
 #include "display/ui/popupmanager.hpp"	 // for PopupManager
 #include "display/ui/ui.hpp"			 // for UI, TransientMode, Trans...
 #include "game/game.hpp"				 // for Game
+#include "magic/enum.hpp"
 #include "types/character/character.hpp" // for Character
 #include "types/character/magic.hpp"	 // for ConstCharacterMagic
 #include "types/state.hpp"				 // for State
@@ -181,9 +182,15 @@ auto Sorcery::Chest::stop(void) -> void {
 	fade_out_with_int(Enums::Screen::CHEST, QUICK_FADE, std::to_underlying(_state.state));
 }
 
+auto Sorcery::Chest::_show_result(std::string text) -> void {
+	_state.result = std::move(text);
+	if (_ctx.ui)
+		_ctx.ui->show_transient(_state.result, std::chrono::seconds{1}, TransientWidth::FIT_TEXT,
+								TransientMode::UNTIL_EXPIRY);
+}
+
 auto Sorcery::Chest::_inspect(const int character_id) -> void {
 
-	using namespace std::chrono_literals;
 	using enum Enums::Character::Attribute;
 
 	const auto party{_ctx.game->state->get_party_characters()};
@@ -198,8 +205,7 @@ auto Sorcery::Chest::_inspect(const int character_id) -> void {
 
 	if (_state.inspected[position]) {
 
-		_ctx.ui->show_transient(std::format("{}{}", character.get_name(), _ctx.get_string("CHEST_ALREADY_INSPECTED")),
-								1s, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
+		_show_result(std::format("{}{}", character.get_name(), _ctx.get_string("CHEST_ALREADY_INSPECTED")));
 
 		_state.state = Enums::Chests::State::MENU;
 		return;
@@ -238,22 +244,19 @@ auto Sorcery::Chest::_inspect(const int character_id) -> void {
 		}
 	}
 
-	_ctx.ui->show_transient(std::move(message), 1s, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
+	_show_result(std::move(message));
 
 	_state.state = Enums::Chests::State::MENU;
 }
 
 auto Sorcery::Chest::_open(const int character_id) -> void {
 
-	using namespace std::chrono_literals;
-
 	const auto &character{_ctx.game->characters.at(character_id)};
 
 	// Trapless chest: opens safely.
 	if (_state.actual_trap == Enums::Traps::Type::NONE) {
 
-		_ctx.ui->show_transient(_ctx.get_string("CHEST_NO_TRAP"), 1s, TransientWidth::FIT_TEXT,
-								TransientMode::UNTIL_EXPIRY);
+		_show_result(_ctx.get_string("CHEST_NO_TRAP"));
 
 		_state.state = Enums::Chests::State::DONE;
 		return;
@@ -276,32 +279,23 @@ auto Sorcery::Chest::_open(const int character_id) -> void {
 
 auto Sorcery::Chest::_cast_calfo(const int character_id) -> void {
 
-	using namespace std::chrono_literals;
-
-	const auto &character{_ctx.game->characters.at(character_id)};
-
-	// Still validate here even though the menu should prevent
-	// an invalid character being selected.
-	if (character.magic().get_calfo_uses_left() == 0) {
+	auto &character{_ctx.game->characters.at(character_id)};
+	if (!character.magic().spend_spell_point(Enums::Magic::SpellType::DIVINE, 2)) {
 		_state.state = Enums::Chests::State::MENU;
 		return;
 	}
-
-	// Consume one level-2 priest spell slot.
-	// (TODO: we need a mutable character for this!)
 
 	const auto roll{_ctx.get_random(Enums::System::Random::D100) - 1};
 
 	const auto trap{roll < 95 ? _state.actual_trap : _random_trap()};
 
-	_ctx.ui->show_transient(_trap_name(trap), 1s, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
+	_show_result(_trap_name(trap));
 
 	_state.state = Enums::Chests::State::MENU;
 }
 
 auto Sorcery::Chest::_disarm(const int character_id, const Enums::Traps::Type trap) -> void {
 
-	using namespace std::chrono_literals;
 	using enum Enums::Character::Attribute;
 	using enum Enums::Character::Class;
 
@@ -323,8 +317,7 @@ auto Sorcery::Chest::_disarm(const int character_id, const Enums::Traps::Type tr
 
 	if (disarm_roll < chance) {
 
-		_ctx.ui->show_transient(_ctx.get_string("CHEST_DISARMED"), 1s, TransientWidth::FIT_TEXT,
-								TransientMode::UNTIL_EXPIRY);
+		_show_result(_ctx.get_string("CHEST_DISARMED"));
 
 		_state.state = Enums::Chests::State::DONE;
 		return;
@@ -334,8 +327,7 @@ auto Sorcery::Chest::_disarm(const int character_id, const Enums::Traps::Type tr
 
 	if (trigger_roll < character.get_cur_attr(AGILITY)) {
 
-		_ctx.ui->show_transient(_ctx.get_string("CHEST_DISARM_FAILED"), 1s, TransientWidth::FIT_TEXT,
-								TransientMode::UNTIL_EXPIRY);
+		_show_result(_ctx.get_string("CHEST_DISARM_FAILED"));
 
 		_state.state = Enums::Chests::State::MENU;
 		return;
@@ -346,7 +338,6 @@ auto Sorcery::Chest::_disarm(const int character_id, const Enums::Traps::Type tr
 }
 auto Sorcery::Chest::_trigger_trap(const int character_id) -> void {
 
-	using namespace std::chrono_literals;
 	using enum Enums::Traps::Type;
 
 	using Class = Enums::Character::Class;
@@ -533,8 +524,7 @@ auto Sorcery::Chest::_trigger_trap(const int character_id) -> void {
 		break;
 	}
 
-	_ctx.ui->show_transient(std::format("{}{}", _ctx.get_string("CHEST_OOPS"), _trap_name(_state.actual_trap)), 1s,
-							TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
+	_show_result(std::format("{}{}", _ctx.get_string("CHEST_OOPS"), _trap_name(_state.actual_trap)));
 }
 
 auto Sorcery::Chest::_process_menu_action() -> void {

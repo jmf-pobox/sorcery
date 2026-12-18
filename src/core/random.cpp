@@ -22,8 +22,8 @@
 
 #include "core/random.hpp"
 #ifdef SORCERY_GUI_PROBES
+#include "core/testseed.hpp"
 #include "types/dice.hpp"
-#include <cstdlib>
 #endif
 #include "common/enum.hpp" // for Random, Random::D10, Random::D100, Random...
 #include "types/meta.hpp"  // for enum_cast
@@ -37,9 +37,9 @@ Sorcery::Random::Random() {
 	// Random Seeding Device
 	_random = std::mt19937_64(_device());
 #ifdef SORCERY_GUI_PROBES
-	if (std::getenv("SORCERY_TEST_SESSION")) {
-		_random.seed(12345);
-		Dice::_random.seed(12345);
+	if (const auto seed = test_seed()) {
+		_random.seed(*seed);
+		Dice::_random.seed(*seed);
 	}
 #endif
 

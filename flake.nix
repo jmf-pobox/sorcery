@@ -57,9 +57,9 @@
       };
 
       apps = lib.genAttrs ([
-        "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke"
+        "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke" "rewards" "chests"
       ] ++ lib.optionals (!darwin) [
-        "coverage" "gameplay" "visual" "stress" "verify-all"
+        "coverage" "gameplay" "visual" "stress" "verify-all" "replay"
       ]) app;
 
       checks.sorcery = stdenv.mkDerivation {
@@ -73,7 +73,7 @@
         };
         cmakeBuildType = "Debug";
         inherit nativeBuildInputs buildInputs;
-        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" ];
+        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ];
         doCheck = true;
         checkPhase = "ctest --no-tests=error --output-on-failure";
         installPhase = "touch $out";

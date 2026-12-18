@@ -201,7 +201,11 @@ auto Sorcery::Engine::start(const int mode) -> int {
 				continue;
 			}
 
-			// TODO: Remove Debug for Chest
+#ifdef SORCERY_GUI_PROBES
+			// Let isolated input tests reach the existing chest action without a random encounter.
+			if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F8 && std::getenv("SORCERY_TEST_SESSION"))
+				_ctx.controller->set_flag("debug_start_chest");
+#endif
 			if (_ctx.controller->has_flag("debug_start_chest")) {
 
 				_ctx.controller->unset_flag("debug_start_chest");

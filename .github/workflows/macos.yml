@@ -2,7 +2,7 @@ name: Sorcery macOS
 on:
   pull_request:
   push:
-    branches: [master, ci/macos]
+    branches: [master, integration/alpha-3, ci/macos]
   workflow_dispatch:
     inputs:
       source_ref:
@@ -43,7 +43,7 @@ jobs:
         run: |
           options=()
           if grep -q 'option(SORCERY_RULE_TESTS' tests/CMakeLists.txt; then
-            options+=(-DSORCERY_RULE_TESTS=ON)
+            options+=(-DSORCERY_RULE_TESTS=ON -DSORCERY_GUI_PROBES=ON)
           fi
           cmake -S . -B build/macos -G Ninja \
             -DCMAKE_CXX_COMPILER="$(xcrun --find clang++)" \
@@ -63,7 +63,7 @@ jobs:
           expected = {'enum_resource_compatibility', 'preserve_saves_on_rebuild',
                       'menu_keyboard_navigation', 'saved_game_runtime_restoration'}
           if not os.environ['SOURCE_REF'] or 'SORCERY_RULE_TESTS:BOOL=ON' in open('build/macos/CMakeCache.txt').read():
-              expected.update({'campaign_progression', 'room_encounters', 'dice_notation', 'character_rules', 'inventory_rules',
+              expected.update({'campaign_progression', 'room_encounters', 'seed_reproducibility', 'rewards', 'chests', 'dice_notation', 'character_rules', 'inventory_rules',
                                'expedition_state', 'save_file_integrity', 'state_reliability'})
           missing = expected - {t.get('name') for t in tests if t.find('skipped') is None}
           if missing:
