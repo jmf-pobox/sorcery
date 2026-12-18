@@ -12,6 +12,21 @@
 
 using namespace Sorcery;
 
+TEST_CASE("Multiple dice use independent draws and apply the modifier once", "[dice][specification]") {
+	Dice::_random.seed(817294);
+	std::mt19937_64 reference{817294};
+	std::uniform_int_distribution<unsigned int> face(1, 6);
+	const Dice dice{3, 6, -4};
+	CHECK(dice.roll_min() == -1);
+	CHECK(dice.roll_max() == 14);
+	for (int i = 0; i < 32; ++i) {
+		int expected = -4;
+		for (int die = 0; die < 3; ++die)
+			expected += static_cast<int>(face(reference));
+		REQUIRE(dice.roll() == expected);
+	}
+}
+
 TEST_CASE("Dice notation preserves count, faces and signed modifier", "[dice][specification]") {
 	const auto [notation, maximum] = GENERATE(table<std::string, int>({{"1d4", 4}, {"2d6+3", 15}, {"3d10-2", 28}}));
 	const Dice dice{std::string{notation}};
