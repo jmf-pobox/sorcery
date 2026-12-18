@@ -46,7 +46,7 @@ Sorcery::RewardGenerator::RewardGenerator(Random &random, const RewardStore &rew
 	: _random{random},
 	  _rewards{rewards} {}
 
-// Use the injected reward stream and retain a wide accumulator for gold.
+// Roll each die separately and use 64 bits so large gold totals fit.
 auto Sorcery::RewardGenerator::_roll_dice(const Dice &dice) -> std::uint64_t {
 
 	std::int64_t total{dice.mod};
