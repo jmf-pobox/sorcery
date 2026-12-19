@@ -35,7 +35,8 @@ def test_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(native, "OUT", tmp_path)
     tools = Mock()
     monkeypatch.setattr(suite, "Native", tools)
-    monkeypatch.setattr(suite, "checks", Mock())
+    verification = Mock()
+    monkeypatch.setattr(suite, "checks", verification)
     monkeypatch.setattr(suite, "reports", Mock())
     compare = Mock()
     exercise = Mock()
@@ -43,6 +44,7 @@ def test_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(game, "exercise", exercise)
     config = Settings(repetitions=2)
     suite.dispatch(config, Command.ALL, ())
+    verification.properties.assert_called_once_with(tmp_path)
     assert [call.args[1].mode for call in exercise.call_args_list] == [
         "smoke",
         "gameplay",

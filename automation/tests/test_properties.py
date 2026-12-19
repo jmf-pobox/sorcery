@@ -68,6 +68,7 @@ def run_game(gold: list[int], actions: list[Action]) -> list[Snapshot]:
     )
 )
 @example([("add", 1)] * 9 + [("discard", 8), ("add", 10)])
+@example([("discard", 1)])
 def test_pack(actions: list[Action]) -> None:
     pack: list[int] = []
     for (op, value), state in zip(actions, run_game([0], actions), strict=True):
@@ -89,6 +90,7 @@ def test_pack(actions: list[Action]) -> None:
     )
 )
 @example([("join", i) for i in range(1, 8)] + [("leave", 3), ("join", 7)])
+@example([("join", 1), ("join", 1)])
 def test_membership(actions: list[Action]) -> None:
     party: list[int] = []
     for (op, hero), state in zip(actions, run_game([0] * 7, actions), strict=True):
@@ -112,6 +114,16 @@ def test_divide(gold: list[int]) -> None:
     assert shares == sorted(shares, reverse=True)
     assert max(shares) - min(shares) <= 1
     assert first == second
+
+
+@cases
+@given(st.lists(st.integers(0, (2**32 - 1) // 6), min_size=1, max_size=6))
+def test_pool(gold: list[int]) -> None:
+    # The combined balance must fit in the receiving hero's purse.
+    actions: list[Action] = [("join", i) for i in range(1, len(gold) + 1)]
+    pooled, restored = run_game(gold, [*actions, ("pool", len(gold)), ("reload", 0)])[-2:]
+    assert pooled["gold"] == [0] * (len(gold) - 1) + [sum(gold)]
+    assert pooled == restored
 
 
 @cases

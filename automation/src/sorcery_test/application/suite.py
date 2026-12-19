@@ -10,6 +10,7 @@ def operations(target: Command) -> tuple[Command, ...]:
             Command.AUTOMATION,
             Command.ARCHITECTURE,
             Command.VERIFY,
+            Command.PROPERTIES,
             Command.COVERAGE,
             Command.COMPARE,
             Command.SANITIZE,

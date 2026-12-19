@@ -64,7 +64,13 @@ def execute(config: Settings, target: Command, args: tuple[str, ...]) -> None:
         Command.SANITIZE,
     ):
         Native(CMake(config, output(target))).run(target, args)
-    elif target in (Command.LINT, Command.QUALITY, Command.ARCHITECTURE, Command.AUTOMATION):
+    elif target in (
+        Command.LINT,
+        Command.QUALITY,
+        Command.ARCHITECTURE,
+        Command.AUTOMATION,
+        Command.PROPERTIES,
+    ):
         check(config, target, args)
     elif target == Command.COMPARE:
         visual.compare(Path(args[0]) if args else output(target))
@@ -79,5 +85,8 @@ def check(config: Settings, target: Command, args: tuple[str, ...]) -> None:
         checks.quality(config, checks.base_ref(args))
     elif target == Command.ARCHITECTURE:
         checks.architecture(checks.base_ref(args))
-    elif target == Command.AUTOMATION:
+    elif target == Command.PROPERTIES:
+        Native(CMake(config, output(target))).build()
+        checks.properties(output(target))
+    else:
         checks.automation()

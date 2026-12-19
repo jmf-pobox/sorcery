@@ -29,6 +29,7 @@ class Command(StrEnum):
     QUALITY = "quality"
     ARCHITECTURE = "architecture"
     AUTOMATION = "automation"
+    PROPERTIES = "properties"
     COVERAGE = "coverage"
     STRESS = "stress"
     SANITIZE = "sanitize"

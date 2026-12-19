@@ -60,6 +60,11 @@ jobs:
         run: |
           if [[ -n "$SOURCE_REF" ]]; then cd build/source; fi
           "$GITHUB_WORKSPACE/.venv/bin/python" -m sorcery_test.adapters.macos
+      - name: Generate party, inventory, gold and save scenarios
+        if: inputs.source_ref == ''
+        env:
+          SORCERY_TEST_BUILD: build/macos
+        run: uv run --frozen pytest -m properties --junitxml=build/automation/properties.xml
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:

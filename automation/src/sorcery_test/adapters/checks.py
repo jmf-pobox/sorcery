@@ -78,7 +78,23 @@ def automation() -> None:
     )
 
 
-def index(config: Settings) -> Path:
+def properties(out: Path) -> None:
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    run(
+        [
+            "pytest",
+            "-q",
+            "-m",
+            "properties",
+            "--hypothesis-show-statistics",
+            f"--junitxml={REPORTS}/properties.xml",
+        ],
+        env={"SORCERY_TEST_BUILD": str(out)},
+        timeout=900,
+    )
+
+
+def _index(config: Settings) -> Path:
     path = output(Command.INDEX)
     CMake(config, path).configure(Command.INDEX)
     return path
@@ -90,7 +106,7 @@ def lint(config: Settings, args: tuple[str, ...]) -> None:
         [
             "clang-tidy",
             "-p",
-            index(config),
+            _index(config),
             f"--checks={CHECKS}",
             "--header-filter=/(inc|src)/",
             *files,
@@ -112,7 +128,7 @@ def quality(config: Settings, base: str) -> None:
             "-j",
             "2",
             "-path",
-            index(config),
+            _index(config),
             f"-checks={CHECKS}",
             "-warnings-as-errors=*",
             "-quiet",
