@@ -103,7 +103,7 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(checks, "REPORTS", tmp_path)
     run = Mock(return_value=b"src/file.cpp\0")
     monkeypatch.setattr(checks, "run", run)
-    monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "", "", "", ""]))
+    monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "measured"]))
     monkeypatch.setattr(native.CMake, "configure", Mock())
     result = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}"))
     monkeypatch.setattr(subprocess, "run", result)
@@ -128,15 +128,40 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 def test_sync_checks_python_against_fork(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(checks, "REPORTS", tmp_path)
-    git = Mock(side_effect=["", "upstream/Alpha_3", "tip", "fork-base", ""])
-    monkeypatch.setattr(checks, "git", git)
-    gate = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}"))
-    monkeypatch.setattr(subprocess, "run", gate)
-    checks.architecture("upstream-sha")
-    assert gate.call_count == 5
-    assert all("fork-base" in call.args[0] for call in gate.call_args_list)
-    git.assert_called_with("merge-base", "--is-ancestor", checks.ADOPTION, "fork-base")
+    # A clone of our fork may have the merged commits but no remote named upstream.
+    monkeypatch.chdir(tmp_path)
+    git = checks.git
+    git("init", "-q", "-b", "fork")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    git("commit", "--allow-empty", "-qm", "shared history")
+    shared = git("rev-parse", "HEAD")
+    git("branch", "dave")
+    integration = "refs/remotes/origin/integration/alpha-3"
+    git("update-ref", integration, shared)
+    baseline = Path(".punt-labs/oo-ratchet/oo-baseline.json")
+    baseline.parent.mkdir(parents=True)
+    baseline.write_text("{}")
+    git("add", "-f", str(baseline))
+    git("commit", "-qm", "adopt")
+    adoption = git("rev-parse", "HEAD")
+    monkeypatch.setattr(checks, "ADOPTION", adoption)
+    assert checks.measured_base(shared) == adoption
+    git("commit", "--allow-empty", "-qm", "measured integration")
+    fork = git("rev-parse", "HEAD")
+    git("update-ref", integration, fork)
+    git("switch", "-q", "dave")
+    git("commit", "--allow-empty", "-qm", "combat")
+    combat = git("rev-parse", "HEAD")
+    git("switch", "-q", "fork")
+    git("merge", "-q", "--no-edit", "dave")
+    assert checks.measured_base(shared) == fork
+    assert checks.measured_base(combat) == fork
+    assert checks.measured_base(adoption) == adoption
+    git("rm", "-q", str(baseline))
+    git("commit", "-qm", "lost baseline")
+    with pytest.raises(JourneyError, match="baseline"):
+        checks.measured_base(git("rev-parse", "HEAD"))
 
 
 def test_artwork(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

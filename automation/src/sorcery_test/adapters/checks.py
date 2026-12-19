@@ -1,3 +1,5 @@
+"""Run static analysis, architecture checks and Python tests for a checkout."""
+
 from __future__ import annotations
 
 import os
@@ -9,7 +11,9 @@ from sorcery_test.adapters.tools import git, run
 from sorcery_test.domain.config import Command, Settings
 from sorcery_test.domain.session import JourneyError
 
-CHECKS = "-*,bugprone-use-after-move,performance-unnecessary-value-param,bugprone-dangling-handle"
+_CLANG_CHECKS = (
+    "-*,bugprone-use-after-move,performance-unnecessary-value-param,bugprone-dangling-handle"
+)
 SOURCE = "automation/src/sorcery_test"
 REPORTS = Path("build/automation")
 GATES = ("suppressions", "oo", "coupling", "layers", "design")
@@ -17,16 +21,19 @@ ADOPTION = "dca67aabe9130039b12b38e29e8a365569aec228"
 
 
 def base_ref(args: tuple[str, ...]) -> str:
+    """Resolve the requested Git revision to its common ancestor with HEAD."""
     ref = args[0] if args else "origin/integration/alpha-3"
     commit = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
     return git("merge-base", commit, "HEAD")
 
 
 def architecture(base: str) -> None:
-    # During initial adoption the fork's parent has no measurements. Only use the
-    # first four reviewed baselines when that commit lies between base and HEAD.
-    if not git("ls-tree", base, "--", ".punt-labs/oo-ratchet/oo-baseline.json"):
-        base = _measured_base(base)
+    """Run all five checks and retain a separate JSON report for each gate.
+
+    Raises:
+        JourneyError: A baseline is missing or a gate failed.
+    """
+    base = measured_base(base)
     REPORTS.mkdir(parents=True, exist_ok=True)
     failures = []
     for gate in GATES:
@@ -47,13 +54,24 @@ def architecture(base: str) -> None:
         raise JourneyError(f"Architecture checks failed: {failures}")
 
 
-def _measured_base(base: str) -> str:
-    # Dave's branch has no Python package. Compare his C++ changes separately
-    # and measure the fork's Python edits against the published integration branch.
-    if git("branch", "-r", "--points-at", base, "--list", "upstream/Alpha_3"):
-        fork = base_ref(())
+def measured_base(base: str) -> str:
+    """Use the fork's Python scores when the C++ base predates the test package.
+
+    Raises:
+        JourneyError: A revision lost its baseline after adoption.
+        subprocess.CalledProcessError: Required Git history cannot be resolved.
+    """
+    baseline = ".punt-labs/oo-ratchet/oo-baseline.json"
+    if git("ls-tree", base, "--", baseline):
+        return base
+    if git("merge-base", ADOPTION, base) == ADOPTION:
+        raise JourneyError(f"Missing Python baseline at {base}")
+    # An upstream commit can be older than the remote tip, or have no remote here.
+    fork = base_ref(())
+    if git("ls-tree", fork, "--", baseline):
         git("merge-base", "--is-ancestor", ADOPTION, fork)
         return fork
+    git("merge-base", "--is-ancestor", fork, ADOPTION)
     git("merge-base", "--is-ancestor", base, ADOPTION)
     git("merge-base", "--is-ancestor", ADOPTION, "HEAD")
     return ADOPTION
@@ -107,7 +125,7 @@ def lint(config: Settings, args: tuple[str, ...]) -> None:
             "clang-tidy",
             "-p",
             _index(config),
-            f"--checks={CHECKS}",
+            f"--checks={_CLANG_CHECKS}",
             "--header-filter=/(inc|src)/",
             *files,
         ],
@@ -129,7 +147,7 @@ def quality(config: Settings, base: str) -> None:
             "2",
             "-path",
             _index(config),
-            f"-checks={CHECKS}",
+            f"-checks={_CLANG_CHECKS}",
             "-warnings-as-errors=*",
             "-quiet",
         ],
