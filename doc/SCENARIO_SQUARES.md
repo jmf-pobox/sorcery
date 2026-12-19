@@ -12,3 +12,7 @@ The native `room_encounters` test checks both routes against the loaded map. Use
 | 1 | -1 | (2, 1) | East | (3, 1) | Turn left to face north; forward must leave the party at (2, 1). |
 
 Each route has an open return edge and no room, scripted event, terrain hazard or forced movement at either endpoint. Random encounters are separate from map geometry. Run `nix run .#integration` to check the maps. Use a disposable game session for actual input; the engine's quickstart path creates a fresh game.
+
+After `nix run .#build`, run `nix develop -c uv run --frozen pytest -m live automation/tests/test_movement.py` on Linux. Each floor starts in all four directions. The test checks the compass, crosses the open edge forward and backward, turns around, returns, then walks into the wall. The blocked step consumes a turn and leaves the coordinates unchanged.
+
+Look in `build/nix/movement/` for each run's `game.log` and compass images. `HANDOFF` records the start. Each `MOVEMENT` line records the accepted action, turn, depth, coordinates, facing and whether the step succeeded. The image filename starts with the matching turn number. These reports require a development build with `SORCERY_TEST_SESSION=1` and `SORCERY_HANDOFF=1`.
