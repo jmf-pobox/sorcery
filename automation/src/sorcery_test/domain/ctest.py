@@ -10,6 +10,7 @@ REQUIRED = frozenset(
         "preserve_saves_on_rebuild",
         "menu_keyboard_navigation",
         "saved_game_runtime_restoration",
+        "prepared_party",
         "dice_notation",
         "independent_dice_rolls",
         "character_rules",
