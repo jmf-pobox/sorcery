@@ -9,6 +9,7 @@ REQUIRED = frozenset(
         "menu_keyboard_navigation",
         "saved_game_runtime_restoration",
         "dice_notation",
+        "independent_dice_rolls",
         "character_rules",
         "inventory_rules",
         "expedition_state",

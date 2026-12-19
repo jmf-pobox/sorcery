@@ -34,6 +34,9 @@ namespace Sorcery { class Automap; }
 namespace Sorcery { class Chest; }
 namespace Sorcery { class Graveyard; }
 namespace Sorcery { class Inspect; }
+namespace Sorcery { class Combat; }
+namespace Sorcery { enum class EncounterOrigin; }
+namespace Sorcery { struct CombatOutcome; }
 namespace Sorcery { class Options; }
 namespace Sorcery { class Reorder; }
 namespace Sorcery { struct Tile; }
@@ -110,6 +113,8 @@ class Engine final : public Module {
 		[[nodiscard]] auto _process_current_tile() -> bool;
 		auto _apply_tile_environment(const Tile &tile) -> void;
 
+		[[nodiscard]] auto _start_combat(EncounterOrigin origin, std::optional<std::size_t> room_id = std::nullopt)
+			-> CombatOutcome;
 		auto _start_chest(unsigned int reward_id, unsigned int gold_multiplier = 1) -> int;
 		auto _show_elevator_modal(const Elevator &elevator) -> void;
 
@@ -123,6 +128,7 @@ class Engine final : public Module {
 		std::unique_ptr<Graveyard> _graveyard;
 		std::unique_ptr<Victory> _victory;
 		std::unique_ptr<Chest> _chest;
+		std::unique_ptr<Combat> _combat;
 
 		std::optional<PendingElevator> _pending_elevator;
 		std::optional<PendingChute> _pending_chute;

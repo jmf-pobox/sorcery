@@ -26,9 +26,7 @@ def architecture(base: str) -> None:
     # During initial adoption the fork's parent has no measurements. Only use the
     # first four reviewed baselines when that commit lies between base and HEAD.
     if not git("ls-tree", base, "--", ".punt-labs/oo-ratchet/oo-baseline.json"):
-        git("merge-base", "--is-ancestor", base, ADOPTION)
-        git("merge-base", "--is-ancestor", ADOPTION, "HEAD")
-        base = ADOPTION
+        base = _measured_base(base)
     REPORTS.mkdir(parents=True, exist_ok=True)
     failures = []
     for gate in GATES:
@@ -47,6 +45,18 @@ def architecture(base: str) -> None:
             failures.append(gate)
     if failures:
         raise JourneyError(f"Architecture checks failed: {failures}")
+
+
+def _measured_base(base: str) -> str:
+    # Dave's branch has no Python package. Compare his C++ changes separately
+    # and measure the fork's Python edits against the published integration branch.
+    if git("branch", "-r", "--points-at", base, "--list", "upstream/Alpha_3"):
+        fork = base_ref(())
+        git("merge-base", "--is-ancestor", ADOPTION, fork)
+        return fork
+    git("merge-base", "--is-ancestor", base, ADOPTION)
+    git("merge-base", "--is-ancestor", ADOPTION, "HEAD")
+    return ADOPTION
 
 
 def automation() -> None:

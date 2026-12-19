@@ -70,13 +70,14 @@ Brief gameplay videos (from an older version) are also available on [YouTube](ht
 
 Alpha #3 changes will include:
 
+- Combat/Encounter Frameworkv
 - Chests/Traps and Treasure Distribution
 - Saved Game Version Checking
 - Proper Gamepad Support
 - Added Debug/Profile Console
 - Console Profile/Debug Window
 - Added --help and --version cli shortcuts
-- Improved Town Navigation
+- Lots of bug fixes and correcting errors and omissions (thanks to jmf-pobox!)
 
 Check the full changelog in [`doc/CHANGES.md`](doc/CHANGES.md)
 
@@ -147,6 +148,7 @@ Implemented functionality includes:
 
 The broader development cycle is focused on implementing **Magic and Combat**, together with **Creatures, Combat and NPCs**. I will release this functionality as soon as feasible. Content for future Alphas include:
 
+- Combat
 - Encounter tables (included in Alpha 3)
 - Fixed combats
 - Treasure tables (included in Alpha 3)
@@ -202,7 +204,7 @@ Run these commands from the Git checkout with Git LFS artwork installed. Nix sup
 
 - `nix run .#automation` checks the lockfile, Ruff formatting and lint, strict mypy, and pytest with a 90% line coverage minimum.
 - `nix run .#architecture -- <base-ref>` checks suppressions, object design, coupling, imports between layers and design changes with Punt Labs OO Ratchet. The default base is `origin/integration/alpha-3`. Fetch full history first. Reports go in `build/automation/`.
-- `nix run .#test` builds and runs all 15 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
+- `nix run .#test` builds and runs all 16 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
 - `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
 - On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `tests/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.
