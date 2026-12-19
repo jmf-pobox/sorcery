@@ -25,9 +25,9 @@
         # ComponentStore uses floating-point std::from_chars, available from macOS 26.
         ++ lib.optionals darwin [ apple-sdk_26 (darwinMinVersionHook "26.0") ];
       tools = with pkgs; [
-        git git-lfs llvmPackages_22.clang-tools cppcheck python3
+        git git-lfs llvmPackages_22.clang-tools cppcheck python3 uv
       ] ++ lib.optionals (!darwin) [
-        include-what-you-use gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov
+        include-what-you-use gdb valgrind doxygen mesa-demos xvfb-run xorg-server xauth xdotool imagemagick gcovr lcov
       ];
       app = name: {
         type = "app";
@@ -43,6 +43,8 @@
           (pkgs.writeShellScriptBin "sorcery-dev" (builtins.readFile ./nix/dev.sh))
         ];
         SORCERY_CMAKE_FLAGS = lib.concatStringsSep " " flags;
+        UV_PYTHON = "${pkgs.python3}/bin/python3";
+        UV_PYTHON_DOWNLOADS = "never";
         shellHook = if darwin then ''
           export CC=clang CXX=clang++
         '' else ''
