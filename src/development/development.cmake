@@ -2,7 +2,7 @@
 target_sources(sorcery_core PRIVATE src/development/expedition.cpp src/development/checkpoint.cpp
     src/development/scenarioparty.cpp src/development/scenarioloadout.cpp)
 target_sources(sorcery_engine PRIVATE src/development/handoff.cpp)
-set_property(SOURCE src/sorcery.cpp src/core/application.cpp src/engine/engine.cpp
+set_property(SOURCE src/sorcery.cpp src/core/application.cpp src/core/module.cpp src/engine/engine.cpp
     APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_DEVELOPMENT)
 set_property(SOURCE src/core/random.cpp src/display/animation.cpp src/display/ui/ui.cpp
     src/types/monster/encountergenerator.cpp src/engine/engine.cpp

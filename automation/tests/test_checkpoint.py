@@ -113,9 +113,6 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
                     ["magick", "import", "-window", window, root / "after.png"], env=env
                 )
                 key("Escape")
-                key("Escape", "ENGINE:dialog")
-                key("Down Return", "REORDER")
-                key("Escape")
                 key("F6")
                 state = json.loads(_wait(game, log, "CAPTURE "))
                 assert (root / "exploration.bin").is_file()
@@ -150,6 +147,12 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
             assert sum(line.startswith("MOVEMENT ") for line in trace) == 4
             assert json.loads(trace[-1].removeprefix("MOVEMENT "))["turn"] == 5
             key("m", "AUTOMAP")
+            saved = (root / "exploration.bin").read_bytes()
+            key("F6", "AUTOMAP")
+            assert "stable" in _wait(
+                game, log, "CHECKPOINT_REJECTED ", 1 if resume else 2
+            )
+            assert (root / "exploration.bin").read_bytes() == saved
             key("Escape")
             key("Escape", "ENGINE:dialog")
             run(

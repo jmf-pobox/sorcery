@@ -126,13 +126,16 @@ auto Sorcery::Engine::start(const int mode) -> int {
 	while (true) {
 
 		SDL_Event event{};
+#ifdef SORCERY_DEVELOPMENT
+		bool capture_requested{false};
+#endif
 
 		while (SDL_PollEvent(&event)) {
 #ifdef SORCERY_DEVELOPMENT
-			if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F6 && !event.key.repeat &&
-				std::getenv("SORCERY_EXPEDITION")) {
-				ExplorationCheckpoint::capture(_ctx, _pending_chute || _pending_elevator || _pending_seeded_room);
-				continue;
+			if (ExplorationCheckpoint::requested(event)) {
+				// Finish pending tile actions before capturing, leaving later input queued.
+				capture_requested = true;
+				break;
 			}
 #endif
 
@@ -592,6 +595,10 @@ auto Sorcery::Engine::start(const int mode) -> int {
 				return *result;
 		}
 
+#ifdef SORCERY_DEVELOPMENT
+		if (capture_requested)
+			ExplorationCheckpoint::capture(_ctx, _pending_chute || _pending_elevator || _pending_seeded_room);
+#endif
 		// Always render/tick, including while a popup/modal/dialog is active
 		_ctx.ui->display_engine();
 		_ctx.tick();

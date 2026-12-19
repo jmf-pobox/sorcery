@@ -10,6 +10,7 @@
 #include "types/dice.hpp"
 #include "types/state.hpp"
 #include "types/world/level.hpp"
+#include <SDL_events.h>
 #include <SDL_stdinc.h>
 #include <algorithm>
 #include <cstdlib>
@@ -27,6 +28,12 @@ namespace {
 	const std::filesystem::path file{"checkpoints/exploration.bin"};
 	constexpr auto limit{32u * 1024u * 1024u};
 	bool pending_resume{false};
+
+	auto exploration_screen(const Controller &controller) -> bool {
+		// Closing Inspect from camp can leave TAVERN selected even after the dungeon
+		// resumes. Only Engine's exploration loop can request a capture here.
+		return controller.wants(Enums::Screen::ENGINE) || controller.wants(Enums::Screen::TAVERN);
+	}
 
 	auto header() -> std::string {
 		const auto *build{std::getenv("SORCERY_CHECKPOINT_BUILD")};
@@ -82,14 +89,23 @@ namespace {
 	}
 }
 
+auto ExplorationCheckpoint::requested(const SDL_Event &event) -> bool {
+	return event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F6 && !event.key.repeat &&
+		   std::getenv("SORCERY_EXPEDITION");
+}
+
+auto ExplorationCheckpoint::reject() -> void {
+	std::cerr << "CHECKPOINT_REJECTED Capture requires a stable exploration turn\n";
+}
+
 auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> void try {
 	const auto &controller{*ctx.controller};
 	const auto &state{*ctx.game->state};
-	if (transition_pending || controller.get_busy() || !controller.wants(Enums::Screen::ENGINE) ||
+	if (transition_pending || controller.get_busy() || !exploration_screen(controller) ||
 		controller.has_flag("want_help") || controller.has_flag("want_return_to_town") ||
 		controller.has_flag("want_quit_expedition") || controller.has_flag("want_take_elevator") ||
 		ctx.ui->popup_manager->active() || ctx.ui->has_transient() || !state.room_encounters_seeded())
-		throw std::runtime_error{"Capture requires a stable exploration turn"};
+		return reject();
 	std::ostringstream random;
 	random << ctx.random->_random << ' ' << Dice::_random;
 	std::ostringstream bytes;
@@ -119,7 +135,7 @@ auto ExplorationCheckpoint::restore(Context &ctx) -> void {
 	for (auto &[id, hero] : ctx.game->characters)
 		for (auto &item : hero.inventory.items())
 			archive(item._uname, item._regeneration);
-	if (!ctx.game->state || !ctx.game->state->level || !ctx.controller->wants(Enums::Screen::ENGINE) ||
+	if (!ctx.game->state || !ctx.game->state->level || !exploration_screen(*ctx.controller) ||
 		bytes.peek() != std::char_traits<char>::eof())
 		throw std::runtime_error{"Invalid exploration checkpoint"};
 	ctx.game->post_construct(ctx);
