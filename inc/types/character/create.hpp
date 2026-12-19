@@ -74,6 +74,7 @@ class CharacterCreate : public ConstCharacterCreate {
 		auto create_class_alignment(const Enums::Character::Class cclass, const Enums::Character::Align alignment)
 			-> void;
 		auto finalise() -> void;
+		auto refresh_derived_abilities() -> void;
 		auto legate(const Enums::Character::Align &value) -> void;
 		auto level_up() -> void;
 		auto level_down() -> void;
