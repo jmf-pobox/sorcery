@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -11,6 +12,26 @@ from sorcery_test.application.native import Native, Toolchain
 from sorcery_test.domain.config import LABELS, Command, Settings, validate
 from sorcery_test.domain.ctest import REQUIRED
 from sorcery_test.domain.session import JourneyError
+
+
+def test_offline_check(tmp_path: Path) -> None:
+    # The Nix build directory has neither a Git checkout nor a virtual environment.
+    suite = tmp_path / "CTestTestfile.cmake"
+    command = [sys.executable, "-m", "sorcery_test.adapters.offline"]
+    suite.write_text('add_test(chests "${CMAKE_COMMAND}" -E true)\n')
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert result.returncode != 0
+    assert "Missing or skipped CTests" in result.stderr
+    suite.write_text(
+        "".join(f'add_test({name} "{sys.executable}" -c "pass")\n' for name in sorted(REQUIRED))
+    )
+    subprocess.run(command, cwd=tmp_path, check=True, timeout=30)
+    assert junit_passes(tmp_path / "test.xml") == REQUIRED
+    with suite.open("a") as stream:
+        stream.write("set_tests_properties(chests PROPERTIES DISABLED TRUE)\n")
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert result.returncode != 0
+    assert "Missing or skipped CTests: chests" in result.stderr
 
 
 @pytest.mark.parametrize("operation", ["compile", "run_tests", "registered"])

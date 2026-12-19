@@ -74,7 +74,7 @@
         src = lib.fileset.toSource {
           root = ./.;
           fileset = lib.fileset.unions [
-            ./CMakeLists.txt ./Dependencies.cmake ./cmake ./inc ./src ./tests
+            ./CMakeLists.txt ./Dependencies.cmake ./cmake ./inc ./src ./tests ./automation/src
             ./cfg ./dat ./doc ./gfx ./sav ./sfx ./vfx
           ];
         };
@@ -82,8 +82,14 @@
         inherit nativeBuildInputs buildInputs;
         cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ];
         doCheck = true;
-        checkPhase = "ctest --no-tests=error --output-on-failure";
-        installPhase = "touch $out";
+        checkPhase = let
+          python = pkgs.python3.withPackages (ps: [ ps.pydantic ]);
+        in ''
+          runHook preCheck
+          PYTHONPATH="$src/automation/src" ${python}/bin/python -m sorcery_test.adapters.offline
+          runHook postCheck
+        '';
+        installPhase = "install -Dm644 test.xml $out/test.xml";
       };
     };
     in nixpkgs.lib.genAttrs [ "devShells" "apps" "checks" ]

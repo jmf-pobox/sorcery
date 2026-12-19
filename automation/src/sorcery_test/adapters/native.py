@@ -39,7 +39,8 @@ def junit_passes(path: Path) -> set[str]:
     return {
         test.attrib["name"]
         for test in tests
-        if not any(test.find(tag) is not None for tag in ("skipped", "failure", "error"))
+        if test.get("status", "run") == "run"
+        and not any(test.find(tag) is not None for tag in ("skipped", "failure", "error"))
     }
 
 
