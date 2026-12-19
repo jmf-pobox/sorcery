@@ -49,6 +49,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "automation/src/sorcery_test/adapters/expedition.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 2.5,
+    "max_complexity": 5.0,
+    "avg_complexity": 4.0,
+    "module_size": 38.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "automation/src/sorcery_test/adapters/game.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.05,
@@ -121,10 +131,10 @@
   },
   "automation/src/sorcery_test/adapters/scenario.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.8,
+    "avg_params": 1.33,
     "max_complexity": 7.0,
     "avg_complexity": 4.0,
-    "module_size": 86.0,
+    "module_size": 52.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
