@@ -20,7 +20,7 @@ module-root = "automation/src"
 
 [tool.pytest.ini_options]
 testpaths = ["automation/tests"]
-addopts = "--strict-markers"
+addopts = "--strict-markers -m 'not live'"
 markers = ["live: requires a Nix-built game and a graphical test environment"]
 
 [tool.coverage.run]
