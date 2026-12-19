@@ -65,6 +65,10 @@ jobs:
         run: nix run .#coverage
       - name: Check visual references
         run: nix run .#compare -- build/nix/coverage
+      - name: Reject invalid expeditions before play
+        env:
+          SORCERY_TEST_BUILD: build/nix/coverage
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_invalid_expedition.py --junitxml=build/automation/validation.xml
       - name: Check dungeon movement and the rendered compass
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
