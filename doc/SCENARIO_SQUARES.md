@@ -1,5 +1,9 @@
 # Dungeon starting squares
 
+Run `nix run .#level-seven` from the repository root to play on level seven with the six heroes in `tests/fixtures/experienced-six.json`. Press `M` for the map and `Escape` to return. The game runs in a temporary directory. Quitting discards the expedition, including any saves made during play. Launch again to start fresh.
+
+For a repeatable Linux check, run `nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py`. It uses private displays and writes screenshots and logs to `build/nix/level-seven/`. Each `HANDOFF` line records the state after the opening fade. `elapsed_ms` starts at game entry and excludes compilation.
+
 The native `room_encounters` test checks both routes against the loaded map. Use zero-based `(x, y)` coordinates from the bottom left. East increases `x`; north increases `y`. The 20-by-20 maze wraps at the edges. Player-facing level 7 is engine depth `-7`. Facing values are north `0`, east `1`, south `2`, west `3`.
 
 | Level | Depth | Start | Facing | Forward | Wall check from the start |

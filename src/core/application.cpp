@@ -21,6 +21,12 @@
 // the resulting work.
 
 #include "core/application.hpp"
+#ifdef SORCERY_GUI_PROBES
+#include "engine/handoff.hpp"
+#include "game/scenarioparty.hpp"
+#include <filesystem>
+#include <json/reader.h>
+#endif
 #include "cereal/archives/binary.hpp"	  // for BinaryInputArchive, Binary...
 #include "common/enum.hpp"				  // for Class, Align, Align::NO_ALIGN
 #include "core/audio/audioplayer.hpp"	  // for AudioPlayer
@@ -418,6 +424,21 @@ auto Sorcery::Application::_flow_from_startup_plan(const StartupPlan &plan) -> A
 		break;
 
 	case GameBootstrap::NEW_GAME:
+#ifdef SORCERY_GUI_PROBES
+		if (const auto *root{std::getenv("SORCERY_EXPEDITION")}; root && plan.go_to) {
+			if (!std::filesystem::equivalent(root, std::filesystem::current_path()))
+				throw std::runtime_error{"Wrong expedition directory"};
+			std::ifstream input{"scenario.json"};
+			Json::Value scenario;
+			if (!input || !(input >> scenario))
+				throw std::runtime_error{"Cannot read expedition"};
+			_start_new_game(false);
+			prepare_scenario_party(ctx, *ctx.game, scenario);
+			ctx.game->save_game();
+			Handoff::set_version(scenario["version"].asUInt());
+			break;
+		}
+#endif
 		_start_new_game(plan.party == PartyMode::QUICKSTART);
 		break;
 

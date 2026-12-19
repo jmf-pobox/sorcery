@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from typer import echo
-
-from sorcery_test.adapters import checks, game, reports, visual
+from sorcery_test.adapters import checks, reports, visual
 from sorcery_test.adapters.native import CMake, output
+from sorcery_test.adapters.scenario import play_level_seven, run_game
 from sorcery_test.application.native import Native
 from sorcery_test.application.suite import Suite
 from sorcery_test.domain.config import LABELS, Command, Settings
@@ -39,19 +38,12 @@ def scenario(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     if target == Command.VERIFY:
         reports.libraries(out, config.darwin)
         checks.lint(config, ())
-    if config.darwin or target == Command.STARTUP:
-        game.startup(out)
-        return
-    interactive(config, target, trace)
+    run_game(config, target, trace, out)
+    _report_results(target, out)
 
 
-def interactive(config: Settings, target: Command, trace: Trace) -> None:
-    """Run the requested journeys before producing coverage or visual reports."""
-    out = output(target)
-    runs = config.repetitions if target == Command.STRESS else 1
-    for i in range(runs):
-        echo(f"Game launch {i + 1}/{runs}")
-        game.exercise(out, trace, target == Command.REPLAY)
+def _report_results(target: Command, out: Path) -> None:
+    """Process evidence produced by Linux coverage and visual tests."""
     if target == Command.COVERAGE:
         reports.coverage(out)
     if target == Command.VISUAL:
@@ -67,9 +59,18 @@ def dispatch(config: Settings, target: Command, args: tuple[str, ...]) -> None:
             execute(config, operation, args)
 
 
+def build_game(config: Settings) -> Path:
+    """Build the game with scenario support and return its output directory."""
+    out = output(Command.BUILD)
+    Native(CMake(config, out)).build()
+    return out
+
+
 def execute(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     """Run one operation using its dedicated build directory."""
-    if target in LABELS or target in (
+    if target == Command.LEVEL_SEVEN:
+        play_level_seven(build_game(config))
+    elif target in LABELS or target in (
         Command.BUILD,
         Command.TEST,
         Command.PLAY,
@@ -101,7 +102,6 @@ def check(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     elif target in {Command.ARCHITECTURE, Command.GOAL}:
         checks.architecture(checks.base_ref(args), goal_only=target is Command.GOAL)
     elif target == Command.PROPERTIES:
-        Native(CMake(config, output(target))).build()
-        checks.properties(output(target))
+        checks.properties(build_game(config))
     else:
         checks.automation()

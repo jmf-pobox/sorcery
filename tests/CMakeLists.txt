@@ -25,7 +25,7 @@ add_test(NAME menu_keyboard_navigation COMMAND sorcery_menu_tests)
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
 add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp
-    prepared_party.cpp ../src/game/scenarioparty.cpp ../src/game/scenarioloadout.cpp)
+    prepared_party.cpp)
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})

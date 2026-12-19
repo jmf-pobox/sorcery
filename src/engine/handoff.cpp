@@ -16,6 +16,7 @@ namespace Sorcery::Handoff {
 namespace {
 	using Clock = std::chrono::steady_clock;
 	Clock::time_point launch_time;
+	Json::Value scenario_version;
 
 	auto points(const std::map<unsigned int, unsigned int> &slots) -> Json::Value {
 		Json::Value values{Json::arrayValue};
@@ -68,6 +69,10 @@ auto start_clock() -> void {
 	launch_time = Clock::now();
 }
 
+auto set_version(unsigned int version) -> void {
+	scenario_version = version;
+}
+
 auto report(const Game &game) -> void {
 	const auto *enabled{std::getenv("SORCERY_HANDOFF")};
 	if (!enabled || std::string_view{enabled} != "1")
@@ -79,7 +84,7 @@ auto report(const Game &game) -> void {
 	result["format"] = 1;
 	result["revision"] = SORCERY_HANDOFF_REVISION;
 	// Quickstart has no scenario version. Never infer one from a file beside the executable.
-	result["scenario_version"] = Json::nullValue;
+	result["scenario_version"] = scenario_version;
 	result["elapsed_ms"] = static_cast<Json::Int64>(elapsed.count());
 	result["seed"] = test_seed().value();
 	result["turn"] = state.get_turns();
