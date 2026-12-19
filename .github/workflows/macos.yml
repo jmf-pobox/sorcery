@@ -1,4 +1,5 @@
 name: Sorcery macOS
+run-name: ${{ inputs.source_ref && format('macOS | source {0}', inputs.source_ref) || format('macOS | {0} | {1}', github.event_name, github.head_ref || github.ref_name) }}
 on:
   pull_request:
   push:
@@ -41,7 +42,7 @@ jobs:
         timeout-minutes: 12
         run: |
           test "$(uname -m)" = arm64
-          git log -1 --oneline
+          git log -1 --format='Workflow checkout: %H %s'
           git lfs fsck
           xcodebuild -version
           xcrun clang++ --version
@@ -59,6 +60,7 @@ jobs:
           SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           if [[ -n "$SOURCE_REF" ]]; then cd build/source; fi
+          git log -1 --format='Native source: %H %s'
           "$GITHUB_WORKSPACE/.venv/bin/python" -m sorcery_test.adapters.macos
       - name: Generate party, inventory, gold and save scenarios
         if: inputs.source_ref == ''
