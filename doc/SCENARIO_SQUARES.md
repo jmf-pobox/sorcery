@@ -10,6 +10,8 @@ The native `room_encounters` test checks both routes against the loaded map. Use
 |---|---:|---|---|---|---|
 | 7 | -7 | (10, 7) | East | (11, 7) | Turn right to face south; forward must leave the party at (10, 7). |
 | 1 | -1 | (2, 1) | East | (3, 1) | Turn left to face north; forward must leave the party at (2, 1). |
+| 7 | -7 | (5, 1) | North | (5, 2) | Turn right to face east; forward must leave the party at (5, 1). |
+| 1 | -1 | (1, 1) | North | (1, 2) | Turn left to face west; forward must leave the party at (1, 1). |
 
 Each route has an open return edge and no room, scripted event, terrain hazard or forced movement at either endpoint. Random encounters are separate from map geometry. Run `nix run .#integration` to check the maps. Use a disposable game session for actual input; the engine's quickstart path creates a fresh game.
 

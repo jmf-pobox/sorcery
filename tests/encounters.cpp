@@ -35,12 +35,16 @@ namespace {
 	auto check_starting_route(const Level &level, Coordinate start, Enums::Map::Direction blocked) -> void {
 		using enum Enums::Map::Direction;
 		using enum Enums::Tile::Edge;
-		const Coordinate east{start.x + 1, start.y};
+		const bool vertical{blocked == EAST || blocked == WEST};
+		const auto outward{vertical ? NORTH : EAST};
+		const auto inward{vertical ? SOUTH : WEST};
+		const Coordinate destination{vertical ? start.x : start.x + 1, vertical ? start.y + 1 : start.y};
 		check_plain_square(level, start);
-		check_plain_square(level, east);
+		check_plain_square(level, destination);
 		const auto &tile{level.at(start)};
-		require(tile.wall(EAST) == NO_EDGE && tile.walkable(EAST), "Eastward step is no longer open");
-		require(level.at(east).wall(WEST) == NO_EDGE && level.at(east).walkable(WEST), "Return step is blocked");
+		require(tile.wall(outward) == NO_EDGE && tile.walkable(outward), "Outward step is blocked");
+		const auto &back{level.at(destination)};
+		require(back.wall(inward) == NO_EDGE && back.walkable(inward), "Return step is blocked");
 		require(tile.wall(blocked) == WALL && !tile.walkable(blocked), "Expected a solid wall at the start");
 	}
 
@@ -82,10 +86,14 @@ auto check_encounters(Context &ctx, Game &game) -> void {
 		std::cout << "Checking depth " << depth << '\n';
 		auto level = ctx.resources->levels->get(depth);
 		require(level.has_value() && tables.has(depth), "Missing dungeon level or encounter table");
-		if (depth == -7)
+		if (depth == -7) {
 			check_starting_route(*level, {10, 7}, Enums::Map::Direction::SOUTH);
-		if (depth == -1)
+			check_starting_route(*level, {5, 1}, Enums::Map::Direction::EAST);
+		}
+		if (depth == -1) {
 			check_starting_route(*level, {2, 1}, Enums::Map::Direction::NORTH);
+			check_starting_route(*level, {1, 1}, Enums::Map::Direction::WEST);
+		}
 		game.state->set_current_level(&*level);
 		check_rooms(*game.state, *ctx.random);
 		total_rooms += level->room_count();
