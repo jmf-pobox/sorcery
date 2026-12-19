@@ -158,6 +158,9 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	invalid["party"][5]["inventory"][0]["type"] = "PLATE_MAIL";
 	reject(ctx, game, invalid, "equip");
 	invalid = source;
+	invalid["party"][0]["inventory"][0]["type"] = "PLATE_PLUS_2_NEUTRAL";
+	reject(ctx, game, invalid, "equip");
+	invalid = source;
 	invalid["party"][0]["inventory"][1]["charges"] = 4;
 	reject(ctx, game, invalid, "charges");
 	invalid = source;
