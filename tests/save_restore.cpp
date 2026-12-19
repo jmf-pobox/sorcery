@@ -109,8 +109,8 @@ auto check_party_gold(Context &ctx, Game &game) -> void {
 
 	game.state->set_party({3, 1, 2});
 
-	const auto check_split = [&](unsigned int a, unsigned int b, unsigned int c,
-								 unsigned int first, unsigned int second, unsigned int third) {
+	const auto check_split = [&](unsigned int a, unsigned int b, unsigned int c, unsigned int first,
+								 unsigned int second, unsigned int third) {
 		game.characters.at(3).set_gold(a);
 		game.characters.at(1).set_gold(b);
 		game.characters.at(2).set_gold(c);

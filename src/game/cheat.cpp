@@ -72,7 +72,8 @@ const Cheat::Action Cheat::_actions[]{
 	{"Generate Random Encounter", &Cheat::generate_random_encounter},
 	{"Generate Hostile Encounter (No Surprise, Interactive)", &Cheat::generate_hostile_encounter_no_surprise},
 	{"Generate Hostile Encounter (Surprises Foes, Interactive)", &Cheat::generate_hostile_encounter_surprises_foes},
-	{"Generate Hostile Encounter (Surprised by Foes, Interactive)", &Cheat::generate_hostile_encounter_surprised_by_foes},
+	{"Generate Hostile Encounter (Surprised by Foes, Interactive)",
+	 &Cheat::generate_hostile_encounter_surprised_by_foes},
 	{"Generate Hostile Encounter (No Surprise, Automatic)", &Cheat::generate_hostile_encounter_auto},
 	{"Generate Hostile Encounter (Aborts, Automatic)", &Cheat::generate_hostile_encounter_aborts},
 	{"Generate Hostile Encounter (Aborts, Interactive)", &Cheat::generate_hostile_encounter_aborts_interactive},
@@ -81,13 +82,14 @@ const Cheat::Action Cheat::_actions[]{
 	{"Generate Hostile Encounter (Escapes, Automatic)", &Cheat::generate_hostile_encounter_escapes},
 	{"Generate Hostile Encounter (Escapes, Interactive)", &Cheat::generate_hostile_encounter_escapes_interactive},
 	{"Generate Friendly Encounter (Choose Fight/Leave)", &Cheat::generate_friendly_encounter_choose},
-	{"Generate Friendly Encounter (Choose, Surprise Cancelled)", &Cheat::generate_friendly_encounter_choose_after_surprise},
+	{"Generate Friendly Encounter (Choose, Surprise Cancelled)",
+	 &Cheat::generate_friendly_encounter_choose_after_surprise},
 	{"Generate Friendly Encounter (Fights, Interactive)", &Cheat::generate_friendly_encounter_fights},
-	{"Generate Friendly Encounter (Cancels Surprise, Interactive)", &Cheat::generate_friendly_encounter_cancels_surprise},
+	{"Generate Friendly Encounter (Cancels Surprise, Interactive)",
+	 &Cheat::generate_friendly_encounter_cancels_surprise},
 	{"Generate Friendly Encounter (Leaves)", &Cheat::generate_friendly_encounter_leaves},
 	{"Toggle debug display", &Cheat::show_debug},
 };
-
 }
 
 Sorcery::Cheat::Cheat(Context &ctx, Game &game)
@@ -404,46 +406,56 @@ auto Sorcery::Cheat::generate_hostile_encounter_surprised_by_foes() -> void {
 
 auto Sorcery::Cheat::generate_hostile_encounter_party_wipe() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .result = CombatResult::PARTY_WIPE, .input_mode = CombatInputMode::AUTOMATIC});
+	start_debug_combat({.friendly = false,
+						.surprise = SurpriseSide::NONE,
+						.result = CombatResult::PARTY_WIPE,
+						.input_mode = CombatInputMode::AUTOMATIC});
 }
 
 auto Sorcery::Cheat::generate_hostile_encounter_escapes() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .result = CombatResult::ESCAPED, .input_mode = CombatInputMode::AUTOMATIC});
+	start_debug_combat({.friendly = false,
+						.surprise = SurpriseSide::NONE,
+						.result = CombatResult::ESCAPED,
+						.input_mode = CombatInputMode::AUTOMATIC});
 }
 
 auto Sorcery::Cheat::generate_hostile_encounter_aborts() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .result = CombatResult::ABORT, .input_mode = CombatInputMode::AUTOMATIC});
+	start_debug_combat({.friendly = false,
+						.surprise = SurpriseSide::NONE,
+						.result = CombatResult::ABORT,
+						.input_mode = CombatInputMode::AUTOMATIC});
 }
 
 // Presets with a forced outcome but player-selected commands.
 auto Sorcery::Cheat::generate_hostile_encounter_escapes_interactive() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .placeholder_rounds = 1u, .result = CombatResult::ESCAPED});
+	start_debug_combat(
+		{.friendly = false, .surprise = SurpriseSide::NONE, .placeholder_rounds = 1u, .result = CombatResult::ESCAPED});
 }
 
 auto Sorcery::Cheat::generate_hostile_encounter_party_wipe_interactive() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .placeholder_rounds = 1u, .result = CombatResult::PARTY_WIPE});
+	start_debug_combat({.friendly = false,
+						.surprise = SurpriseSide::NONE,
+						.placeholder_rounds = 1u,
+						.result = CombatResult::PARTY_WIPE});
 }
 
 auto Sorcery::Cheat::generate_hostile_encounter_aborts_interactive() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .placeholder_rounds = 1u, .result = CombatResult::ABORT});
+	start_debug_combat(
+		{.friendly = false, .surprise = SurpriseSide::NONE, .placeholder_rounds = 1u, .result = CombatResult::ABORT});
 }
 
 // Fast regression test: no command selection, one placeholder round.
 auto Sorcery::Cheat::generate_hostile_encounter_auto() -> void {
 
-	start_debug_combat({.friendly = false, .surprise = SurpriseSide::NONE,
-						 .placeholder_rounds = 1u, .input_mode = CombatInputMode::AUTOMATIC});
+	start_debug_combat({.friendly = false,
+						.surprise = SurpriseSide::NONE,
+						.placeholder_rounds = 1u,
+						.input_mode = CombatInputMode::AUTOMATIC});
 }
 
 // Force friendliness but let the player choose Fight or Leave.
