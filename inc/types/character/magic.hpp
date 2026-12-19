@@ -65,6 +65,7 @@ class CharacterMagic : public ConstCharacterMagic {
 		auto reset_spells() -> void;
 		auto replenish_spells() -> void;
 		auto set_spells() -> void;
+		auto learn_spell(Enums::Magic::SpellID spell_id) -> void;
 		auto spend_spell_point(Enums::Magic::SpellType spell_type, unsigned int spell_level) -> bool;
 		auto forget_spell(Enums::Magic::SpellID spell_id) -> void;
 

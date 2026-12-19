@@ -1,6 +1,7 @@
 #include "game/scenarioparty.hpp"
 #include "core/context.hpp"
 #include "game/game.hpp"
+#include "game/scenarioloadout.hpp"
 #include "types/character/create.hpp"
 #include "types/meta.hpp"
 #include "types/state.hpp"
@@ -98,6 +99,7 @@ auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenari
 		if (!inserted)
 			throw std::invalid_argument{"Rejected duplicate party member"};
 		configure(entry->second, row);
+		prepare_scenario_loadout(ctx, entry->second, row);
 		order.push_back(id);
 	}
 
