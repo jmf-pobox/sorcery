@@ -101,6 +101,15 @@ def test_membership(actions: list[Action]) -> None:
         assert state["party"] == party
 
 
+def test_duplicate_join_cannot_multiply_gold() -> None:
+    actions: list[Action] = [("join", 1), ("join", 2), ("join", 1), ("divide", 0), ("reload", 0)]
+    joined, divided, reloaded = run_game([3, 0], actions)[-3:]
+    assert not joined["accepted"]
+    assert divided["party"] == [1, 2]
+    assert divided["gold"] == [2, 1]
+    assert reloaded == divided
+
+
 @cases
 @given(balances)
 @example([2**32 - 1] * 6)
