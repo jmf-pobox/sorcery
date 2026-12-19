@@ -1,0 +1,311 @@
+sorcery-v1 gameplay 12345
+launch
+input windowfocus GAME
+input mousemove 0 0
+expect MAINMENU
+input windowsize --sync GAME 1280 720
+input windowsize --sync GAME 1028 600
+input key --delay 160 Return
+expect MAINMENU:dialog
+input key --delay 160 Return
+expect CASTLE
+input key --delay 160 Return
+expect TAVERN
+input key --delay 160 Escape
+expect CASTLE
+input mousemove --window GAME 510 219 sleep 0.3 click 1
+input mousemove 0 0
+expect INN
+input key --delay 160 Return
+expect STAY
+input key --delay 160 Return
+expect NOLEVELUP
+input key --delay 160 Escape
+expect INN
+input key --delay 160 Escape
+expect CASTLE
+input mousemove --window GAME 510 240 sleep 0.3 click 1
+input mousemove 0 0
+expect SHOP
+input key --delay 160 Return
+expect STORE
+input key --delay 160 Return
+expect BUY
+input key --delay 160 Return
+expect BUY
+input key --delay 160 Escape
+expect STORE
+input mousemove --window GAME 510 220 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect SELL
+input key --delay 160 Return
+expect SELL
+input key --delay 160 Escape
+expect STORE
+input key --delay 160 Escape
+expect SHOP
+input key --delay 160 Escape
+expect CASTLE
+input mousemove --window GAME 360 470 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT
+input mousemove --window GAME 310 166 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT
+input mousemove --window GAME 441 166 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT
+input mousemove --window GAME 510 166 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT
+input mousemove --window GAME 220 166 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT
+input mousemove --window GAME 350 452 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT:dialog
+input key --delay 160 Return
+expect INSPECT:dialog
+input mousemove --window GAME 480 282 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect INSPECT
+input mousemove --window GAME 780 480 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CASTLE
+input mousemove --window GAME 510 198 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect TAVERN
+input mousemove --window GAME 510 219 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect REMOVE
+input key --delay 160 Return
+expect REMOVE
+input key --delay 160 Escape
+expect TAVERN
+input mousemove --window GAME 510 198 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect ADD
+input key --delay 160 Return
+expect ADD
+input key --delay 160 Escape
+expect TAVERN
+input mousemove --window GAME 510 240 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect REORDER
+input key --delay 160 Escape
+expect TAVERN
+input key --delay 160 Escape
+expect CASTLE
+input mousemove --window GAME 510 261 sleep 0.3 click 1
+input mousemove 0 0
+expect TEMPLE
+input key --delay 160 Escape
+expect CASTLE
+input mousemove --window GAME 510 282 sleep 0.3 click 1
+input mousemove 0 0
+expect EDGEOFTOWN
+input key --delay 160 Return
+expect TRAINING
+input key --delay 160 Return
+expect CREATE_NAME
+input mousemove --window GAME 500 302 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+input type --delay 100 Thalia
+input mousemove --window GAME 651 302 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CREATE_RACE
+input key --delay 160 Return
+expect CREATE_ALIGNMENT
+input key --delay 160 Return
+expect CREATE_CLASS
+input mousemove --window GAME 490 250 sleep 0.25 click --repeat 12 --delay 160 1
+input mousemove 0 0
+input mousemove --window GAME 490 299 sleep 0.25 click --repeat 12 --delay 160 1
+input mousemove 0 0
+input mousemove --window GAME 490 317 sleep 0.25 click --repeat 12 --delay 160 1
+input mousemove 0 0
+input mousemove --window GAME 640 230 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CREATE_CONFIRM
+input mousemove --window GAME 674 504 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect TRAINING
+input mousemove --window GAME 510 315 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect ROSTER
+input key --delay 160 Return
+expect INSPECT
+input key --delay 160 Escape
+expect ROSTER
+input key --delay 160 Escape
+expect TRAINING
+input key --delay 160 Escape
+expect EDGEOFTOWN
+input key --delay 160 Escape
+expect CASTLE
+input mousemove --window GAME 510 282 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect EDGEOFTOWN
+input key --delay 160 F1
+expect EDGEOFTOWN
+input key --delay 160 Escape
+expect EDGEOFTOWN
+input mousemove --window GAME 510 282 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect EDGEOFTOWN:dialog
+input key --delay 160 Escape
+expect EDGEOFTOWN
+input mousemove --window GAME 510 282 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect EDGEOFTOWN:dialog
+input mousemove --window GAME 435 318 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect MAINMENU
+input key --delay 160 Escape
+expect MAINMENU:dialog
+input key Return
+launch
+input windowfocus GAME
+input mousemove 0 0
+expect MAINMENU
+input key --delay 160 Down Return
+expect CASTLE
+input key --delay 160 Escape
+expect CASTLE:dialog
+input key --delay 160 Return
+expect MAINMENU
+input key --delay 160 Escape
+expect MAINMENU:dialog
+input key Return
+launch --start-engine
+input windowfocus GAME
+input mousemove 0 0
+expect ENGINE:dialog
+input key --delay 160 Escape
+expect ENGINE
+input key F9
+input key Right
+input key F10
+input key --delay 160 m
+expect AUTOMAP
+input key --delay 160 Escape
+expect ENGINE
+input key --delay 160 F1
+expect ENGINE
+input key --delay 160 F1
+expect ENGINE
+input key --delay 160 Up
+expect ENGINE
+input key --delay 160 Up
+expect ENGINE
+input key --delay 160 Left
+expect ENGINE
+input key --delay 160 Up
+expect ENGINE
+input key --delay 160 Right
+expect ENGINE
+input key --delay 160 Down
+expect ENGINE
+input key --delay 160 x
+expect ENGINE
+input key --delay 160 Up
+expect ENGINE:dialog
+input key --delay 160 Escape
+expect ENGINE
+input key --delay 160 F8
+expect CHEST
+input key --delay 160 Return
+expect CHEST:dialog
+input key --delay 160 Escape
+expect CHEST
+input mousemove --window GAME 370 112 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST:dialog
+input mousemove --window GAME 480 299 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST
+input mousemove --window GAME 510 112 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST:dialog
+input mousemove --window GAME 480 259 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST:dialog
+input key --delay 160 Escape
+expect CHEST
+input mousemove --window GAME 650 112 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST:dialog
+input mousemove --window GAME 480 299 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST:dialog
+input key --delay 160 Escape
+expect CHEST
+input key --delay 160 Escape
+expect ENGINE
+input key --delay 160 F8
+expect CHEST
+input mousemove --window GAME 225 112 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect CHEST:dialog
+input key --delay 160 Return
+expect ENGINE
+input key --delay 160 Escape
+expect ENGINE:dialog
+input key --delay 160 Down Down Down Return
+expect CASTLE
+input key --delay 160 Escape
+expect CASTLE:dialog
+input key --delay 160 Return
+expect MAINMENU
+input key --delay 160 Escape
+expect MAINMENU:dialog
+input key Return
+launch --debug --profile
+input windowfocus GAME
+input mousemove 0 0
+expect MAINMENU
+input key grave
+input windowfocus CONSOLE mousemove --window CONSOLE 68 36 sleep 0.3 click 1 mousemove 0 0
+input mousemove --window CONSOLE 25 59 sleep 0.3 click 1 mousemove 0 0
+input mousemove --window CONSOLE 25 59 sleep 0.3 click 1 mousemove 0 0
+input windowfocus GAME key grave
+input search --onlyvisible --name ^Sorcery Developer Console$
+input windowfocus GAME
+input mousemove --window GAME 510 481 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect OPTIONS
+input key --delay 160 Escape
+expect MAINMENU
+input mousemove --window GAME 510 502 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect COMPENDIUM
+input key --delay 160 Return
+expect ATLAS
+input key --delay 160 Down Return
+expect ATLAS
+input key --delay 160 Escape
+expect COMPENDIUM
+input key --delay 160 Down Return
+expect BESTIARY
+input key --delay 160 Escape
+expect COMPENDIUM
+input mousemove --window GAME 510 308 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect MUSEUM
+input key --delay 160 Escape
+expect COMPENDIUM
+input mousemove --window GAME 510 329 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect SPELLBOOK
+input key --delay 160 Escape
+expect COMPENDIUM
+input key --delay 160 Escape
+expect MAINMENU
+input mousemove --window GAME 510 524 sleep 0.25 click --repeat 1 --delay 160 1
+input mousemove 0 0
+expect LICENSE
+input key --delay 160 Escape
+expect MAINMENU
+input key --delay 160 Escape
+expect MAINMENU:dialog
+input key Return
