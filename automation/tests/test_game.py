@@ -111,17 +111,26 @@ def test_character(tmp_path: Path) -> None:
 def test_cancel(tmp_path: Path, error: type[BaseException]) -> None:
     (tmp_path / "dist").mkdir()
     (tmp_path / "dist/sorcery").symlink_to(sys.executable)
-    with (
-        pytest.raises(error),
-        process.isolated_game(tmp_path) as root,
-        process.launch(
-            root, tmp_path / "log", {}, "-c", "import time; time.sleep(20)"
-        ) as child,
-    ):
-        assert child.screen() == "START"
-        assert (root / "sav/characters").is_dir()
-        pid = child.pid
-        raise error
+    interruption = error()
+    root: Path
+    pid: int
+
+    def interrupt_session() -> None:
+        nonlocal root, pid
+        with (
+            process.isolated_game(tmp_path) as root,
+            process.launch(
+                root, tmp_path / "log", {}, "-c", "import time; time.sleep(20)"
+            ) as child,
+        ):
+            assert child.screen() == "START"
+            assert (root / "sav/characters").is_dir()
+            pid = child.pid
+            raise interruption
+
+    with pytest.raises(error) as raised:
+        interrupt_session()
+    assert raised.value is interruption
     assert not root.exists()
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
