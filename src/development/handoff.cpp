@@ -59,31 +59,32 @@ namespace {
 		for (const auto &[attribute, score] : hero.get_cur_attr())
 			result["attributes"][std::string{enum_name(attribute)}] = score;
 		using enum Enums::Character::Ability;
-		for (const auto key : {ATTACK_MODIFIER,
-							   BONUS_DAMAGE,
-							   UNARMED_DAMAGE,
-							   MAGE_SPELL_LEARN,
-							   PRIEST_SPELL_LEARN,
-							   IDENTIFY_FOES,
-							   VITALITY_BONUS,
-							   BONUS_HIT_POINTS,
-							   DEAD_RESURRECT,
-							   ASHES_RESURRECT,
-							   DI_KADORTO_RESURRECT,
-							   INITIATIVE_MODIFIER,
-							   IDENTIFY_TRAP,
-							   ACTIVATE_TRAP,
-							   BASE_AVOID_PIT,
-							   BASE_RESIST_BONUS,
-							   EQUIPMENT_INTACT_ON_WIPE,
-							   RESISTANCE_VS_POISON_PARALYSIS,
-							   RESISTANCE_VS_CRITICAL_HIT,
-							   RESISTANCE_VS_STONING,
-							   RESISTANCE_VS_BREATH_ATTACKS,
-							   RESISTANCE_VS_POISON_GAS_TRAP,
-							   RESISTANCE_VS_MAGE_PRIEST_TRAP,
-							   RESISTANCE_VS_SILENCE})
-			result["derived"][std::string{enum_name(key)}] = hero.abilities().at(key);
+		auto &derived{result["derived"]};
+		const auto &scores{hero.abilities()};
+		derived["ATTACK_MODIFIER"] = scores.at(ATTACK_MODIFIER);
+		derived["BONUS_DAMAGE"] = scores.at(BONUS_DAMAGE);
+		derived["UNARMED_DAMAGE"] = scores.at(UNARMED_DAMAGE);
+		derived["MAGE_SPELL_LEARN"] = scores.at(MAGE_SPELL_LEARN);
+		derived["PRIEST_SPELL_LEARN"] = scores.at(PRIEST_SPELL_LEARN);
+		derived["IDENTIFY_FOES"] = scores.at(IDENTIFY_FOES);
+		derived["VITALITY_BONUS"] = scores.at(VITALITY_BONUS);
+		derived["BONUS_HIT_POINTS"] = scores.at(BONUS_HIT_POINTS);
+		derived["DEAD_RESURRECT"] = scores.at(DEAD_RESURRECT);
+		derived["ASHES_RESURRECT"] = scores.at(ASHES_RESURRECT);
+		derived["DI_KADORTO_RESURRECT"] = scores.at(DI_KADORTO_RESURRECT);
+		derived["INITIATIVE_MODIFIER"] = scores.at(INITIATIVE_MODIFIER);
+		derived["IDENTIFY_TRAP"] = scores.at(IDENTIFY_TRAP);
+		derived["ACTIVATE_TRAP"] = scores.at(ACTIVATE_TRAP);
+		derived["BASE_AVOID_PIT"] = scores.at(BASE_AVOID_PIT);
+		derived["BASE_RESIST_BONUS"] = scores.at(BASE_RESIST_BONUS);
+		derived["EQUIPMENT_INTACT_ON_WIPE"] = scores.at(EQUIPMENT_INTACT_ON_WIPE);
+		derived["RESISTANCE_VS_POISON_PARALYSIS"] = scores.at(RESISTANCE_VS_POISON_PARALYSIS);
+		derived["RESISTANCE_VS_CRITICAL_HIT"] = scores.at(RESISTANCE_VS_CRITICAL_HIT);
+		derived["RESISTANCE_VS_STONING"] = scores.at(RESISTANCE_VS_STONING);
+		derived["RESISTANCE_VS_BREATH_ATTACKS"] = scores.at(RESISTANCE_VS_BREATH_ATTACKS);
+		derived["RESISTANCE_VS_POISON_GAS_TRAP"] = scores.at(RESISTANCE_VS_POISON_GAS_TRAP);
+		derived["RESISTANCE_VS_MAGE_PRIEST_TRAP"] = scores.at(RESISTANCE_VS_MAGE_PRIEST_TRAP);
+		derived["RESISTANCE_VS_SILENCE"] = scores.at(RESISTANCE_VS_SILENCE);
 		result["inventory"] = inventory(hero.inventory);
 		const auto magic{hero.magic()};
 		result["arcane"] = points(magic.mage_current_spellpoints());
