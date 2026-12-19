@@ -78,6 +78,46 @@ def test_comparison_distinguishes_missing_and_false_values() -> None:
     assert _difference({"items": [1]}, {"items": []}) == ("items.length", 1, 0)
 
 
+def _observed_party(party: object) -> object:
+    """Leave malformed values intact for the field-by-field diagnostic."""
+    actual = deepcopy(party)
+    if isinstance(actual, list):
+        for hero in actual:
+            if not isinstance(hero, dict):
+                continue
+            if isinstance(hero.get("derived"), dict):
+                hero["derived"] = {
+                    k: v
+                    for k, v in hero["derived"].items()
+                    if k in ("ATTACK_MODIFIER", "BONUS_DAMAGE")
+                }
+            spells = hero.get("known_spells")
+            if isinstance(spells, list) and all(isinstance(s, str) for s in spells):
+                spells.sort()
+            inventory = hero.get("inventory")
+            if isinstance(inventory, list):
+                for item in inventory:
+                    if isinstance(item, dict):
+                        item.pop("usable", None)
+                        item.pop("cursed", None)
+    return actual
+
+
+@pytest.mark.parametrize(
+    ("hero", "path"),
+    [(None, "party[0]"), ({"inventory": [None]}, "party[0].inventory[0]")],
+)
+def test_malformed_report(tmp_path: Path, hero: object, path: str) -> None:
+    failure = tmp_path / "failure.json"
+    with pytest.raises(AssertionError):
+        _compare(
+            {"party": [{"inventory": [{}]}]},
+            {"party": _observed_party([hero])},
+            failure,
+        )
+    assert json.loads(failure.read_bytes())["field"] == path
+
+
 def test_first_difference(tmp_path: Path) -> None:
     expected = {"party": [{"hp": 59, "gold": 7}], "x": 9}
     actual = {"party": [{"hp": 58, "gold": 8}], "x": 10}
@@ -151,26 +191,13 @@ def test_level_seven(tmp_path: Path) -> None:
                 report.pop("elapsed_ms")
                 reports.append(report)
                 expected = deepcopy(fixture["party"])
-                actual = deepcopy(report.get("party"))
+                actual = _observed_party(report.get("party"))
                 # The roster specifies spells as a set and only some item flags.
                 for hero in expected:
                     hero["known_spells"].sort()
                     strength = hero["attributes"]["STRENGTH"]
                     bonus = max(0, strength - 15) + min(0, strength - 6)
                     hero["derived"] = {"ATTACK_MODIFIER": bonus, "BONUS_DAMAGE": bonus}
-                if isinstance(actual, list):
-                    for hero in actual:
-                        if isinstance(hero.get("derived"), dict):
-                            hero["derived"] = {
-                                k: v
-                                for k, v in hero["derived"].items()
-                                if k in ("ATTACK_MODIFIER", "BONUS_DAMAGE")
-                            }
-                        if isinstance(hero.get("known_spells"), list):
-                            hero["known_spells"].sort()
-                        for item in hero.get("inventory", []):
-                            item.pop("usable", None)
-                            item.pop("cursed", None)
                 wanted = {
                     "scenario_version": fixture["version"],
                     "seed": 12345,
