@@ -6,6 +6,7 @@
 #include "types/meta.hpp"
 #include "types/state.hpp"
 #include <array>
+#include <format>
 #include <json/value.h>
 #include <limits>
 #include <map>
@@ -79,7 +80,8 @@ namespace {
 	}
 }
 
-auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenario) -> void {
+auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenario,
+							const std::function<void()> &start_empty_game) -> void {
 	if (!scenario.isObject())
 		throw std::invalid_argument{"Expected a scenario object"};
 	(void)number(scenario["version"], "version", 1, 1);
@@ -94,16 +96,23 @@ auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenari
 	for (const auto &row : party) {
 		if (!row.isObject())
 			throw std::invalid_argument{"Invalid party member"};
-		const auto id{static_cast<unsigned int>(number(row["id"], "id", 1, party_size))};
+		const auto path{std::format("party[{}]", order.size())};
+		const auto id{static_cast<unsigned int>(number(row["id"], path + ".id", 1, party_size))};
 		const auto [entry, inserted]{roster.try_emplace(id, &ctx)};
 		if (!inserted)
-			throw std::invalid_argument{"Rejected duplicate party member"};
-		configure(entry->second, row);
-		prepare_scenario_loadout(ctx, entry->second, row);
+			throw std::invalid_argument{std::format("{}.id: duplicate party member {}", path, id)};
+		try {
+			configure(entry->second, row);
+			prepare_scenario_loadout(ctx, entry->second, row);
+		} catch (const std::invalid_argument &error) {
+			throw std::invalid_argument{path + "." + error.what()};
+		}
 		order.push_back(id);
 	}
 
 	// SaveStore assigns IDs in insertion order. Write only after validating every hero.
+	if (start_empty_game)
+		start_empty_game();
 	for (const auto &[id, hero] : roster) {
 		if (game.save_character(hero) != id)
 			throw std::runtime_error{"Unexpected character ID in disposable game"};
