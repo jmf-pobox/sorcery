@@ -1,5 +1,8 @@
 #include "development/handoff.hpp"
+#ifdef SORCERY_GUI_PROBES
 #include "core/testseed.hpp"
+#endif
+#include "expedition_revision.hpp"
 #include "game/game.hpp"
 #include "types/character/magic.hpp"
 #include "types/meta.hpp"
@@ -92,7 +95,11 @@ auto expedition_ready(const Game &game) -> void {
 	// Quickstart has no scenario version. Never infer one from a file beside the executable.
 	result["scenario_version"] = scenario_version;
 	result["elapsed_ms"] = static_cast<Json::Int64>(elapsed.count());
+#ifdef SORCERY_GUI_PROBES
 	result["seed"] = test_seed().value();
+#else
+	result["seed"] = Json::nullValue;
+#endif
 	result["turn"] = state.get_turns();
 	result["depth"] = state.get_depth();
 	result["x"] = position.x;

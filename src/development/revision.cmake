@@ -1,0 +1,22 @@
+# Source distributions can supply their revision without a Git checkout.
+set(revision "${SOURCE_REVISION}")
+if(EXISTS "${ROOT}/.git")
+    execute_process(COMMAND git rev-parse --verify HEAD WORKING_DIRECTORY "${ROOT}"
+        OUTPUT_VARIABLE revision OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+endif()
+if(NOT revision)
+    # A source tree without VCS metadata still needs an identifiable build.
+    file(GLOB_RECURSE inputs RELATIVE "${ROOT}" "${ROOT}/inc/*" "${ROOT}/src/*" "${ROOT}/cmake/*")
+    list(APPEND inputs CMakeLists.txt Dependencies.cmake)
+    set(manifest "")
+    foreach(input IN LISTS inputs)
+        file(SHA256 "${ROOT}/${input}" digest)
+        string(APPEND manifest "${input}:${digest}\n")
+    endforeach()
+    string(SHA256 digest "${manifest}")
+    set(revision "source-${digest}")
+endif()
+if(NOT revision MATCHES "^[a-zA-Z0-9._-]+$")
+    message(FATAL_ERROR "Invalid source revision")
+endif()
+file(CONFIGURE OUTPUT "${OUTPUT}" CONTENT "#define SORCERY_HANDOFF_REVISION \"@revision@\"\n" @ONLY)
