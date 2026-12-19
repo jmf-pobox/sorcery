@@ -33,6 +33,7 @@ class Command(StrEnum):
     LINT = "lint"
     QUALITY = "quality"
     ARCHITECTURE = "architecture"
+    GOAL = "goal"
     AUTOMATION = "automation"
     PROPERTIES = "properties"
     COVERAGE = "coverage"
@@ -82,7 +83,13 @@ def validate(command: Command, args: tuple[str, ...], settings: Settings) -> Non
         return
     limit = int(
         command
-        in {Command.REPLAY, Command.QUALITY, Command.ARCHITECTURE, Command.COMPARE}
+        in {
+            Command.REPLAY,
+            Command.QUALITY,
+            Command.ARCHITECTURE,
+            Command.GOAL,
+            Command.COMPARE,
+        }
     )
     if len(args) > limit:
         raise ValueError(f"Unexpected arguments for {command}")

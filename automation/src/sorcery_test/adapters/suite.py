@@ -81,6 +81,7 @@ def execute(config: Settings, target: Command, args: tuple[str, ...]) -> None:
         Command.LINT,
         Command.QUALITY,
         Command.ARCHITECTURE,
+        Command.GOAL,
         Command.AUTOMATION,
         Command.PROPERTIES,
     ):
@@ -97,8 +98,8 @@ def check(config: Settings, target: Command, args: tuple[str, ...]) -> None:
         checks.lint(config, args)
     elif target == Command.QUALITY:
         checks.quality(config, checks.base_ref(args))
-    elif target == Command.ARCHITECTURE:
-        checks.architecture(checks.base_ref(args))
+    elif target in {Command.ARCHITECTURE, Command.GOAL}:
+        checks.architecture(checks.base_ref(args), goal_only=target is Command.GOAL)
     elif target == Command.PROPERTIES:
         Native(CMake(config, output(target))).build()
         checks.properties(output(target))

@@ -61,3 +61,28 @@ entry = ["sorcery_test", "sorcery_test.cli"]
 adapters = ["sorcery_test.adapters", "sorcery_test.adapters.*"]
 application = ["sorcery_test.application", "sorcery_test.application.*"]
 domain = ["sorcery_test.domain", "sorcery_test.domain.*"]
+
+# Keep the same targets as python-oo-ratchet. The five regression checks
+# continue to run independently of the absolute goal.
+[tool.oo-ratchet.goal.layers]
+mode = "enforce"
+allow = 0
+
+[tool.oo-ratchet.goal.design]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.design-advisory]
+allow = 0
+
+[tool.oo-ratchet.goal.oo]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.coupling]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.suppressions]
+mode = "advise"
+allow = 0

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import xml.etree.ElementTree as ET
@@ -35,31 +36,53 @@ def base_ref(args: tuple[str, ...]) -> str:
     return git("merge-base", commit, "HEAD")
 
 
-def architecture(base: str) -> None:
-    """Run all five checks and retain a separate JSON report for each gate.
+def architecture(base: str, *, goal_only: bool = False) -> None:
+    """Report the goal alone or alongside the five regression checks.
 
     Raises:
         JourneyError: A baseline is missing or a gate failed.
     """
     base = measured_base(base)
+    if goal_only:
+        run(["oo-ratchet", "goal", "show", SOURCE, "--base-ref", base, "--all"])
+        return
     REPORTS.mkdir(parents=True, exist_ok=True)
     failures = []
-    for gate in GATES:
-        args = ["oo-ratchet", gate, "check", SOURCE, "--base-ref", base, "--json"]
-        if gate != "design":
-            args.append("--require-base")
-            if os.getenv("SORCERY_POST_MERGE") == "1":
-                args.append("--tripwire")
-                if gate == "oo":
-                    args.append("--allow-no-improvement")
-        result = subprocess.run(args, stdout=subprocess.PIPE, timeout=180)
+    for gate in (*GATES, "goal"):
+        result = subprocess.run(
+            _gate_args(gate, base), stdout=subprocess.PIPE, timeout=180
+        )
         (REPORTS / f"{gate}.json").write_bytes(result.stdout)
         echo(f"{gate} (base {base[:10]}): {result.returncode}")
         if result.returncode:
             echo(result.stdout.decode(), err=True)
             failures.append(gate)
+        elif gate == "goal":
+            _show_goal(result.stdout)
     if failures:
         raise JourneyError(f"Architecture checks failed: {failures}")
+
+
+def _gate_args(gate: str, base: str) -> list[str]:
+    verb = "show" if gate == "goal" else "check"
+    args = ["oo-ratchet", gate, verb, SOURCE, "--base-ref", base, "--json"]
+    if gate in {"goal", "design"}:
+        return args
+    args.append("--require-base")
+    if os.getenv("SORCERY_POST_MERGE") == "1":
+        args.append("--tripwire")
+        if gate == "oo":
+            args.append("--allow-no-improvement")
+    return args
+
+
+def _show_goal(report: bytes) -> None:
+    goal = json.loads(report)
+    echo(f"Architecture goal: {goal['distance']['total']} gaps")
+    if goal["target_changed"]:
+        echo("Review the goal changes against the comparison base.", err=True)
+    for cause in goal["next"]:
+        echo(cause["why"])
 
 
 def measured_base(base: str) -> str:

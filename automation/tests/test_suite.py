@@ -106,11 +106,22 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(checks, "run", run)
     monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "measured"]))
     monkeypatch.setattr(native.CMake, "configure", Mock())
-    result = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}"))
+    report = b'{"distance":{"total":1},"target_changed":true,"next":[{"why":"gap"}]}'
+    result = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=report))
     monkeypatch.setattr(subprocess, "run", result)
     monkeypatch.setenv("SORCERY_POST_MERGE", "1")
     suite.dispatch(Settings(), Command.QUALITY, ("HEAD~1",))
-    assert len(list(tmp_path.glob("*.json"))) == 5
+    assert len(list(tmp_path.glob("*.json"))) == 6
+    assert (tmp_path / "goal.json").exists()
+    assert result.call_args.args[0] == [
+        "oo-ratchet",
+        "goal",
+        "show",
+        checks.SOURCE,
+        "--base-ref",
+        "base",
+        "--json",
+    ]
     assert "--allow-no-improvement" in result.call_args_list[1].args[0]
     suite.dispatch(Settings(), Command.LINT, ())
     (tmp_path / "coverage.xml").write_text(
@@ -130,6 +141,16 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result.return_value = subprocess.CompletedProcess([], 1, stdout=b"failure")
     with pytest.raises(JourneyError, match="Architecture"):
         checks.architecture("HEAD")
+
+
+def test_goal_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = Mock()
+    monkeypatch.setattr(checks, "run", run)
+    monkeypatch.setattr(checks, "git", Mock(return_value="measured"))
+    suite.dispatch(Settings(), Command.GOAL, ("HEAD~1",))
+    run.assert_called_once_with(
+        ["oo-ratchet", "goal", "show", checks.SOURCE, "--base-ref", "measured", "--all"]
+    )
 
 
 def test_branch_coverage_cannot_hide_missing_lines(
