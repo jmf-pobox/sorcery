@@ -41,8 +41,8 @@ class ScenarioSession:
         self._scenario = cls._read(source)
         return self
 
-    @staticmethod
-    def _read(source: Path) -> bytes:
+    @classmethod
+    def _read(cls, source: Path) -> bytes:
         if not source.is_file():
             raise JourneyError(f"Missing scenario: {source}")
         data = source.read_bytes()
@@ -50,10 +50,18 @@ class ScenarioSession:
             document = json.loads(data)
         except ValueError as error:
             raise JourneyError(f"Invalid scenario JSON: {source}") from error
-        version = document.get("version") if isinstance(document, dict) else None
-        if not isinstance(version, int) or isinstance(version, bool) or version != 1:
-            raise JourneyError(f"Unsupported scenario version: {source}")
+        cls._validate_fields(document, source)
         return data
+
+    @staticmethod
+    def _validate_fields(document: object, source: Path) -> None:
+        if not isinstance(document, dict):
+            raise JourneyError(f"Expected a scenario object: {source}")
+        version = document.get("version")
+        if type(version) is not int or version != 1:
+            raise JourneyError(f"Unsupported scenario version: {source}")
+        if unknown := sorted(document.keys() - {"version", "party"}):
+            raise JourneyError(f"Unsupported scenario field: {unknown[0]}")
 
     @contextmanager
     def prepare(self, *, automated: bool) -> Iterator[PreparedGame]:

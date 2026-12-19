@@ -68,6 +68,7 @@ namespace {
 		}
 		// Level advancement rolls changes to these values. The fixture describes the final hero.
 		set_attributes(hero, row["attributes"]);
+		creation.refresh_derived_abilities();
 		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
 		hero[Ability::MAX_HP] = maximum;
 		hero.set_current_hp(number(row["hp"], "hp", 1, maximum));
@@ -85,6 +86,9 @@ auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenari
 	if (!scenario.isObject())
 		throw std::invalid_argument{"Expected a scenario object"};
 	(void)number(scenario["version"], "version", 1, 1);
+	for (const auto &field : scenario.getMemberNames())
+		if (field != "version" && field != "party")
+			throw std::invalid_argument{"Unsupported scenario field: " + field};
 	if (!game.characters.empty() || game.state->party_has_members())
 		throw std::invalid_argument{"Scenario requires an empty roster"};
 	const auto &party{scenario["party"]};

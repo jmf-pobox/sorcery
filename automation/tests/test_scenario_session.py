@@ -95,6 +95,16 @@ def test_invalid_input(installation: Path, text: str) -> None:
         ScenarioSession(installation, source)
 
 
+@pytest.mark.parametrize(
+    "field", ["floor", "depth", "x", "y", "position", "facing", "placement"]
+)
+def test_unsupported_placement(installation: Path, field: str) -> None:
+    source = installation / "expedition.json"
+    source.write_text(f'{{"version": 1, "party": [], "{field}": 99}}')
+    with pytest.raises(JourneyError, match=field):
+        ScenarioSession(installation, source)
+
+
 def test_no_desktop_fallback(
     installation: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

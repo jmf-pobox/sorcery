@@ -2,7 +2,9 @@
 #include "core/context.hpp"
 #include "core/controller/controller.hpp"
 #include "core/random.hpp"
+#ifdef SORCERY_GUI_PROBES
 #include "core/testseed.hpp"
+#endif
 #include "development/handoff.hpp"
 #include "display/ui/popupmanager.hpp"
 #include "display/ui/ui.hpp"
@@ -39,7 +41,12 @@ namespace {
 		const auto *build{std::getenv("SORCERY_CHECKPOINT_BUILD")};
 		if (!build || !*build)
 			throw std::runtime_error{"Missing checkpoint build identity"};
-		return std::string{"SORCERY-EXPLORATION-1 "} + build + " " + std::to_string(test_seed().value()) + "\n";
+#ifdef SORCERY_GUI_PROBES
+		const auto seed{std::to_string(test_seed().value())};
+#else
+		const std::string seed{"native"};
+#endif
+		return std::string{"SORCERY-EXPLORATION-1 "} + build + " " + seed + "\n";
 	}
 
 	auto write_checkpoint(const std::string &payload) -> void {

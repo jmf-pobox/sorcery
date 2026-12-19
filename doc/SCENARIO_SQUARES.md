@@ -6,6 +6,8 @@ Press **F6** while exploring with no menu, message or transition in progress. Ch
 
 Use only checkpoints you made locally with the same executable and seed (default `12345`). Rebuilding can invalidate them. The file contains a native binary archive. The checksum detects accidental corruption; it cannot establish who wrote a file. Never load someone else's file. Combat, animations and menus are outside the supported capture points.
 
+Version 1 accepts only `version` and `party` at the top of the roster JSON. The launcher sets `quick_start_depth`, `quick_start_x`, `quick_start_y` and `quick_start_dir` in the disposable configuration. The game validates these values against the loaded map. A placement field in the roster is an error, even if it agrees with the configuration.
+
 For a repeatable Linux check, run `nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py`. It uses private displays and writes screenshots and logs to `build/nix/level-seven/`. Each `HANDOFF` line records the state after the opening fade. `elapsed_ms` starts at game entry and excludes compilation.
 
 Each `comparison-*` directory contains the input roster, both observed states, frame logs, screenshots and `deliberate-mismatch.json`. The test compares both launches before changing one expected hit point in memory. Only elapsed time is excluded from the repeat comparison. To see the intentional failure, run `SORCERY_DEMO_MISMATCH=1 nix develop -c uv run --frozen pytest -m live -q automation/tests/test_level_seven.py::test_level_seven`. This changes no player or scenario files.
@@ -16,6 +18,8 @@ The native `room_encounters` test checks both routes against the loaded map. Use
 |---|---:|---|---|---|---|
 | 7 | -7 | (10, 7) | East | (11, 7) | Turn right to face south; forward must leave the party at (10, 7). |
 | 1 | -1 | (2, 1) | East | (3, 1) | Turn left to face north; forward must leave the party at (2, 1). |
+| 7 | -7 | (5, 1) | North | (5, 2) | Turn right to face east; forward must leave the party at (5, 1). |
+| 1 | -1 | (1, 1) | North | (1, 2) | Turn left to face west; forward must leave the party at (1, 1). |
 
 Each route has an open return edge and no room, scripted event, terrain hazard or forced movement at either endpoint. Random encounters are separate from map geometry. Run `nix run .#integration` to check the maps. Use a disposable game session for actual input; the engine's quickstart path creates a fresh game.
 

@@ -155,8 +155,17 @@ def test_level_seven(tmp_path: Path) -> None:
                 # The roster specifies spells as a set and only some item flags.
                 for hero in expected:
                     hero["known_spells"].sort()
+                    strength = hero["attributes"]["STRENGTH"]
+                    bonus = max(0, strength - 15) + min(0, strength - 6)
+                    hero["derived"] = {"ATTACK_MODIFIER": bonus, "BONUS_DAMAGE": bonus}
                 if isinstance(actual, list):
                     for hero in actual:
+                        if isinstance(hero.get("derived"), dict):
+                            hero["derived"] = {
+                                k: v
+                                for k, v in hero["derived"].items()
+                                if k in ("ATTACK_MODIFIER", "BONUS_DAMAGE")
+                            }
                         if isinstance(hero.get("known_spells"), list):
                             hero["known_spells"].sort()
                         for item in hero.get("inventory", []):

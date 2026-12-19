@@ -1,5 +1,5 @@
 add_test(NAME game_build_mode COMMAND ${CMAKE_COMMAND}
-    "-DGAME=$<TARGET_FILE:sorcery>" "-DDEVELOPMENT=${SORCERY_DEVELOPMENT}"
+    "-DGAME=$<TARGET_FILE:sorcery>" "-DDEVELOPMENT=${SORCERY_DEVELOPMENT}" "-DPROBES=${SORCERY_GUI_PROBES}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check_build_modes.cmake")
 
 add_executable(sorcery_dice_tests dice.cpp ../src/types/dice.cpp)
@@ -50,7 +50,7 @@ set_tests_properties(prepared_party PROPERTIES LABELS "integration;persistence"
     ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1;SORCERY_TEST_SEED=12345")
 add_test(NAME campaign_progression COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" campaign)
 add_test(NAME room_encounters COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" encounters)
-if(SORCERY_DEVELOPMENT)
+if(SORCERY_GUI_PROBES)
     add_test(NAME seed_reproducibility COMMAND ${CMAKE_COMMAND}
         "-DGAME_TEST=$<TARGET_FILE:sorcery_save_tests>" "-DROOT=${CMAKE_CURRENT_BINARY_DIR}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/seeds.cmake")
