@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from sorcery_test.adapters import checks, reports, visual
+from sorcery_test.adapters.expedition import play_level_seven, run_game
 from sorcery_test.adapters.native import CMake, output
-from sorcery_test.adapters.scenario import play_level_seven, run_game
 from sorcery_test.application.native import Native
 from sorcery_test.application.suite import Suite
 from sorcery_test.domain.config import LABELS, Command, Settings
