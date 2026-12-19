@@ -1,0 +1,10 @@
+# Dungeon starting squares
+
+The native `room_encounters` test checks both routes against the loaded map. Use zero-based `(x, y)` coordinates from the bottom left. East increases `x`; north increases `y`. The 20-by-20 maze wraps at the edges. Player-facing level 7 is engine depth `-7`. Facing values are north `0`, east `1`, south `2`, west `3`.
+
+| Level | Depth | Start | Facing | Forward | Wall check from the start |
+|---|---:|---|---|---|---|
+| 7 | -7 | (10, 7) | East | (11, 7) | Turn right to face south; forward must leave the party at (10, 7). |
+| 1 | -1 | (2, 1) | East | (3, 1) | Turn left to face north; forward must leave the party at (2, 1). |
+
+Each route has an open return edge and no room, scripted event, terrain hazard or forced movement at either endpoint. Random encounters are separate from map geometry. Run `nix run .#integration` to check the maps. Use a disposable game session for actual input; the engine's quickstart path creates a fresh game.

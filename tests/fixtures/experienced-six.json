@@ -19,7 +19,48 @@
       "hp": 58,
       "max_hp": 72,
       "status": "OK",
-      "gold": 314
+      "gold": 314,
+      "inventory": [
+        {
+          "type": "PLATE_MAIL",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "LONG_SWORD_PLUS_1",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "LARGE_SHIELD",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "POTION_OF_DIOS",
+          "known": false,
+          "equipped": false
+        }
+      ],
+      "known_spells": [],
+      "arcane": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "divine": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     },
     {
       "id": 2,
@@ -39,7 +80,43 @@
       "hp": 70,
       "max_hp": 70,
       "status": "OK",
-      "gold": 205
+      "gold": 205,
+      "inventory": [
+        {
+          "type": "CHAIN_MAIL",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "LONG_SWORD",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "HELM",
+          "known": true,
+          "equipped": true
+        }
+      ],
+      "known_spells": [],
+      "arcane": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "divine": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     },
     {
       "id": 3,
@@ -59,7 +136,43 @@
       "hp": 29,
       "max_hp": 36,
       "status": "OK",
-      "gold": 57
+      "gold": 57,
+      "inventory": [
+        {
+          "type": "LEATHER_ARMOR",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "SHORT_SWORD_PLUS_1",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "SMALL_SHIELD",
+          "known": true,
+          "equipped": true
+        }
+      ],
+      "known_spells": [],
+      "arcane": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "divine": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     },
     {
       "id": 4,
@@ -79,7 +192,48 @@
       "hp": 42,
       "max_hp": 48,
       "status": "OK",
-      "gold": 101
+      "gold": 101,
+      "inventory": [
+        {
+          "type": "CHAIN_MAIL",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "ANOINTED_MACE",
+          "known": true,
+          "equipped": true
+        }
+      ],
+      "known_spells": [
+        "DIOS",
+        "BADIOS",
+        "MILWA",
+        "CALFO",
+        "DIALKO",
+        "LOMILWA",
+        "DIAL",
+        "MAPORFIC",
+        "DIALMA"
+      ],
+      "arcane": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "divine": [
+        6,
+        1,
+        4,
+        3,
+        1,
+        0,
+        0
+      ]
     },
     {
       "id": 5,
@@ -99,7 +253,45 @@
       "hp": 28,
       "max_hp": 32,
       "status": "OK",
-      "gold": 83
+      "gold": 83,
+      "inventory": [
+        {
+          "type": "ROBES",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "STAFF",
+          "known": true,
+          "equipped": true
+        }
+      ],
+      "known_spells": [
+        "DIOS",
+        "CALFO",
+        "HALITO",
+        "KATINO",
+        "DILTO",
+        "MOLITO"
+      ],
+      "arcane": [
+        6,
+        3,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "divine": [
+        4,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     },
     {
       "id": 6,
@@ -119,7 +311,46 @@
       "hp": 23,
       "max_hp": 25,
       "status": "OK",
-      "gold": 42
+      "gold": 42,
+      "inventory": [
+        {
+          "type": "ROBES",
+          "known": true,
+          "equipped": true
+        },
+        {
+          "type": "DAGGER",
+          "known": true,
+          "equipped": true
+        }
+      ],
+      "known_spells": [
+        "HALITO",
+        "KATINO",
+        "DUMAPIC",
+        "SOPIC",
+        "MAHALITO",
+        "DALTO",
+        "MADALTO"
+      ],
+      "arcane": [
+        7,
+        6,
+        4,
+        3,
+        1,
+        0,
+        0
+      ],
+      "divine": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     }
   ]
 }
