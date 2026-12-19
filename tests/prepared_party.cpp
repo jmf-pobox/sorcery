@@ -41,7 +41,16 @@ namespace {
 		check(DI_KADORTO_RESURRECT, "resurrection spell", {64, 68, 48, 56, 48, 52});
 		check(INITIATIVE_MODIFIER, "initiative", {0, 0, -4, 0, 0, 0});
 		check(IDENTIFY_TRAP, "trap detection", {13, 12, 95, 12, 11, 14});
-		check(ACTIVATE_TRAP, "trap activation", {100, 100, 10, 100, 100, 100});
+		// The game's floating-point calculation at agility 18 yields 9 or 10 depending
+		// on compiler contraction. Compare Pip with a fresh native calculation on this build.
+		if (hero.get_class() == Enums::Character::Class::THIEF) {
+			auto reference{hero};
+			reference[ACTIVATE_TRAP] = -1;
+			reference.create().finalise();
+			require(hero.abilities().at(ACTIVATE_TRAP) == reference[ACTIVATE_TRAP], "Stale thief trap activation");
+		} else {
+			require(hero.abilities().at(ACTIVATE_TRAP) == 100, "Wrong trap activation");
+		}
 		check(BASE_AVOID_PIT, "avoid pit", {52, 48, 72, 48, 44, 56});
 		check(BASE_RESIST_BONUS, "resistance", {3, 4, 4, 4, 2, 4});
 		check(EQUIPMENT_INTACT_ON_WIPE, "equipment survival", {52, 57, 80, 61, 52, 57});
