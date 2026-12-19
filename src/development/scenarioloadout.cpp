@@ -34,7 +34,8 @@ namespace {
 				throw std::invalid_argument{"Unknown item type"};
 			const auto item{catalog.get(*type)};
 			const auto known{entry["known"].asBool()};
-			if (!hero.inventory.add_type(item, item.is_class_usable(hero.get_class()), known))
+			const auto usable{catalog.is_usable(*type, hero.get_class(), hero.get_alignment())};
+			if (!hero.inventory.add_type(item, usable, known))
 				throw std::invalid_argument{"Cannot add item"};
 			if (!entry["equipped"].asBool())
 				continue;

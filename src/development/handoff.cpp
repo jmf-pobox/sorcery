@@ -105,6 +105,10 @@ auto set_version(unsigned int version) -> void {
 	scenario_version = version;
 }
 
+auto clear_scenario() -> void {
+	scenario_version = Json::nullValue;
+}
+
 auto expedition_ready(const Game &game) -> void {
 	if (!std::getenv("SORCERY_TEST_SESSION"))
 		return;
