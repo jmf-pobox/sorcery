@@ -9,7 +9,14 @@ dependencies = ["typer>=0.28,<1", "pydantic>=2.12,<3"]
 sorcery-test = "sorcery_test.cli:main"
 
 [dependency-groups]
-dev = ["punt-oo-ratchet==0.11.1", "ruff", "mypy", "pytest", "pytest-cov"]
+dev = [
+    "punt-oo-ratchet==0.11.1",
+    "ruff",
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "hypothesis>=6.130,<7",
+]
 
 [build-system]
 requires = ["uv_build>=0.11,<0.14"]
@@ -20,8 +27,8 @@ module-root = "automation/src"
 
 [tool.pytest.ini_options]
 testpaths = ["automation/tests"]
-addopts = "--strict-markers -m 'not live'"
-markers = ["live: requires a Nix-built game and a graphical test environment"]
+addopts = "--strict-markers -m 'not live and not properties'"
+markers = ["live: requires a Nix-built game and a graphical test environment", "properties: generates scenarios for the native test binary"]
 
 [tool.coverage.run]
 source = ["sorcery_test"]

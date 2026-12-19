@@ -23,6 +23,7 @@
 
 namespace Sorcery::Test {
 auto check_rewards(Context &ctx, Game &game, const std::filesystem::path &root) -> void;
+auto run_properties(Context &ctx, Game &game) -> void;
 auto check_chests(Context &ctx, Game &game) -> void;
 auto check_campaign(Context &ctx, Game &game) -> void;
 auto check_encounters(Context &ctx, Game &game) -> void;
@@ -149,6 +150,10 @@ int main(int argc, char **argv) {
 		ctx.saves = &saves;
 		Game game{ctx};
 		ctx.game = &game;
+		if (suite == "properties") {
+			Sorcery::Test::run_properties(ctx, game);
+			return 0;
+		}
 		if (suite == "rewards") {
 			Sorcery::Test::check_rewards(ctx, game, temporary.path);
 			return 0;
