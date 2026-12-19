@@ -4,9 +4,9 @@ from sorcery_test.domain.config import Command
 from sorcery_test.domain.trace import Trace
 
 
-def operations(target: Command) -> tuple[Command, ...]:
+def operations(target: Command) -> list[Command]:
     if target == Command.ALL:
-        return (
+        return [
             Command.AUTOMATION,
             Command.ARCHITECTURE,
             Command.VERIFY,
@@ -15,8 +15,8 @@ def operations(target: Command) -> tuple[Command, ...]:
             Command.COMPARE,
             Command.SANITIZE,
             Command.STRESS,
-        )
-    return (target,)
+        ]
+    return [target]
 
 
 def scenario_trace(target: Command, seed: int) -> Trace:

@@ -8,12 +8,13 @@
 #include <iostream>
 #include <json/reader.h>
 #include <json/writer.h>
+#include <utility>
 
 namespace Sorcery::Test {
 namespace {
 	// Only generated game actions cross this boundary. Saves stay in the test's temporary directory.
 	auto prepare(Context &ctx, Game &game, const Json::Value &balances) -> void {
-		require(balances.isArray() && balances.size() > 0 && balances.size() <= 7, "Expected one to seven heroes");
+		require(balances.isArray() && !balances.empty() && balances.size() <= 7, "Expected one to seven heroes");
 		for (const auto &balance : balances) {
 			require(balance.isUInt(), "Invalid starting gold");
 			Character hero{&ctx};
@@ -21,11 +22,11 @@ namespace {
 			hero.create().finalise();
 			hero.set_gold(balance.asUInt());
 			const auto id{game.save_character(hero)};
-			game.characters.emplace(id, std::move(hero));
+			game.characters.try_emplace(id, hero);
 		}
 	}
 
-	auto apply_action(Context &ctx, Game &game, const Json::Value &action) -> bool {
+	auto apply_action(const Context &ctx, Game &game, const Json::Value &action) -> bool {
 		require(action.isArray() && action.size() == 2 && action[0].isString() && action[1].isUInt(), "Invalid action");
 		const auto op{action[0].asString()};
 		const auto value{action[1].asUInt()};
@@ -66,7 +67,7 @@ namespace {
 			snapshot["gold"].append(game.characters.at(id).get_gold());
 		const auto &pack{game.characters.at(1).inventory};
 		for (const auto &item : pack.items())
-			snapshot["items"].append(static_cast<unsigned int>(item.get_type_id()));
+			snapshot["items"].append(std::to_underlying(item.get_type_id()));
 		snapshot["free"] = pack.get_empty_slots();
 		return snapshot;
 	}
