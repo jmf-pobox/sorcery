@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 
 from sorcery_test import cli
 from sorcery_test.adapters import checks, commands, game, native, reports, suite, visual
+from sorcery_test.adapters.tools import git
 from sorcery_test.domain.config import Command, Settings
 from sorcery_test.domain.session import JourneyError
 
@@ -112,10 +113,14 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert len(list(tmp_path.glob("*.json"))) == 5
     assert "--allow-no-improvement" in result.call_args_list[1].args[0]
     suite.dispatch(Settings(), Command.LINT, ())
+    (tmp_path / "coverage.xml").write_text(
+        '<coverage lines-covered="9" lines-valid="10"/>'
+    )
     checks.automation()
-    assert [c.args[0][0] for c in run.call_args_list][-6:] == [
+    assert [c.args[0][0] for c in run.call_args_list][-7:] == [
         "clang-tidy",
         "uv",
+        "ruff",
         "ruff",
         "ruff",
         "mypy",
@@ -127,10 +132,24 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         checks.architecture("HEAD")
 
 
-def test_sync_checks_python_against_fork(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_branch_coverage_cannot_hide_missing_lines(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(checks, "REPORTS", tmp_path)
+    monkeypatch.setattr(checks, "run", Mock())
+    (tmp_path / "coverage.xml").write_text(
+        '<coverage lines-covered="89" lines-valid="100" '
+        'branches-covered="100" branches-valid="100"/>'
+    )
+    with pytest.raises(JourneyError, match="line coverage"):
+        checks.automation()
+
+
+def test_sync_checks_python_against_fork(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # A clone of our fork may have the merged commits but no remote named upstream.
     monkeypatch.chdir(tmp_path)
-    git = checks.git
     git("init", "-q", "-b", "fork")
     git("config", "user.name", "Test")
     git("config", "user.email", "test@example.invalid")

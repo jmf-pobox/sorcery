@@ -1,3 +1,5 @@
+"""Define the native test groups required for a complete run."""
+
 from __future__ import annotations
 
 from sorcery_test.domain.session import JourneyError
@@ -25,5 +27,6 @@ REQUIRED = frozenset(
 
 
 def require_tests(actual: set[str], expected: frozenset[str] = REQUIRED) -> None:
+    """Raise JourneyError with the names of missing or skipped groups."""
     if missing := expected - actual:
         raise JourneyError(f"Missing or skipped CTests: {', '.join(sorted(missing))}")

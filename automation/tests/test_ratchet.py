@@ -27,7 +27,9 @@ def test_gates(tmp_path: Path) -> None:
             text=True,
             timeout=60,
         )
-        assert result.returncode == 0 if success else result.returncode != 0, result.stdout
+        assert result.returncode == 0 if success else result.returncode != 0, (
+            result.stdout
+        )
         return result.stdout
 
     call("git", "init", "-q", "-b", "main")
@@ -38,10 +40,16 @@ def test_gates(tmp_path: Path) -> None:
         (root / layer / "__init__.py").touch()
     (root / "__init__.py").touch()
     source = root / "domain/model.py"
-    clean = "from __future__ import annotations\n\nclass Hero:\n    def heal(self) -> int:\n        return 1\n"
+    clean = """from __future__ import annotations
+
+class Hero:
+    def heal(self) -> int:
+        return 1
+"""
     source.write_text(clean)
     (root / "adapters/game.py").write_text(
-        "from __future__ import annotations\nfrom sorcery_test.domain.model import Hero\n"
+        "from __future__ import annotations\n"
+        "from sorcery_test.domain.model import Hero\n"
     )
 
     def commit() -> None:
@@ -68,7 +76,8 @@ def test_gates(tmp_path: Path) -> None:
         call(*args)
         change = {
             "suppressions": "import os  # noqa: F401\n",
-            "oo": "class Party:\n    def __init__(self) -> None:\n        self.heroes = []\n",
+            "oo": "class Party:\n    def __init__(self) -> None:\n"
+            "        self.heroes = []\n",
         }.get(gate, "from sorcery_test.adapters.game import Hero\n")
         source.write_text(clean + change)
         result = call(*args, success=False)
@@ -76,5 +85,12 @@ def test_gates(tmp_path: Path) -> None:
         source.write_text(clean)
         call(*args)
     call(
-        "oo-ratchet", "oo", "check", SOURCE, "--base-ref", "absent", "--require-base", success=False
+        "oo-ratchet",
+        "oo",
+        "check",
+        SOURCE,
+        "--base-ref",
+        "absent",
+        "--require-base",
+        success=False,
     )

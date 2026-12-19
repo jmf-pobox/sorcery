@@ -1,3 +1,5 @@
+"""Provide a private Linux display or native macOS startup environment."""
+
 from __future__ import annotations
 
 import os
@@ -13,6 +15,11 @@ from sorcery_test.domain.session import JourneyError
 
 @contextmanager
 def private_display(root: Path) -> Iterator[dict[str, str]]:
+    """Yield session settings and stop the display server on exit.
+
+    Raises:
+        JourneyError: Xvfb did not allocate a display before the deadline.
+    """
     common = {"SDL_AUDIODRIVER": "dummy", "SORCERY_TEST_SESSION": "1"}
     if sys.platform == "darwin":
         yield common | {"NSUnbufferedIO": "YES"}
@@ -21,7 +28,16 @@ def private_display(root: Path) -> Iterator[dict[str, str]]:
     reader, writer = os.pipe()
     with os.fdopen(reader, "rb") as pipe, os.fdopen(writer, "wb") as signal:
         child = subprocess.Popen(
-            ["Xvfb", "-displayfd", str(writer), "-nolisten", "tcp", "-screen", "0", "2800x1000x24"],
+            [
+                "Xvfb",
+                "-displayfd",
+                str(writer),
+                "-nolisten",
+                "tcp",
+                "-screen",
+                "0",
+                "2800x1000x24",
+            ],
             cwd=root,
             pass_fds=(writer,),
             stderr=subprocess.DEVNULL,

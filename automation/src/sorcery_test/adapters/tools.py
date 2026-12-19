@@ -1,3 +1,5 @@
+"""Run external tools and translate environment variables into settings."""
+
 from __future__ import annotations
 
 import os
@@ -14,10 +16,17 @@ def run(
     args: Sequence[str | Path],
     *,
     capture: bool = False,
-    data: bytes | None = None,
-    env: dict[str, str] | None = None,
+    data: bytes | None = None,  # None inherits stdin; empty bytes send EOF.
+    env: dict[str, str] | None = None,  # No overrides means inherit the environment.
     timeout: float = 120,
 ) -> bytes:
+    """Run a bounded command and return captured output when requested.
+
+    Raises:
+        OSError: The executable could not start.
+        subprocess.CalledProcessError: The command returned a nonzero status.
+        subprocess.TimeoutExpired: The time limit expired.
+    """
     result = subprocess.run(
         args,
         check=True,
@@ -30,10 +39,12 @@ def run(
 
 
 def git(*args: str) -> str:
+    """Return Git output without surrounding whitespace, propagating failures."""
     return run(["git", *args], capture=True).decode().strip()
 
 
 def settings() -> Settings:
+    """Read build and test settings, raising ValueError for invalid input."""
     return Settings.model_validate(
         {
             "jobs": os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "6"),

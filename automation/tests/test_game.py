@@ -16,12 +16,24 @@ from sorcery_test.domain.session import JourneyError
 from sorcery_test.domain.trace import Trace
 
 
+def test_desktop_requires_an_active_session(tmp_path: Path) -> None:
+    record = game.Recording(Trace("smoke", 42), tmp_path / "actions")
+    with pytest.raises(JourneyError, match="private Xvfb"):
+        game.Desktop(tmp_path, tmp_path, {}, record)
+    desktop = game.Desktop(tmp_path, tmp_path, {"DISPLAY": ":fake"}, record)
+    with pytest.raises(JourneyError, match="No game is running"):
+        desktop.expect("MAINMENU")
+    assert not (tmp_path / "actions").exists()
+
+
 def test_trace_matches_bash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     reference = Path(__file__).with_name("gameplay.replay").read_text()
     trace = Trace.parse(reference)
     (tmp_path / "dist").mkdir()
     (tmp_path / "dist/sorcery").touch()
-    monkeypatch.setattr(game, "private_display", lambda root: nullcontext({"DISPLAY": ":fake"}))
+    monkeypatch.setattr(
+        game, "private_display", lambda root: nullcontext({"DISPLAY": ":fake"})
+    )
     child = Mock()
     monkeypatch.setattr(game, "launch", lambda *args: nullcontext(child))
     monkeypatch.setattr(Session, "expect", lambda *args: None)
@@ -59,7 +71,9 @@ def test_trace_matches_bash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     with pytest.raises(JourneyError, match="diverged"):
         game.exercise(tmp_path, Trace("smoke", 42, ("launch", "input bad")))
     assert json.loads((tmp_path / "failure.json").read_text())["seed"] == 42
-    assert (tmp_path / "last-failure.replay").read_text() == "sorcery-v1 smoke 42\nlaunch\n"
+    assert (
+        tmp_path / "last-failure.replay"
+    ).read_text() == "sorcery-v1 smoke 42\nlaunch\n"
 
 
 def test_character(tmp_path: Path) -> None:
@@ -100,11 +114,13 @@ def test_cancel(tmp_path: Path, error: type[BaseException]) -> None:
     with (
         pytest.raises(error),
         process.isolated_game(tmp_path) as root,
-        process.launch(root, tmp_path / "log", {}, "-c", "import time; time.sleep(20)") as child,
+        process.launch(
+            root, tmp_path / "log", {}, "-c", "import time; time.sleep(20)"
+        ) as child,
     ):
         assert child.screen() == "START"
         assert (root / "sav/characters").is_dir()
-        pid = child._child.pid
+        pid = child.pid
         raise error
     assert not root.exists()
     with pytest.raises(ProcessLookupError):

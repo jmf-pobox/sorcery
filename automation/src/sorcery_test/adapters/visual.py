@@ -1,7 +1,11 @@
+"""Compare stable regions of game screenshots with approved reference images."""
+
 from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+
+from typer import echo
 
 from sorcery_test.adapters.tools import run
 from sorcery_test.domain.session import JourneyError
@@ -25,6 +29,7 @@ REGIONS = {
 
 
 def region(out: Path, name: str, geometry: str) -> None:
+    """Compare a crop and raise JourneyError for size or pixel differences."""
     image = out / f"{name}.png"
     size = b"1280x720" if name == "wide" else b"1028x600"
     if run(["magick", "identify", "-format", "%wx%h", image], capture=True) != size:
@@ -54,10 +59,13 @@ def region(out: Path, name: str, geometry: str) -> None:
     )
     actual.with_suffix(".txt").write_bytes(result.stderr)
     if result.returncode:
-        raise JourneyError(f"{name}: {result.stderr.decode().strip()} pixels differ; see {diff}")
+        raise JourneyError(
+            f"{name}: {result.stderr.decode().strip()} pixels differ; see {diff}"
+        )
 
 
 def compare(out: Path) -> None:
+    """Check every reference and report all mismatches in one JourneyError."""
     (out / "visual").mkdir(parents=True, exist_ok=True)
     errors = []
     for name, geometry in REGIONS.items():
@@ -67,4 +75,4 @@ def compare(out: Path) -> None:
             errors.append(str(error))
     if errors:
         raise JourneyError("\n".join(errors))
-    print(f"Passed {len(REGIONS)} visual comparisons in {out}")
+    echo(f"Passed {len(REGIONS)} visual comparisons in {out}")

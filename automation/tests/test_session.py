@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import Self, final
 
 import pytest
 
@@ -8,25 +8,31 @@ from sorcery_test.application.session import Session
 from sorcery_test.domain.session import JourneyError
 
 
-@dataclass
+@final
 class FakeFrames:
-    frames: list[str]
-    elapsed: float = 0
+    _frames: list[str]
+    _elapsed: float
+
+    def __new__(cls, frames: list[str]) -> Self:
+        self = super().__new__(cls)
+        self._frames = frames.copy()
+        self._elapsed = 0
+        return self
 
     def now(self) -> float:
-        return self.elapsed
+        return self._elapsed
 
     def pause(self, seconds: float) -> None:
-        self.elapsed += seconds
+        self._elapsed += seconds
 
     def screen(self) -> str:
-        return self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
+        return self._frames.pop(0) if len(self._frames) > 1 else self._frames[0]
 
 
 def test_transition() -> None:
     frames = FakeFrames(["START", "MAINMENU"])
     Session(frames).expect("MAINMENU")
-    assert frames.elapsed == pytest.approx(1.7)
+    assert frames.now() == pytest.approx(1.7)
 
 
 def test_reopened_tavern() -> None:

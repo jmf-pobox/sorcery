@@ -1,4 +1,4 @@
-"""Generate game operations and check the state returned by the native implementation."""
+"""Generate game operations and check the resulting native state."""
 
 from __future__ import annotations
 
@@ -29,7 +29,9 @@ class Snapshot(TypedDict):
 
 
 def run_game(gold: list[int], actions: list[Action]) -> list[Snapshot]:
-    binary = Path(os.getenv("SORCERY_TEST_BUILD", "build/nix")) / "dist/sorcery_save_tests"
+    binary = (
+        Path(os.getenv("SORCERY_TEST_BUILD", "build/nix")) / "dist/sorcery_save_tests"
+    )
     with TemporaryDirectory(prefix="sorcery-property-") as root:
         result = subprocess.run(
             [binary, root, "properties"],
@@ -44,7 +46,11 @@ def run_game(gold: list[int], actions: list[Action]) -> list[Snapshot]:
                 "SORCERY_TEST_SEED": "12345",
             },
         )
-    assert result.returncode == 0, (result.returncode, result.stderr, result.stdout[-500:])
+    assert result.returncode == 0, (
+        result.returncode,
+        result.stderr,
+        result.stdout[-500:],
+    )
     lines = [
         s.removeprefix("PROPERTIES ")
         for s in result.stdout.splitlines()
@@ -86,7 +92,9 @@ def test_pack(actions: list[Action]) -> None:
 @cases
 @given(
     st.lists(
-        st.tuples(st.sampled_from(["join", "leave"]), st.integers(1, 7)), min_size=1, max_size=25
+        st.tuples(st.sampled_from(["join", "leave"]), st.integers(1, 7)),
+        min_size=1,
+        max_size=25,
     )
 )
 @example([("join", i) for i in range(1, 8)] + [("leave", 3), ("join", 7)])
@@ -105,7 +113,13 @@ def test_membership(actions: list[Action]) -> None:
 
 
 def test_duplicate_join_cannot_multiply_gold() -> None:
-    actions: list[Action] = [("join", 1), ("join", 2), ("join", 1), ("divide", 0), ("reload", 0)]
+    actions: list[Action] = [
+        ("join", 1),
+        ("join", 2),
+        ("join", 1),
+        ("divide", 0),
+        ("reload", 0),
+    ]
     joined, divided, reloaded = run_game([3, 0], actions)[-3:]
     assert not joined["accepted"]
     assert divided["party"] == [1, 2]
@@ -133,7 +147,9 @@ def test_divide(gold: list[int]) -> None:
 def test_pool(gold: list[int]) -> None:
     # The combined balance must fit in the receiving hero's purse.
     actions: list[Action] = [("join", i) for i in range(1, len(gold) + 1)]
-    pooled, restored = run_game(gold, [*actions, ("pool", len(gold)), ("reload", 0)])[-2:]
+    pooled, restored = run_game(gold, [*actions, ("pool", len(gold)), ("reload", 0)])[
+        -2:
+    ]
     assert pooled["gold"] == [0] * (len(gold) - 1) + [sum(gold)]
     assert pooled == restored
 

@@ -1,3 +1,5 @@
+"""Collect native coverage reports and check linked libraries."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,11 +9,13 @@ from sorcery_test.domain.session import JourneyError
 
 
 def reset(out: Path) -> None:
+    """Remove stale execution counters from the instrumented build."""
     for counter in out.rglob("*.gcda"):
         counter.unlink()
 
 
 def coverage(out: Path) -> None:
+    """Require game counters and enforce the native coverage thresholds."""
     if not (out / "CMakeFiles/sorcery.dir/src/sorcery.cpp.gcda").stat().st_size:
         raise JourneyError("No coverage data from the game")
     reports = out / "reports"
@@ -49,12 +53,18 @@ def coverage(out: Path) -> None:
 
 
 def libraries(out: Path, darwin: bool) -> None:
+    """Raise JourneyError for missing libraries or unexpected host paths."""
     tool = ["otool", "-L"] if darwin else ["ldd"]
     result = run([*tool, out / "dist/sorcery"], capture=True)
     (out / "libraries.txt").write_bytes(result)
     for line in result.splitlines():
         if any(
             pattern in line
-            for pattern in (b"linuxbrew", b"/opt/homebrew/", b"/usr/local/", b"not found")
+            for pattern in (
+                b"linuxbrew",
+                b"/opt/homebrew/",
+                b"/usr/local/",
+                b"not found",
+            )
         ):
             raise JourneyError(line.decode())

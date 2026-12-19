@@ -1,3 +1,5 @@
+"""Translate command-line arguments and failures into shell exit codes."""
+
 from __future__ import annotations
 
 import os
@@ -14,7 +16,9 @@ from sorcery_test.domain.session import JourneyError
 app = typer.Typer(add_completion=False, pretty_exceptions_enable=False)
 
 
-@app.command(context_settings={"allow_extra_args": True, "ignore_unknown_options": True})
+@app.command(
+    context_settings={"allow_extra_args": True, "ignore_unknown_options": True}
+)
 def execute(
     ctx: typer.Context, command: Annotated[Command, typer.Argument()] = Command.VERIFY
 ) -> None:

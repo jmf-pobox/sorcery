@@ -22,9 +22,11 @@ LEGACY = frozenset(
 
 
 def homebrew() -> None:
+    """Build with Apple Clang and check the source revision's required test groups."""
     flags = [
         "-DSORCERY_PORTABLE_ENUMS=ON",
-        "-DCMAKE_PREFIX_PATH=" + run(["brew", "--prefix"], capture=True).decode().strip(),
+        "-DCMAKE_PREFIX_PATH="
+        + run(["brew", "--prefix"], capture=True).decode().strip(),
         "-DCMAKE_CXX_COMPILER="
         + run(["xcrun", "--find", "clang++"], capture=True).decode().strip(),
     ]
@@ -34,7 +36,9 @@ def homebrew() -> None:
     )
     if not legacy:
         flags.append("-DSORCERY_RULE_TESTS=ON")
-    tools = CMake(Settings(jobs=3, darwin=True, flags=tuple(flags)), Path("build/macos"))
+    tools = CMake(
+        Settings(jobs=3, darwin=True, flags=tuple(flags)), Path("build/macos")
+    )
     if legacy:
         Native(tools).build()
         require_tests(tools.registered(), LEGACY)

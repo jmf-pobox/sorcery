@@ -202,7 +202,7 @@ The project targets **C++26** and uses C++ reflection, so **GCC 16.1 or later is
 
 Run these commands from the Git checkout with Git LFS artwork installed. Nix supplies Python 3.13 or newer, uv and native tools. The first run installs the packages pinned in `uv.lock`.
 
-- `nix run .#automation` checks the lockfile, Ruff formatting and lint, strict mypy, and pytest with a 90% line coverage minimum.
+- `nix run .#automation` checks the lockfile, Ruff formatting and lint, public docstrings, strict mypy and pytest. Both line coverage and the combined line and branch score must reach 90%.
 - `nix run .#properties` uses Hypothesis to generate inventory and party edits, pool and divide gold, and repeat saves and reloads. Each example drives the native test executable with disposable saves. To repeat a run after building, use `nix develop -c uv run --frozen pytest -m properties --hypothesis-seed=817294`. Keep the smallest failing example as a regression test.
 - `nix run .#architecture -- <base-ref>` checks suppressions, object design, coupling, imports between layers and design changes with Punt Labs OO Ratchet. The default base is `origin/integration/alpha-3`. Fetch full history first. Reports go in `build/automation/`.
 - `nix run .#test` builds and runs all 16 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.

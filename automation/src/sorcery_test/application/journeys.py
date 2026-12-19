@@ -1,3 +1,5 @@
+"""Exercise player journeys through the same input and screen checks as replay."""
+
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
@@ -7,42 +9,81 @@ from sorcery_test.domain.session import JourneyError
 
 
 class Driver(Protocol):
-    def start(self, *args: str) -> AbstractContextManager[None]: ...
-    def send(self, event: str) -> None: ...
-    def expect(self, screen: str) -> None: ...
-    def capture(self, name: str) -> None: ...
-    def roster(self, stage: str) -> None: ...
-    def saved(self, path: str) -> None: ...
-    def disable_trap(self) -> None: ...
-    def compass(self) -> bytes: ...
-    def console(self) -> None: ...
-    def pause(self, seconds: float) -> None: ...
+    """Provide input, observations and save checks for one disposable journey."""
+
+    def start(self, *args: str) -> AbstractContextManager[None]:
+        """Launch a game with the same private saves across restarts."""
+        ...
+
+    def send(self, event: str) -> None:
+        """Record and deliver an input event."""
+        ...
+
+    def expect(self, screen: str) -> None:
+        """Wait for the requested screen to settle."""
+        ...
+
+    def capture(self, name: str) -> None:
+        """Save a named screenshot."""
+        ...
+
+    def roster(self, stage: str) -> None:
+        """Check saved characters at a scenario checkpoint."""
+        ...
+
+    def saved(self, path: str) -> None:
+        """Check that a save was written."""
+        ...
+
+    def disable_trap(self) -> None:
+        """Make the scenario chest safe to open."""
+        ...
+
+    def compass(self) -> bytes:
+        """Return the visible compass for comparison."""
+        ...
+
+    def console(self) -> None:
+        """Exercise the developer console."""
+        ...
+
+    def pause(self, seconds: float) -> None:
+        """Allow timed events to finish."""
+        ...
 
 
 def key(d: Driver, screen: str, keys: str = "Return") -> None:
+    """Press keys and wait for the resulting screen."""
     d.send(f"key --delay 160 {keys}")
     d.expect(screen)
 
 
-def click(d: Driver, x: int, y: int, screen: str = "", repeat: int = 1) -> None:
-    d.send(f"mousemove --window GAME {x} {y} sleep 0.25 click --repeat {repeat} --delay 160 1")
+def click(d: Driver, x: int, y: int, screen: str = "", *, repeat: int = 1) -> None:
+    """Click in window coordinates and move the pointer away from the controls."""
+    d.send(
+        f"mousemove --window GAME {x} {y} sleep 0.25 "
+        f"click --repeat {repeat} --delay 160 1"
+    )
     d.send("mousemove 0 0")
     if screen:
         d.expect(screen)
 
 
 def quit_menu(d: Driver) -> None:
+    """Confirm exit from the main menu."""
     key(d, "MAINMENU:dialog", "Escape")
     d.send("key Return")
 
 
 def leave(d: Driver) -> None:
+    """Leave the castle and shut down through the main menu."""
     key(d, "CASTLE:dialog", "Escape")
     key(d, "MAINMENU")
     quit_menu(d)
 
 
 def shop(d: Driver) -> None:
+    """Check saved stock purchases and sales at Boltac's shop."""
     key(d, "STORE")
     key(d, "BUY")
     d.roster("before")
@@ -57,6 +98,7 @@ def shop(d: Driver) -> None:
 
 
 def party(d: Driver) -> None:
+    """Trade an item and remove, rejoin and reorder party members."""
     click(d, 360, 470, "INSPECT")
     for x in (310, 441, 510, 220):
         click(d, x, 166, "INSPECT")
@@ -78,6 +120,7 @@ def party(d: Driver) -> None:
 
 
 def recruit(d: Driver) -> None:
+    """Create Thalia and inspect the saved recruit through the roster."""
     key(d, "TRAINING")
     d.capture("training")
     key(d, "CREATE_NAME")
@@ -99,10 +142,16 @@ def recruit(d: Driver) -> None:
 
 
 def town(d: Driver) -> None:
+    """Visit town services, test cancellation and save before restarting."""
     key(d, "TAVERN")
     d.capture("tavern")
     key(d, "CASTLE", "Escape")
-    for y, screen in ((219, "INN"), (240, "SHOP"), (261, "TEMPLE"), (282, "EDGEOFTOWN")):
+    for y, screen in (
+        (219, "INN"),
+        (240, "SHOP"),
+        (261, "TEMPLE"),
+        (282, "EDGEOFTOWN"),
+    ):
         d.send(f"mousemove --window GAME 510 {y} sleep 0.3 click 1")
         d.send("mousemove 0 0")
         d.expect(screen)
@@ -130,6 +179,7 @@ def town(d: Driver) -> None:
 
 
 def chest(d: Driver) -> None:
+    """Exercise inspection, spell availability and trap selection."""
     key(d, "CHEST", "F8")
     d.capture("chest")
     key(d, "CHEST:dialog")
@@ -151,6 +201,7 @@ def chest(d: Driver) -> None:
 
 
 def maze(d: Driver) -> None:
+    """Check compass restoration, movement, treasure and camp navigation."""
     key(d, "ENGINE", "Escape")
     d.capture("maze")
     d.send("key F9")
@@ -186,6 +237,7 @@ def maze(d: Driver) -> None:
 
 
 def reference(d: Driver) -> None:
+    """Exercise the console, options and reference screens."""
     d.console()
     click(d, 510, 481, "OPTIONS")
     key(d, "MAINMENU", "Escape")
@@ -206,6 +258,7 @@ def reference(d: Driver) -> None:
 
 
 def journey(d: Driver, full: bool) -> None:
+    """Run a castle smoke test or continue through town, dungeon and reference."""
     with d.start():
         d.capture("mainmenu")
         if full:
