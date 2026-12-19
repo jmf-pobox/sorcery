@@ -74,21 +74,23 @@ Sorcery::Dice::Dice(const unsigned int num_, const unsigned int dice_, const int
 
 auto Sorcery::Dice::roll() const -> int {
 
-	if (dice > 0) {
-		auto dist{std::uniform_int_distribution<unsigned int>(1, dice)};
-		return num * dist(_random) + mod;
-	} else
+	if (dice == 0)
 		return 0;
+	std::uniform_int_distribution<unsigned int> face{1, dice};
+	auto total = static_cast<long long>(mod);
+	for (unsigned int i = 0; i < num; ++i)
+		total += face(_random);
+	return static_cast<int>(total);
 }
 
 auto Sorcery::Dice::roll_min() const -> int {
 
-	return dice + mod;
+	return dice == 0 ? 0 : static_cast<int>(num) + mod;
 }
 
 auto Sorcery::Dice::roll_max() const -> int {
 
-	return (num * dice) + mod;
+	return dice == 0 ? 0 : static_cast<int>(num * dice) + mod;
 }
 
 auto Sorcery::Dice::str() const -> std::string {

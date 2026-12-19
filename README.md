@@ -196,6 +196,23 @@ The primary development platform is Ubuntu/Debian Linux. Windows builds are supp
 
 The project targets **C++26** and uses C++ reflection, so **GCC 16.1 or later is required**. The current development toolchain uses **GCC 16.2**. Platform-specific differences are handled by CMake and the source code; no separate source trees are required. See [`doc/COMPILE.md`](doc/COMPILE.md) for full build instructions on Windows and Linux.
 
+## Testing this fork
+
+Run these commands from the Git checkout with Git LFS artwork installed. Nix supplies Python 3.13 or newer, uv and native tools. The first run installs the packages pinned in `uv.lock`.
+
+- `nix run .#automation` checks the lockfile, Ruff formatting and lint, strict mypy, and pytest with a 90% line coverage minimum.
+- `nix run .#architecture -- <base-ref>` checks suppressions, object design, coupling, imports between layers and design changes with Punt Labs OO Ratchet. The default base is `origin/integration/alpha-3`. Fetch full history first. Reports go in `build/automation/`.
+- `nix run .#test` builds and runs all 15 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
+- `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
+- On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `tests/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
+- `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.
+
+The Python package is in `automation/src/sorcery_test/`. `cli.py` starts the command adapter; application code describes journeys and native operations. Domain code defines expectations. Adapters call CMake, CTest, Xvfb, xdotool and ImageMagick. Run `nix develop -c uv run --frozen pytest -m live` after a build to exercise the real game from pytest.
+
+Set `SORCERY_TEST_SEED` to a decimal unsigned 32-bit integer (default `12345`), `SORCERY_STRESS_RUNS` to a positive count (default `10`), or `CMAKE_BUILD_PARALLEL_LEVEL` to limit build jobs. Each interactive run copies configuration and starts with empty saves. Only `play` opens your normal game.
+
+On failure, inspect `failure.json`, `smoke.log`, the recording and any `failure.png` in the indicated build directory. Run `nix run .#replay -- path/to/file.replay` to check a full recording or retry a failed prefix. Without a path, replay uses `build/nix/last-failure.replay`. Only checked-in scenario code sends input.
+
 ## License
 
 Sorcery source code is released under the **GNU GPLv2**. See [`doc/LICENSE.md`](doc/LICENSE.md) for full details. Graphics and music are used under their respective licenses, as listed below.

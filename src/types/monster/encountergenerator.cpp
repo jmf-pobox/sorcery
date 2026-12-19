@@ -23,6 +23,9 @@
 // the resulting work.
 
 #include "types/monster/encountergenerator.hpp"
+#ifdef SORCERY_GUI_PROBES
+#include "core/testseed.hpp"
+#endif
 
 #include "resources/encounterstore.hpp"
 #include "resources/monsterstore.hpp"
@@ -35,7 +38,12 @@
 
 Sorcery::EncounterGenerator::EncounterGenerator(const MonsterStore &monsters, const EncounterStore &encounters)
 	: _monsters{monsters},
-	  _encounters{encounters} {}
+	  _encounters{encounters} {
+#ifdef SORCERY_GUI_PROBES
+	if (const auto seed = test_seed())
+		_rng.seed(*seed);
+#endif
+}
 
 auto Sorcery::EncounterGenerator::generate(int monster_id, const unsigned int max_groups,
 										   const unsigned int max_monsters_per_group) -> Encounter {

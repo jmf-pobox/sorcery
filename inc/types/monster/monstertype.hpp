@@ -137,9 +137,6 @@ class MonsterType {
 
 		std::string _weaknesses;
 		std::string _traits;
-
-		static std::random_device _device; // Shared RNG
-		static std::mt19937_64 _random;
 };
 
 }

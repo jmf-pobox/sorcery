@@ -482,6 +482,7 @@ if(SORCERY_BUILD_TESTS)
     option(SORCERY_GUI_PROBES "Allow isolated GUI tests to trace presented screens and seed the RNG" OFF)
     if(SORCERY_GUI_PROBES)
         set_property(SOURCE src/core/random.cpp src/display/animation.cpp src/display/ui/ui.cpp
+            src/types/monster/encountergenerator.cpp src/engine/engine.cpp
             APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_GUI_PROBES)
     endif()
     enable_testing()

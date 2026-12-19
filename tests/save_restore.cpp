@@ -22,6 +22,8 @@
 #include <system_error>
 
 namespace Sorcery::Test {
+auto check_rewards(Context &ctx, Game &game, const std::filesystem::path &root) -> void;
+auto check_chests(Context &ctx, Game &game) -> void;
 auto check_campaign(Context &ctx, Game &game) -> void;
 auto check_encounters(Context &ctx, Game &game) -> void;
 }
@@ -129,9 +131,8 @@ auto check_restoration(Context &ctx, Game &game) -> void {
 
 int main(int argc, char **argv) {
 	try {
-		const bool campaign = argc == 3 && std::string_view{argv[2]} == "campaign";
-		const bool encounters = argc == 3 && std::string_view{argv[2]} == "encounters";
-		require(argc == 2 || campaign || encounters, "Usage: sorcery_save_tests <save-root> [campaign|encounters]");
+		const std::string_view suite = argc == 3 ? argv[2] : "restore";
+		require(argc == 2 || argc == 3, "Usage: sorcery_save_tests <save-root> [suite]");
 		TemporarySaves temporary{argv[1]};
 		System system{argc, argv}; // CTest selects SDL's dummy audio backend; no graphics are initialized.
 		require(system.files != nullptr, "Headless system initialization failed");
@@ -148,14 +149,23 @@ int main(int argc, char **argv) {
 		ctx.saves = &saves;
 		Game game{ctx};
 		ctx.game = &game;
-		if (encounters) {
+		if (suite == "rewards") {
+			Sorcery::Test::check_rewards(ctx, game, temporary.path);
+			return 0;
+		}
+		if (suite == "chests") {
+			Sorcery::Test::check_chests(ctx, game);
+			return 0;
+		}
+		if (suite == "encounters") {
 			Sorcery::Test::check_encounters(ctx, game);
 			return 0;
 		}
-		if (campaign) {
+		if (suite == "campaign") {
 			Sorcery::Test::check_campaign(ctx, game);
 			return 0;
 		}
+		require(suite == "restore", "Unknown test suite");
 		check_restoration(ctx, game);
 		std::cout << "Binary quickload and XML character restoration checks passed\n";
 	} catch (const std::exception &error) {

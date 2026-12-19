@@ -1,0 +1,52 @@
+[project]
+name = "sorcery-test"
+version = "0.1.0"
+description = "Build and exercise Sorcery in an isolated game session"
+requires-python = ">=3.13"
+dependencies = ["typer>=0.28,<1", "pydantic>=2.12,<3"]
+
+[project.scripts]
+sorcery-test = "sorcery_test.cli:main"
+
+[dependency-groups]
+dev = ["punt-oo-ratchet==0.11.1", "ruff", "mypy", "pytest", "pytest-cov"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "automation/src"
+
+[tool.pytest.ini_options]
+testpaths = ["automation/tests"]
+addopts = "--strict-markers -m 'not live'"
+markers = ["live: requires a Nix-built game and a graphical test environment"]
+
+[tool.coverage.run]
+source = ["sorcery_test"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+precision = 2
+
+[tool.ruff]
+line-length = 100
+src = ["automation/src"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["automation/src", "automation/tests"]
+
+[tool.oo-ratchet]
+roots = ["automation/src/sorcery_test"]
+
+[tool.oo-ratchet.layers]
+entry = ["sorcery_test", "sorcery_test.cli"]
+adapters = ["sorcery_test.adapters", "sorcery_test.adapters.*"]
+application = ["sorcery_test.application", "sorcery_test.application.*"]
+domain = ["sorcery_test.domain", "sorcery_test.domain.*"]

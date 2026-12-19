@@ -25,9 +25,9 @@
         # ComponentStore uses floating-point std::from_chars, available from macOS 26.
         ++ lib.optionals darwin [ apple-sdk_26 (darwinMinVersionHook "26.0") ];
       tools = with pkgs; [
-        git git-lfs llvmPackages_22.clang-tools cppcheck python3
+        git git-lfs llvmPackages_22.clang-tools cppcheck python3 uv
       ] ++ lib.optionals (!darwin) [
-        include-what-you-use gdb valgrind doxygen mesa-demos xvfb-run xdotool imagemagick gcovr lcov
+        include-what-you-use gdb valgrind doxygen mesa-demos xvfb-run xorg-server xauth xdotool imagemagick gcovr lcov
       ];
       app = name: {
         type = "app";
@@ -40,9 +40,15 @@
       devShells.default = (pkgs.mkShell.override { inherit stdenv; }) {
         inherit buildInputs;
         nativeBuildInputs = nativeBuildInputs ++ tools ++ [
-          (pkgs.writeShellScriptBin "sorcery-dev" (builtins.readFile ./nix/dev.sh))
+          (pkgs.writeShellScriptBin "sorcery-dev" ''
+            set -eu
+            cd "$(git rev-parse --show-toplevel)"
+            exec uv run --frozen sorcery-test "$@"
+          '')
         ];
         SORCERY_CMAKE_FLAGS = lib.concatStringsSep " " flags;
+        UV_PYTHON = "${pkgs.python3}/bin/python3";
+        UV_PYTHON_DOWNLOADS = "never";
         shellHook = if darwin then ''
           export CC=clang CXX=clang++
         '' else ''
@@ -57,9 +63,10 @@
       };
 
       apps = lib.genAttrs ([
-        "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke"
+        "architecture" "automation" "startup" "menu" "saves"
+        "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke" "rewards" "chests"
       ] ++ lib.optionals (!darwin) [
-        "coverage" "gameplay" "visual" "stress" "verify-all"
+        "coverage" "gameplay" "visual" "compare" "stress" "verify-all" "replay"
       ]) app;
 
       checks.sorcery = stdenv.mkDerivation {
@@ -67,16 +74,22 @@
         src = lib.fileset.toSource {
           root = ./.;
           fileset = lib.fileset.unions [
-            ./CMakeLists.txt ./Dependencies.cmake ./cmake ./inc ./src ./tests
+            ./CMakeLists.txt ./Dependencies.cmake ./cmake ./inc ./src ./tests ./automation/src
             ./cfg ./dat ./doc ./gfx ./sav ./sfx ./vfx
           ];
         };
         cmakeBuildType = "Debug";
         inherit nativeBuildInputs buildInputs;
-        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" ];
+        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ];
         doCheck = true;
-        checkPhase = "ctest --no-tests=error --output-on-failure";
-        installPhase = "touch $out";
+        checkPhase = let
+          python = pkgs.python3.withPackages (ps: [ ps.pydantic ]);
+        in ''
+          runHook preCheck
+          PYTHONPATH="$src/automation/src" ${python}/bin/python -m sorcery_test.adapters.offline
+          runHook postCheck
+        '';
+        installPhase = "install -Dm644 test.xml $out/test.xml";
       };
     };
     in nixpkgs.lib.genAttrs [ "devShells" "apps" "checks" ]

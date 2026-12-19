@@ -28,9 +28,6 @@
 #include <ostream>			// for basic_ostream, flush
 #include <utility>			// for to_underlying
 
-std::random_device Sorcery::MonsterType::_device;
-std::mt19937_64 Sorcery::MonsterType::_random(_device());
-
 auto Sorcery::MonsterType::get_type_id() const -> Enums::Monsters::TypeID {
 
 	return _type;

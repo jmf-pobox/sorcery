@@ -38,6 +38,17 @@ _deps
 bin/*
 build/*
 /.direnv/
+/.envrc.local
+/.venv/
+/.ruff_cache/
+/.mypy_cache/
+/.pytest_cache/
+/.coverage*
+/dist/
+__pycache__/
+*.pyc
+/.punt-labs/*
+!/.punt-labs/oo-ratchet/
 build/dist/*
 dist/*
 obj/*

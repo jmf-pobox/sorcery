@@ -35,7 +35,10 @@ namespace Sorcery { struct Context; }
 
 namespace Sorcery {
 
+namespace Test { struct ChestFixture; }
+
 class Chest final : public Module {
+		friend struct Test::ChestFixture;
 
 		struct StateData {
 				Enums::Chests::State state{Enums::Chests::State::MENU};
@@ -69,6 +72,7 @@ class Chest final : public Module {
 	private:
 		// Private Methods
 		auto _initialise() -> bool;
+		auto _show_result(std::string text) -> void;
 		auto _open(int character_id) -> void;
 		auto _inspect(int character_id) -> void;
 		auto _cast_calfo(int character_id) -> void;
