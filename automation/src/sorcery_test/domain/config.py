@@ -52,6 +52,16 @@ class Settings(BaseModel):
     darwin: bool = False
     flags: tuple[str, ...] = ()
 
+    def validate_command(self, command: Command, args: tuple[str, ...]) -> None:
+        """Reject unavailable commands and unexpected arguments with ValueError."""
+        if self.darwin and command in LINUX_ONLY:
+            raise ValueError(f"{command} requires Linux X11")
+        if command in {Command.PLAY, Command.LINT}:
+            return
+        limit = int(command in _OPTIONAL_ARGUMENT)
+        if len(args) > limit:
+            raise ValueError(f"Unexpected arguments for {command}")
+
 
 LINUX_ONLY = frozenset(
     {
@@ -75,21 +85,12 @@ LABELS = {
 }
 
 
-def validate(command: Command, args: tuple[str, ...], settings: Settings) -> None:
-    """Reject unavailable commands and unexpected arguments with ValueError."""
-    if settings.darwin and command in LINUX_ONLY:
-        raise ValueError(f"{command} requires Linux X11")
-    if command in {Command.PLAY, Command.LINT}:
-        return
-    limit = int(
-        command
-        in {
-            Command.REPLAY,
-            Command.QUALITY,
-            Command.ARCHITECTURE,
-            Command.GOAL,
-            Command.COMPARE,
-        }
-    )
-    if len(args) > limit:
-        raise ValueError(f"Unexpected arguments for {command}")
+_OPTIONAL_ARGUMENT = frozenset(
+    {
+        Command.REPLAY,
+        Command.QUALITY,
+        Command.ARCHITECTURE,
+        Command.GOAL,
+        Command.COMPARE,
+    }
+)

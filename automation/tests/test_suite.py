@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 from sorcery_test import cli
 from sorcery_test.adapters import checks, commands, game, native, reports, suite, visual
 from sorcery_test.adapters.tools import git
+from sorcery_test.application.suite import Suite
 from sorcery_test.domain.config import Command, Settings
 from sorcery_test.domain.session import JourneyError
 
@@ -30,6 +31,25 @@ def test_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     assert runner.invoke(commands.app, ["verify"]).exit_code == 1
     monkeypatch.setenv("SORCERY_TEST_SEED", "1_2")
     assert runner.invoke(commands.app, ["smoke"]).exit_code == 2
+
+
+def test_suite_order() -> None:
+    assert Suite(Command.ALL).operations() == [
+        Command.AUTOMATION,
+        Command.ARCHITECTURE,
+        Command.VERIFY,
+        Command.PROPERTIES,
+        Command.COVERAGE,
+        Command.COMPARE,
+        Command.SANITIZE,
+        Command.STRESS,
+    ]
+    for command in Command:
+        if command != Command.ALL:
+            assert Suite(command).operations() == [command]
+    assert Suite(Command.GAMEPLAY).scenario_trace(42).seed == 42
+    assert Suite(Command.VISUAL).scenario_trace(42).mode == "gameplay"
+    assert Suite(Command.VERIFY).scenario_trace(42).mode == "smoke"
 
 
 def test_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

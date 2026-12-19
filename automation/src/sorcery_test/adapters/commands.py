@@ -10,7 +10,7 @@ import typer
 
 from sorcery_test.adapters.suite import dispatch
 from sorcery_test.adapters.tools import git, settings
-from sorcery_test.domain.config import Command, validate
+from sorcery_test.domain.config import Command
 from sorcery_test.domain.session import JourneyError
 
 app = typer.Typer(add_completion=False, pretty_exceptions_enable=False)
@@ -26,7 +26,7 @@ def execute(
     try:
         config = settings()
         args = tuple(ctx.args)
-        validate(command, args, config)
+        config.validate_command(command, args)
         os.chdir(git("rev-parse", "--show-toplevel"))
         dispatch(config, command, args)
     except (ValueError, OSError, JourneyError, subprocess.SubprocessError) as exc:

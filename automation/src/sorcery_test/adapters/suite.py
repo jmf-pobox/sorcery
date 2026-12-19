@@ -9,7 +9,7 @@ from typer import echo
 from sorcery_test.adapters import checks, game, reports, visual
 from sorcery_test.adapters.native import CMake, output
 from sorcery_test.application.native import Native
-from sorcery_test.application.suite import operations, scenario_trace
+from sorcery_test.application.suite import Suite
 from sorcery_test.domain.config import LABELS, Command, Settings
 from sorcery_test.domain.trace import Trace
 
@@ -29,7 +29,7 @@ def scenario(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     trace = (
         replay(args)
         if target == Command.REPLAY
-        else scenario_trace(target, config.seed)
+        else Suite(target).scenario_trace(config.seed)
     )
     native.build(target)
     if target == Command.COVERAGE:
@@ -60,7 +60,7 @@ def interactive(config: Settings, target: Command, trace: Trace) -> None:
 
 def dispatch(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     """Run checks in order, stopping at the first failure."""
-    for operation in operations(target):
+    for operation in Suite(target).operations():
         if target == Command.ALL and operation == Command.COMPARE:
             visual.compare(output(Command.COVERAGE))
         else:

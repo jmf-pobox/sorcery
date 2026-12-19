@@ -9,7 +9,7 @@ import pytest
 
 from sorcery_test.adapters.native import CMake, junit_passes, output
 from sorcery_test.application.native import Native, Toolchain
-from sorcery_test.domain.config import LABELS, Command, Settings, validate
+from sorcery_test.domain.config import LABELS, Command, Settings
 from sorcery_test.domain.ctest import REQUIRED
 from sorcery_test.domain.session import JourneyError
 
@@ -105,8 +105,12 @@ def test_ctest(
 
 
 def test_arguments() -> None:
-    validate(Command.PLAY, ("--debug",), Settings())
+    config = Settings()
+    config.validate_command(Command.PLAY, ("--debug",))
+    config.validate_command(Command.GOAL, ("HEAD~1",))
+    with pytest.raises(ValueError, match="Unexpected arguments for goal"):
+        config.validate_command(Command.GOAL, ("HEAD", "HEAD~1"))
     with pytest.raises(ValueError):
-        validate(Command.TEST, ("bad",), Settings())
+        config.validate_command(Command.TEST, ("bad",))
     with pytest.raises(ValueError):
-        validate(Command.GAMEPLAY, (), Settings(darwin=True))
+        Settings(darwin=True).validate_command(Command.GAMEPLAY, ())

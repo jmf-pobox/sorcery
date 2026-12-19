@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
+from typing import Self, final
+
 from sorcery_test.domain.config import Command
 from sorcery_test.domain.trace import Trace
 
 
-def operations(target: Command) -> list[Command]:
-    """Expand full verification into its ordered checks."""
-    if target == Command.ALL:
+@final
+class Suite:
+    """Select checks and a recording mode for the requested command."""
+
+    _target: Command
+
+    def __new__(cls, target: Command) -> Self:
+        """Bind the suite to a single command."""
+        self = super().__new__(cls)
+        self._target = target
+        return self
+
+    def operations(self) -> list[Command]:
+        """Expand full verification into its ordered checks."""
+        if self._target != Command.ALL:
+            return [self._target]
         return [
             Command.AUTOMATION,
             Command.ARCHITECTURE,
@@ -19,10 +34,8 @@ def operations(target: Command) -> list[Command]:
             Command.SANITIZE,
             Command.STRESS,
         ]
-    return [target]
 
-
-def scenario_trace(target: Command, seed: int) -> Trace:
-    """Select a smoke or gameplay recording with the requested seed."""
-    full = target in (Command.COVERAGE, Command.GAMEPLAY, Command.VISUAL)
-    return Trace("gameplay" if full else "smoke", seed)
+    def scenario_trace(self, seed: int) -> Trace:
+        """Select a smoke or gameplay recording with the requested seed."""
+        full = self._target in (Command.COVERAGE, Command.GAMEPLAY, Command.VISUAL)
+        return Trace("gameplay" if full else "smoke", seed)
