@@ -31,6 +31,13 @@ jobs:
             cmake --build build/plain --target sorcery -j3
             cmake -DGAME=build/plain/dist/sorcery -DDEVELOPMENT=OFF -P tests/check_build_modes.cmake
           '
+      - name: Verify development mode without test seeding or tracing
+        run: |
+          nix develop -c bash -ec '
+            cmake -S . -B build/plain -DSORCERY_DEVELOPMENT=ON -DSORCERY_GUI_PROBES=OFF
+            cmake --build build/plain --target sorcery -j3
+            cmake -DGAME=build/plain/dist/sorcery -DDEVELOPMENT=ON -DPROBES=OFF -P tests/check_build_modes.cmake
+          '
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

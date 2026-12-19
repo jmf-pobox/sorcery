@@ -80,7 +80,8 @@
         };
         cmakeBuildType = "Debug";
         inherit nativeBuildInputs buildInputs;
-        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ];
+        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ]
+          ++ lib.optional (self ? rev) "-DSORCERY_SOURCE_REVISION=${self.rev}";
         doCheck = true;
         checkPhase = let
           python = pkgs.python3.withPackages (ps: [ ps.pydantic ]);

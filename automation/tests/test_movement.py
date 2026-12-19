@@ -95,14 +95,17 @@ def _compass(window: str, env: dict[str, str], path: Path, expected: str) -> Non
 @pytest.mark.live
 @pytest.mark.skipif(sys.platform != "linux", reason="Requires private Xvfb")
 @pytest.mark.parametrize(
-    ("depth", "x", "y", "wall"), [(-7, 10, 7, "SOUTH"), (-1, 2, 1, "NORTH")]
+    ("depth", "x", "y", "wall"),
+    [(-7, 10, 7, "SOUTH"), (-1, 2, 1, "NORTH"), (-7, 5, 1, "EAST"), (-1, 1, 1, "WEST")],
 )
 @pytest.mark.parametrize("initial", DIRECTIONS)
 def test_movement(depth: int, x: int, y: int, wall: str, initial: str) -> None:
     build = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
     runs = (build / "movement").resolve()
     runs.mkdir(parents=True, exist_ok=True)
-    evidence = Path(tempfile.mkdtemp(prefix=f"level{-depth}-{initial}-", dir=runs))
+    evidence = Path(
+        tempfile.mkdtemp(prefix=f"level{-depth}-{x}-{y}-{initial}-", dir=runs)
+    )
     log = evidence / "game.log"
     scenario = ScenarioSession(build, Path("tests/fixtures/experienced-six.json"))
     with scenario.prepare(automated=True) as prepared:
@@ -135,35 +138,38 @@ def test_movement(depth: int, x: int, y: int, wall: str, initial: str) -> None:
                 .strip()
             )
             run(["xdotool", "windowfocus", window, "mousemove", "0", "0"], env=env)
-            route = [("", "start", x, initial)]
+            start = (x, y)
+            vertical = wall in ("EAST", "WEST")
+            destination = (x, y + 1) if vertical else (x + 1, y)
+            outward, inward = ("NORTH", "SOUTH") if vertical else ("EAST", "WEST")
+            route = [("", "start", start, initial)]
             facing = DIRECTIONS.index(initial)
-            while facing != 1:
+            while DIRECTIONS[facing] != outward:
                 facing = (facing + 1) % 4
-                route.append(("Right", "right", x, DIRECTIONS[facing]))
+                route.append(("Right", "right", start, DIRECTIONS[facing]))
             route.extend(
                 [
-                    ("Up", "forward", x + 1, "EAST"),
-                    ("Down", "backward", x, "EAST"),
-                    ("Up", "forward", x + 1, "EAST"),
-                    ("x", "around", x + 1, "WEST"),
-                    ("Up", "forward", x, "WEST"),
-                    ("Left", "left", x, wall)
-                    if wall == "SOUTH"
-                    else ("Right", "right", x, wall),
-                    ("Up", "forward", x, wall),
+                    ("Up", "forward", destination, outward),
+                    ("Down", "backward", start, outward),
+                    ("Up", "forward", destination, outward),
+                    ("x", "around", destination, inward),
+                    ("Up", "forward", start, inward),
+                    ("Left", "left", start, wall)
+                    if wall in ("SOUTH", "EAST")
+                    else ("Right", "right", start, wall),
+                    ("Up", "forward", start, wall),
                 ]
             )
-            for turn, (key, action, east, direction) in enumerate(route):
+            for turn, (key, action, position, direction) in enumerate(route):
                 if key:
                     run(["xdotool", "key", "--delay", "160", key], env=env)
                 state = _observe(game, log, turn)
                 assert [state[k] for k in ("depth", "x", "y", "facing")] == [
                     depth,
-                    east,
-                    y,
+                    *position,
                     direction,
                 ], (turn, key, log)
                 if key:
                     assert state["action"] == action
-                    assert state["moved"] == (east != route[turn - 1][2])
+                    assert state["moved"] == (position != route[turn - 1][2])
                 _compass(window, env, evidence / f"{turn}-{action}.png", direction)

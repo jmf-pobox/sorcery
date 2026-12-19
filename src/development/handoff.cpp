@@ -1,6 +1,9 @@
 #include "development/handoff.hpp"
+#ifdef SORCERY_GUI_PROBES
 #include "core/testseed.hpp"
+#endif
 #include "engine/define.hpp"
+#include "expedition_revision.hpp"
 #include "game/game.hpp"
 #include "types/character/magic.hpp"
 #include "types/meta.hpp"
@@ -96,6 +99,33 @@ namespace {
 		result["gold"] = hero.get_gold();
 		for (const auto &[attribute, score] : hero.get_cur_attr())
 			result["attributes"][std::string{enum_name(attribute)}] = score;
+		using enum Enums::Character::Ability;
+		auto &derived{result["derived"]};
+		const auto &scores{hero.abilities()};
+		derived["ATTACK_MODIFIER"] = scores.at(ATTACK_MODIFIER);
+		derived["BONUS_DAMAGE"] = scores.at(BONUS_DAMAGE);
+		derived["UNARMED_DAMAGE"] = scores.at(UNARMED_DAMAGE);
+		derived["MAGE_SPELL_LEARN"] = scores.at(MAGE_SPELL_LEARN);
+		derived["PRIEST_SPELL_LEARN"] = scores.at(PRIEST_SPELL_LEARN);
+		derived["IDENTIFY_FOES"] = scores.at(IDENTIFY_FOES);
+		derived["VITALITY_BONUS"] = scores.at(VITALITY_BONUS);
+		derived["BONUS_HIT_POINTS"] = scores.at(BONUS_HIT_POINTS);
+		derived["DEAD_RESURRECT"] = scores.at(DEAD_RESURRECT);
+		derived["ASHES_RESURRECT"] = scores.at(ASHES_RESURRECT);
+		derived["DI_KADORTO_RESURRECT"] = scores.at(DI_KADORTO_RESURRECT);
+		derived["INITIATIVE_MODIFIER"] = scores.at(INITIATIVE_MODIFIER);
+		derived["IDENTIFY_TRAP"] = scores.at(IDENTIFY_TRAP);
+		derived["ACTIVATE_TRAP"] = scores.at(ACTIVATE_TRAP);
+		derived["BASE_AVOID_PIT"] = scores.at(BASE_AVOID_PIT);
+		derived["BASE_RESIST_BONUS"] = scores.at(BASE_RESIST_BONUS);
+		derived["EQUIPMENT_INTACT_ON_WIPE"] = scores.at(EQUIPMENT_INTACT_ON_WIPE);
+		derived["RESISTANCE_VS_POISON_PARALYSIS"] = scores.at(RESISTANCE_VS_POISON_PARALYSIS);
+		derived["RESISTANCE_VS_CRITICAL_HIT"] = scores.at(RESISTANCE_VS_CRITICAL_HIT);
+		derived["RESISTANCE_VS_STONING"] = scores.at(RESISTANCE_VS_STONING);
+		derived["RESISTANCE_VS_BREATH_ATTACKS"] = scores.at(RESISTANCE_VS_BREATH_ATTACKS);
+		derived["RESISTANCE_VS_POISON_GAS_TRAP"] = scores.at(RESISTANCE_VS_POISON_GAS_TRAP);
+		derived["RESISTANCE_VS_MAGE_PRIEST_TRAP"] = scores.at(RESISTANCE_VS_MAGE_PRIEST_TRAP);
+		derived["RESISTANCE_VS_SILENCE"] = scores.at(RESISTANCE_VS_SILENCE);
 		result["inventory"] = inventory(hero.inventory);
 		const auto magic{hero.magic()};
 		result["arcane"] = points(magic.mage_current_spellpoints());
@@ -131,7 +161,11 @@ auto expedition_ready(const Game &game) -> void {
 	// Quickstart has no scenario version. Never infer one from a file beside the executable.
 	result["scenario_version"] = scenario_version;
 	result["elapsed_ms"] = static_cast<Json::Int64>(elapsed.count());
+#ifdef SORCERY_GUI_PROBES
 	result["seed"] = test_seed().value();
+#else
+	result["seed"] = Json::nullValue;
+#endif
 	result["effects"]["light_turns"] = state.get_lit_turns();
 	result["effects"]["maporfic"] = state.get_maporifc();
 	result["effects"]["latumapic"] = state.get_latumapic();

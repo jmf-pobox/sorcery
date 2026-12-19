@@ -12,6 +12,7 @@ import pytest
 
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.process import isolated_game, launch
+from sorcery_test.adapters.tools import git
 from sorcery_test.application.session import Session
 
 pytestmark = [
@@ -51,7 +52,7 @@ def test_expedition_report(tmp_path: Path, placed: bool) -> None:
             assert report["scenario_version"] is None
             assert report["seed"] == 817294
             assert report["elapsed_ms"] > 0
-            assert re.fullmatch(r"[0-9a-f]{40}", report["revision"])
+            assert report["revision"] == git("rev-parse", "HEAD")
             expected = (-7, 10, 7, "EAST") if placed else (-1, 0, 0, "NORTH")
             assert tuple(report[k] for k in ("depth", "x", "y", "facing")) == expected
             assert report["turn"] == 0
