@@ -481,6 +481,18 @@ option(SORCERY_BUILD_TESTS "Build Sorcery compatibility checks" OFF)
 if(SORCERY_BUILD_TESTS)
     option(SORCERY_GUI_PROBES "Allow isolated GUI tests to trace presented screens and seed the RNG" OFF)
     if(SORCERY_GUI_PROBES)
+        set(handoff_revision "unversioned")
+        if(EXISTS "${CMAKE_SOURCE_DIR}/.git")
+            execute_process(COMMAND git rev-parse --verify HEAD WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+                OUTPUT_VARIABLE revision OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE revision_status)
+            if(revision_status EQUAL 0)
+                set(handoff_revision "${revision}")
+            endif()
+        endif()
+        target_sources(sorcery_engine PRIVATE src/engine/handoff.cpp)
+        set_property(SOURCE src/engine/handoff.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+            SORCERY_HANDOFF_REVISION="${handoff_revision}")
+        set_property(SOURCE src/sorcery.cpp APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_GUI_PROBES)
         set_property(SOURCE src/core/random.cpp src/display/animation.cpp src/display/ui/ui.cpp
             src/types/monster/encountergenerator.cpp src/engine/engine.cpp
             APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_GUI_PROBES)

@@ -33,6 +33,7 @@
 #include "core/enum.hpp"					// for Screen, CharacterSlot
 #include "core/random.hpp"
 #ifdef SORCERY_GUI_PROBES
+#include "engine/handoff.hpp"
 #include <iostream>
 #endif
 #include "core/resources.hpp"		   // for Resources
@@ -134,6 +135,7 @@ auto Sorcery::Engine::start(const int mode) -> int {
 		std::cerr << std::format("EXPEDITION_READY depth={} x={} y={} facing={} party={}\n", state.get_depth(),
 								 position.x, position.y, std::to_underlying(state.get_player_facing()),
 								 state.get_party_size());
+		Handoff::report(*_ctx.game);
 	}
 #endif
 

@@ -1,0 +1,100 @@
+#include "engine/handoff.hpp"
+#include "core/testseed.hpp"
+#include "game/game.hpp"
+#include "types/character/magic.hpp"
+#include "types/meta.hpp"
+#include "types/state.hpp"
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <json/writer.h>
+#include <map>
+#include <string>
+#include <string_view>
+
+namespace Sorcery::Handoff {
+namespace {
+	using Clock = std::chrono::steady_clock;
+	Clock::time_point launch_time;
+
+	auto points(const std::map<unsigned int, unsigned int> &slots) -> Json::Value {
+		Json::Value values{Json::arrayValue};
+		for (unsigned int level{1}; level <= 7; ++level)
+			values.append(slots.at(level));
+		return values;
+	}
+
+	auto inventory(const Inventory &pack) -> Json::Value {
+		Json::Value items{Json::arrayValue};
+		for (const auto &item : pack.items()) {
+			Json::Value entry;
+			entry["type"] = std::string{enum_name(item.get_type_id())};
+			entry["known"] = item.get_known();
+			entry["equipped"] = item.get_equipped();
+			entry["cursed"] = item.get_cursed();
+			entry["usable"] = item.get_usable();
+			items.append(entry);
+		}
+		return items;
+	}
+
+	auto member(unsigned int id, const Character &hero) -> Json::Value {
+		Json::Value result;
+		result["id"] = id;
+		result["name"] = hero.get_name();
+		result["class"] = std::string{enum_name(hero.get_class())};
+		result["race"] = std::string{enum_name(hero.get_race())};
+		result["alignment"] = std::string{enum_name(hero.get_alignment())};
+		result["level"] = hero.get_level();
+		result["status"] = std::string{enum_name(hero.get_status())};
+		result["hp"] = hero.get_current_hp();
+		result["max_hp"] = hero.get_max_hp();
+		result["gold"] = hero.get_gold();
+		for (const auto &[attribute, score] : hero.get_cur_attr())
+			result["attributes"][std::string{enum_name(attribute)}] = score;
+		result["inventory"] = inventory(hero.inventory);
+		const auto magic{hero.magic()};
+		result["arcane"] = points(magic.mage_current_spellpoints());
+		result["divine"] = points(magic.priest_current_spellpoints());
+		result["known_spells"] = Json::arrayValue;
+		for (const auto &spell : magic.get_spells())
+			if (spell.known)
+				result["known_spells"].append(std::string{enum_name(spell.id)});
+		return result;
+	}
+}
+
+auto start_clock() -> void {
+	launch_time = Clock::now();
+}
+
+auto report(const Game &game) -> void {
+	const auto *enabled{std::getenv("SORCERY_HANDOFF")};
+	if (!enabled || std::string_view{enabled} != "1")
+		return;
+	const auto elapsed{std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - launch_time)};
+	const auto &state{*game.state};
+	const auto position{state.get_player_pos()};
+	Json::Value result;
+	result["format"] = 1;
+	result["revision"] = SORCERY_HANDOFF_REVISION;
+	// Quickstart has no scenario version. Never infer one from a file beside the executable.
+	result["scenario_version"] = Json::nullValue;
+	result["elapsed_ms"] = static_cast<Json::Int64>(elapsed.count());
+	result["seed"] = test_seed().value();
+	result["turn"] = state.get_turns();
+	result["depth"] = state.get_depth();
+	result["x"] = position.x;
+	result["y"] = position.y;
+	result["facing"] = std::string{enum_name(state.get_player_facing())};
+	result["effects"]["light_turns"] = state.get_lit_turns();
+	result["effects"]["maporfic"] = state.get_maporifc();
+	result["effects"]["latumapic"] = state.get_latumapic();
+	result["party"] = Json::arrayValue;
+	for (const auto id : state.get_party_characters())
+		result["party"].append(member(id, game.characters.at(id)));
+	Json::StreamWriterBuilder writer;
+	writer["indentation"] = "";
+	std::cerr << "HANDOFF " << Json::writeString(writer, result) << '\n';
+}
+}
