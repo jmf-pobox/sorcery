@@ -16,6 +16,7 @@
 #include <SDL.h> // Use SDL's portable entry point, including SDL_main on Windows.
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <string_view>
@@ -23,6 +24,7 @@
 
 namespace Sorcery::Test {
 auto check_rewards(Context &ctx, Game &game, const std::filesystem::path &root) -> void;
+auto run_properties(Context &ctx, Game &game) -> void;
 auto check_chests(Context &ctx, Game &game) -> void;
 auto check_campaign(Context &ctx, Game &game) -> void;
 auto check_encounters(Context &ctx, Game &game) -> void;
@@ -68,6 +70,69 @@ auto snapshot(Game &game) -> std::string {
 		archive(game);
 	}
 	return stream.str();
+}
+
+auto check_inventory_slots() -> void {
+	Inventory pack;
+	Item sword;
+	sword.set_name("Sword");
+	pack.add(sword);
+	require(pack.has(1) && pack[1].has_value(), "First slot missing");
+	for (const auto slot : {0u, 2u}) {
+		require(!pack.has(slot) && !pack[slot].has_value(), "Missing slot reported as occupied");
+		require(!pack.is_equipped_cursed(slot), "Missing item reported as cursed");
+		require(pack.identify_item(slot, 1, 50, 0) == Enums::Items::IdentifyOutcome::NONE,
+				"Tried to identify a missing item");
+		require(!pack.discard_item(slot), "Discard accepted an invalid slot");
+	}
+	require(pack.size() == 1 && pack.get(1).get_name() == "Sword", "Invalid discard changed the pack");
+	require(pack.discard_item(1u) && pack.is_empty(), "Could not discard the last item");
+	require(!pack.discard_item(1u), "Discard accepted an empty pack");
+}
+
+auto check_party_gold(Context &ctx, Game &game) -> void {
+	game.state->set_party({});
+	game.divvy_party_gold();
+	require(!game.state->remove_character_by_id(1), "Removed a hero from an empty party");
+
+	game.characters.clear();
+	for (const auto id : {1u, 2u, 3u})
+		game.characters.try_emplace(id, &ctx);
+	require(game.state->add_character_to_party(3), "First party member rejected");
+	require(game.state->add_character_to_party(1), "Second party member rejected");
+	require(!game.state->add_character_to_party(3), "The same hero joined twice");
+	require(game.state->get_party_characters() == std::vector{3u, 1u}, "Duplicate join changed party order");
+	game.characters.at(3).set_gold(3);
+	game.characters.at(1).set_gold(0);
+	game.divvy_party_gold();
+	require(game.characters.at(3).get_gold() == 2 && game.characters.at(1).get_gold() == 1,
+			"Duplicate join changed the gold split");
+
+	require(game.state->add_character_to_party(2), "Third party member rejected");
+	require(game.state->remove_character_by_id(1), "Could not remove the middle party member");
+	require(!game.state->remove_character_by_id(1), "Removing an absent hero reported success");
+	require(game.state->get_party_characters() == std::vector{3u, 2u}, "Removal changed the remaining party order");
+	require(game.state->add_character_to_party(1), "Removed hero could not rejoin");
+	require(game.state->get_party_characters() == std::vector{3u, 2u, 1u}, "Rejoining hero did not take the last slot");
+
+	game.state->set_party({3, 1, 2});
+
+	const auto check_split = [&](unsigned int a, unsigned int b, unsigned int c, unsigned int first,
+								 unsigned int second, unsigned int third) {
+		game.characters.at(3).set_gold(a);
+		game.characters.at(1).set_gold(b);
+		game.characters.at(2).set_gold(c);
+		game.divvy_party_gold();
+		require(game.characters.at(3).get_gold() == first && game.characters.at(1).get_gold() == second &&
+					game.characters.at(2).get_gold() == third,
+				"Incorrect gold split in party order");
+	};
+
+	check_split(50, 30, 21, 34, 34, 33);
+	check_split(0, 1, 0, 1, 0, 0);
+	check_split(6, 0, 3, 3, 3, 3);
+	const auto cap{std::numeric_limits<unsigned int>::max()};
+	check_split(cap, cap, cap, cap, cap, cap);
 }
 
 auto check_restoration(Context &ctx, Game &game) -> void {
@@ -149,6 +214,10 @@ int main(int argc, char **argv) {
 		ctx.saves = &saves;
 		Game game{ctx};
 		ctx.game = &game;
+		if (suite == "properties") {
+			Sorcery::Test::run_properties(ctx, game);
+			return 0;
+		}
 		if (suite == "rewards") {
 			Sorcery::Test::check_rewards(ctx, game, temporary.path);
 			return 0;
@@ -167,6 +236,8 @@ int main(int argc, char **argv) {
 		}
 		require(suite == "restore", "Unknown test suite");
 		check_restoration(ctx, game);
+		check_party_gold(ctx, game);
+		check_inventory_slots();
 		std::cout << "Binary quickload and XML character restoration checks passed\n";
 	} catch (const std::exception &error) {
 		std::cerr << error.what() << '\n';

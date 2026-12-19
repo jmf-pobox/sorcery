@@ -1,3 +1,5 @@
+"""Own a temporary game directory and reap its child process on every exit."""
+
 from __future__ import annotations
 
 import os
@@ -6,19 +8,34 @@ import subprocess
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Self, final
 
 from sorcery_test.domain.session import JourneyError
 
 
-@dataclass(frozen=True, slots=True)
+@final
 class GameProcess:
+    """Observe a running game and its frame log."""
+
     _child: subprocess.Popen[bytes]
     _log: Path
 
+    def __new__(cls, child: subprocess.Popen[bytes], log: Path) -> Self:
+        """Pair a child with its frame log for the lifetime of the launch."""
+        self = super().__new__(cls)
+        self._child = child
+        self._log = log
+        return self
+
+    @property
+    def pid(self) -> int:
+        """Return the game process ID for cleanup checks."""
+        return self._child.pid
+
     def screen(self) -> str:
+        """Return the latest frame or raise JourneyError if the game exited."""
         status = self._child.poll()
         if status is not None:
             raise JourneyError(f"Game exited with status {status}; see {self._log}")
@@ -27,13 +44,18 @@ class GameProcess:
                 return line.removeprefix("FRAME ")
         return "START"
 
-    def now(self) -> float:
+    @staticmethod
+    def now() -> float:
+        """Return the monotonic clock reading in seconds."""
         return time.monotonic()
 
-    def pause(self, seconds: float) -> None:
+    @staticmethod
+    def pause(seconds: float) -> None:
+        """Allow the game to run for the requested interval."""
         time.sleep(seconds)
 
     def finish(self) -> None:
+        """Wait for normal exit, raising JourneyError for a failed shutdown."""
         status = self._child.wait(timeout=20)
         if status:
             raise JourneyError(f"Game exited with status {status}; see {self._log}")
@@ -41,6 +63,7 @@ class GameProcess:
 
 @contextmanager
 def isolated_game(out: Path) -> Iterator[Path]:
+    """Yield a disposable game copy with private configuration and empty saves."""
     dist = out.resolve() / "dist"
     with TemporaryDirectory(prefix="sorcery-") as directory:
         root = Path(directory)
@@ -55,7 +78,10 @@ def isolated_game(out: Path) -> Iterator[Path]:
 
 
 @contextmanager
-def launch(root: Path, log: Path, environment: dict[str, str], *args: str) -> Iterator[GameProcess]:
+def launch(
+    root: Path, log: Path, environment: dict[str, str], *args: str
+) -> Iterator[GameProcess]:
+    """Start the game and reap it even if the scenario fails or is cancelled."""
     with log.open("ab") as output:
         output.write(b"FRAME START\n")
         output.flush()

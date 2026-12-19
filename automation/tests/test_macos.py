@@ -11,11 +11,15 @@ from sorcery_test.domain.ctest import REQUIRED
 
 
 @pytest.mark.parametrize("legacy", [True, False])
-def test_homebrew(legacy: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_homebrew(
+    legacy: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("SOURCE_REF", "old")
     Path("tests").mkdir()
-    Path("tests/CMakeLists.txt").write_text("" if legacy else "option(SORCERY_RULE_TESTS")
+    Path("tests/CMakeLists.txt").write_text(
+        "" if legacy else "option(SORCERY_RULE_TESTS"
+    )
     monkeypatch.setattr(macos, "run", Mock(return_value=b"/opt/homebrew"))
     cmake = Mock()
     names = macos.LEGACY if legacy else REQUIRED

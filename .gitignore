@@ -43,6 +43,7 @@ build/*
 /.ruff_cache/
 /.mypy_cache/
 /.pytest_cache/
+/.hypothesis/
 /.coverage*
 /dist/
 __pycache__/

@@ -29,6 +29,7 @@ namespace Sorcery {
 
 class Game;
 struct Context;
+struct CombatOverrides;
 
 class Cheat {
 
@@ -68,7 +69,27 @@ class Cheat {
 		auto start_chest_event() -> void;
 		auto show_debug() -> void;
 		auto level_up_party() -> void;
-		auto generate_encounter() -> void;
+
+		auto generate_hostile_encounter_no_surprise() -> void;
+		auto generate_hostile_encounter_surprises_foes() -> void;
+		auto generate_hostile_encounter_surprised_by_foes() -> void;
+
+		auto generate_hostile_encounter_party_wipe() -> void;
+		auto generate_hostile_encounter_aborts() -> void;
+		auto generate_hostile_encounter_escapes() -> void;
+		auto generate_hostile_encounter_escapes_interactive() -> void;
+		auto generate_hostile_encounter_party_wipe_interactive() -> void;
+		auto generate_hostile_encounter_aborts_interactive() -> void;
+		auto generate_hostile_encounter_auto() -> void;
+
+		auto generate_friendly_encounter_choose() -> void;
+		auto generate_friendly_encounter_choose_after_surprise() -> void;
+		auto generate_friendly_encounter_cancels_surprise() -> void;
+		auto generate_friendly_encounter_leaves() -> void;
+		auto generate_friendly_encounter_fights() -> void;
+
+		auto generate_random_encounter() -> void;
+		auto start_debug_combat(const CombatOverrides &overrides) -> void;
 
 		static const Action _actions[];
 };
