@@ -11,12 +11,39 @@
 #include "types/monster/monstergroup.hpp"
 #include "types/state.hpp"
 #include "types/world/level.hpp"
+#include "types/world/tile.hpp"
 #include <algorithm>
 #include <iostream>
 #include <set>
 
 namespace Sorcery::Test {
 namespace {
+	auto check_plain_square(const Level &level, Coordinate square) -> void {
+		using enum Enums::Tile::Properties;
+		const auto &tile{level.at(square)};
+		require(!tile.is(ROCK) && !tile.is(DARKNESS) && !tile.is(ANTIMAGIC), "Unsafe starting terrain");
+		require(!level.is_room(square) && !tile.has_event().has_value(), "Start has a room encounter or event");
+		require(!tile.has_stairs().has_value() && !tile.has_chute().has_value() && !tile.has_teleport().has_value() &&
+					!tile.has_elevator().has_value(),
+				"Start changes floor or position");
+		using enum Enums::Tile::Features;
+		for (const auto feature : {PIT, SPINNER, POOL, FOUNTAIN, MESSAGE, MOVEMENT_NORTH, MOVEMENT_SOUTH, MOVEMENT_EAST,
+								   MOVEMENT_WEST, PORTAL, NOTICE})
+			require(!tile.has(feature), "Start has an interactive map feature");
+	}
+
+	auto check_starting_route(const Level &level, Coordinate start, Enums::Map::Direction blocked) -> void {
+		using enum Enums::Map::Direction;
+		using enum Enums::Tile::Edge;
+		const Coordinate east{start.x + 1, start.y};
+		check_plain_square(level, start);
+		check_plain_square(level, east);
+		const auto &tile{level.at(start)};
+		require(tile.wall(EAST) == NO_EDGE && tile.walkable(EAST), "Eastward step is no longer open");
+		require(level.at(east).wall(WEST) == NO_EDGE && level.at(east).walkable(WEST), "Return step is blocked");
+		require(tile.wall(blocked) == WALL && !tile.walkable(blocked), "Expected a solid wall at the start");
+	}
+
 	auto check_rooms(State &state, Random &random) -> void {
 		const auto &level = *state.level;
 		const auto first = level.wrap_bottom_left();
@@ -55,6 +82,10 @@ auto check_encounters(Context &ctx, Game &game) -> void {
 		std::cout << "Checking depth " << depth << '\n';
 		auto level = ctx.resources->levels->get(depth);
 		require(level.has_value() && tables.has(depth), "Missing dungeon level or encounter table");
+		if (depth == -7)
+			check_starting_route(*level, {10, 7}, Enums::Map::Direction::SOUTH);
+		if (depth == -1)
+			check_starting_route(*level, {2, 1}, Enums::Map::Direction::NORTH);
 		game.state->set_current_level(&*level);
 		check_rooms(*game.state, *ctx.random);
 		total_rooms += level->room_count();
