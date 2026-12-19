@@ -18,7 +18,7 @@ from sorcery_test.adapters import saves
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.process import isolated_game, launch
 from sorcery_test.adapters.tools import git, run
-from sorcery_test.application.journeys import journey
+from sorcery_test.application.journeys import Journey
 from sorcery_test.application.session import Session
 from sorcery_test.domain.session import JourneyError
 from sorcery_test.domain.trace import Trace
@@ -267,7 +267,8 @@ def exercise(out: Path, trace: Trace, replaying: bool = False) -> None:
     try:
         with isolated_game(out) as root, private_display(root) as env:
             env["SORCERY_TEST_SEED"] = str(trace.seed)
-            journey(Desktop(root, out, env, record), trace.mode == "gameplay")
+            desktop = Desktop(root, out, env, record)
+            Journey(desktop).run(full=trace.mode == "gameplay")
             record.complete()
     except BaseException as error:
         record.failure(error, replaying)
