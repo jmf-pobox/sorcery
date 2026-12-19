@@ -67,6 +67,7 @@ namespace {
 		}
 		// Level advancement rolls changes to these values. The fixture describes the final hero.
 		set_attributes(hero, row["attributes"]);
+		creation.refresh_derived_abilities();
 		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
 		hero[Ability::MAX_HP] = maximum;
 		hero.set_current_hp(number(row["hp"], "hp", 1, maximum));
