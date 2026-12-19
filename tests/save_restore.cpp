@@ -23,6 +23,7 @@
 #include <system_error>
 
 namespace Sorcery::Test {
+auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path &fixture) -> void;
 auto check_rewards(Context &ctx, Game &game, const std::filesystem::path &root) -> void;
 auto run_properties(Context &ctx, Game &game) -> void;
 auto check_chests(Context &ctx, Game &game) -> void;
@@ -214,6 +215,10 @@ int main(int argc, char **argv) {
 		ctx.saves = &saves;
 		Game game{ctx};
 		ctx.game = &game;
+		if (suite == "prepared-party") {
+			Sorcery::Test::check_prepared_party(ctx, game, std::filesystem::path{argv[1]} / "experienced-six.json");
+			return 0;
+		}
 		if (suite == "properties") {
 			Sorcery::Test::run_properties(ctx, game);
 			return 0;

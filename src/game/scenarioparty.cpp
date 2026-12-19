@@ -1,0 +1,112 @@
+#include "game/scenarioparty.hpp"
+#include "core/context.hpp"
+#include "game/game.hpp"
+#include "types/character/create.hpp"
+#include "types/meta.hpp"
+#include "types/state.hpp"
+#include <array>
+#include <json/value.h>
+#include <limits>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace Sorcery {
+namespace {
+	using namespace Enums::Character;
+	constexpr unsigned int party_size{6};
+
+	auto number(const Json::Value &value, const std::string &field, int low, int high) -> int {
+		if (!value.isInt() || value.type() == Json::realValue || value.asInt() < low || value.asInt() > high)
+			throw std::invalid_argument{"Invalid " + field};
+		return value.asInt();
+	}
+
+	template <Enum E> auto choice(const Json::Value &row, const std::string &field, E invalid) -> E {
+		if (row[field].isString()) {
+			const auto result{enum_cast<E>(row[field].asString())};
+			if (result.has_value() && *result != invalid)
+				return *result;
+		}
+		throw std::invalid_argument{"Invalid " + field};
+	}
+
+	auto set_attributes(Character &hero, const Json::Value &attributes) -> void {
+		using enum Attribute;
+		constexpr std::array keys{STRENGTH, IQ, PIETY, VITALITY, AGILITY, LUCK};
+		if (!attributes.isObject() || attributes.size() != keys.size())
+			throw std::invalid_argument{"Expected six attributes"};
+		for (const auto key : keys) {
+			const std::string name{enum_name(key)};
+			hero.attributes()[key] = number(attributes[name], name, 3, 18);
+		}
+	}
+
+	auto configure(Character &hero, const Json::Value &row) -> void {
+		if (!row["name"].isString() || row["name"].asString().empty())
+			throw std::invalid_argument{"Missing character name"};
+		auto creation{hero.create()};
+		creation.set_name(row["name"].asString());
+		creation.set_alignment(choice(row, "alignment", Align::NO_ALIGN));
+		creation.set_race(choice(row, "race", Race::NO_RACE));
+		const auto profession{choice(row, "class", Class::NO_CLASS)};
+		set_attributes(hero, row["attributes"]);
+		creation.set_possible_classes();
+		if (!creation.get_possible_classes().at(profession))
+			throw std::invalid_argument{"Attributes or alignment do not permit this class"};
+		creation.set_class(profession);
+		creation.finalise();
+		// Use the native progression tables to derive XP, hit dice and spell slots.
+		const auto level{number(row["level"], "level", 1, 12)};
+		while (hero.get_level() < level) {
+			hero[Ability::CURRENT_XP] = hero.get_next_xp() + 1;
+			creation.level_up();
+		}
+		// Level advancement rolls changes to these values. The fixture describes the final hero.
+		set_attributes(hero, row["attributes"]);
+		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
+		hero[Ability::MAX_HP] = maximum;
+		hero.set_current_hp(number(row["hp"], "hp", 1, maximum));
+		hero.set_gold(number(row["gold"], "gold", 0, std::numeric_limits<int>::max()));
+		if (row["status"] != "OK")
+			throw std::invalid_argument{"Expected an active hero with status OK"};
+		hero.set_status(Status::OK);
+		hero.set_location(Location::PARTY);
+		creation.set_stage(Stage::COMPLETED);
+	}
+}
+
+auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenario) -> void {
+	if (!scenario.isObject())
+		throw std::invalid_argument{"Expected a scenario object"};
+	(void)number(scenario["version"], "version", 1, 1);
+	if (!game.characters.empty() || game.state->party_has_members())
+		throw std::invalid_argument{"Scenario requires an empty roster"};
+	const auto &party{scenario["party"]};
+	if (!party.isArray() || party.size() != party_size)
+		throw std::invalid_argument{"Expected six party members"};
+
+	std::vector<unsigned int> order;
+	std::map<unsigned int, Character> roster;
+	for (const auto &row : party) {
+		if (!row.isObject())
+			throw std::invalid_argument{"Invalid party member"};
+		const auto id{static_cast<unsigned int>(number(row["id"], "id", 1, party_size))};
+		const auto [entry, inserted]{roster.try_emplace(id, &ctx)};
+		if (!inserted)
+			throw std::invalid_argument{"Rejected duplicate party member"};
+		configure(entry->second, row);
+		order.push_back(id);
+	}
+
+	// SaveStore assigns IDs in insertion order. Write only after validating every hero.
+	for (const auto &[id, hero] : roster) {
+		if (game.save_character(hero) != id)
+			throw std::runtime_error{"Unexpected character ID in disposable game"};
+	}
+	game.characters = std::move(roster);
+	game.state->set_party(std::move(order));
+}
+}
