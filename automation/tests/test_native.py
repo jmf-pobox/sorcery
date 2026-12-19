@@ -59,6 +59,10 @@ def test_ctest(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: Command
     assert not cmake.registered()
     assert cmake.run_tests(command) == {"x"}
     assert ("-L" in calls[-1]) == (command in LABELS)
+    if command == Command.MENU:
+        assert calls[-1][-1] == "^input$"
+    if command == Command.SAVES:
+        assert calls[-1][-1] == "^(persistence|compatibility)$"
     assert ("until-fail:10" in calls[-1]) == (command == Command.STRESS)
     assert output(command).name == ("sanitize" if command == Command.SANITIZE else "nix")
 

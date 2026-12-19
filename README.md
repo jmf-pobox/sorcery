@@ -202,7 +202,7 @@ Run these commands from the Git checkout with Git LFS artwork installed. Nix sup
 
 - `nix run .#automation` checks the lockfile, Ruff formatting and lint, strict mypy, and pytest with a 90% line coverage minimum.
 - `nix run .#architecture -- <base-ref>` checks suppressions, object design, coupling, imports between layers and design changes with Punt Labs OO Ratchet. The default base is `origin/integration/alpha-3`. Fetch full history first. Reports go in `build/automation/`.
-- `nix run .#test` builds and runs all 15 native CTest groups. Use `unit`, `component`, `integration`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
+- `nix run .#test` builds and runs all 15 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
 - `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
 - On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `tests/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.

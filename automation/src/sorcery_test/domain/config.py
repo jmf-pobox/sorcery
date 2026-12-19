@@ -15,6 +15,8 @@ class Command(StrEnum):
     INTEGRATION = "integration"
     REWARDS = "rewards"
     CHESTS = "chests"
+    MENU = "menu"
+    SAVES = "saves"
     STARTUP = "startup"
     SMOKE = "smoke"
     GAMEPLAY = "gameplay"
@@ -52,9 +54,15 @@ LINUX_ONLY = frozenset(
         Command.ALL,
     }
 )
-LABELS = frozenset(
-    {Command.UNIT, Command.COMPONENT, Command.INTEGRATION, Command.REWARDS, Command.CHESTS}
-)
+LABELS = {
+    Command.UNIT: "^unit$",
+    Command.COMPONENT: "^component$",
+    Command.INTEGRATION: "^integration$",
+    Command.REWARDS: "^rewards$",
+    Command.CHESTS: "^chests$",
+    Command.MENU: "^input$",
+    Command.SAVES: "^(persistence|compatibility)$",
+}
 
 
 def validate(command: Command, args: tuple[str, ...], settings: Settings) -> None:

@@ -82,7 +82,7 @@ class CMake:
         return {test["name"] for test in json.loads(report)["tests"]}
 
     def run_tests(self, target: Command) -> set[str]:
-        options = ["-L", f"^{target}$"] if target in LABELS else []
+        options = ["-L", LABELS[target]] if target in LABELS else []
         env = {}
         if target == Command.STRESS:
             options.extend(["--repeat", f"until-fail:{self._settings.repetitions}"])

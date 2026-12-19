@@ -63,7 +63,7 @@
       };
 
       apps = lib.genAttrs ([
-        "architecture" "automation" "startup"
+        "architecture" "automation" "startup" "menu" "saves"
         "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke" "rewards" "chests"
       ] ++ lib.optionals (!darwin) [
         "coverage" "gameplay" "visual" "compare" "stress" "verify-all" "replay"
