@@ -1,3 +1,7 @@
+add_test(NAME game_build_mode COMMAND ${CMAKE_COMMAND}
+    "-DGAME=$<TARGET_FILE:sorcery>" "-DDEVELOPMENT=${SORCERY_DEVELOPMENT}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check_build_modes.cmake")
+
 add_executable(sorcery_dice_tests dice.cpp ../src/types/dice.cpp)
 target_include_directories(sorcery_dice_tests PRIVATE ../inc)
 add_test(NAME independent_dice_rolls COMMAND sorcery_dice_tests)
@@ -26,6 +30,10 @@ add_test(NAME menu_keyboard_navigation COMMAND sorcery_menu_tests)
 # Exercise real game/resource objects with isolated saves and no graphics window.
 add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp
     prepared_party.cpp)
+if(NOT SORCERY_DEVELOPMENT)
+    target_sources(sorcery_save_tests PRIVATE ../src/development/scenarioparty.cpp
+        ../src/development/scenarioloadout.cpp)
+endif()
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})
@@ -42,7 +50,7 @@ set_tests_properties(prepared_party PROPERTIES LABELS "integration;persistence"
     ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1;SORCERY_TEST_SEED=12345")
 add_test(NAME campaign_progression COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" campaign)
 add_test(NAME room_encounters COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" encounters)
-if(SORCERY_GUI_PROBES)
+if(SORCERY_DEVELOPMENT)
     add_test(NAME seed_reproducibility COMMAND ${CMAKE_COMMAND}
         "-DGAME_TEST=$<TARGET_FILE:sorcery_save_tests>" "-DROOT=${CMAKE_CURRENT_BINARY_DIR}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/seeds.cmake")

@@ -1,6 +1,6 @@
 #include "core/context.hpp"
+#include "development/scenarioparty.hpp"
 #include "game/game.hpp"
-#include "game/scenarioparty.hpp"
 #include "test_assert.hpp"
 #include "types/character/magic.hpp"
 #include "types/meta.hpp"

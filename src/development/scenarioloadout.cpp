@@ -1,4 +1,4 @@
-#include "game/scenarioloadout.hpp"
+#include "development/scenarioloadout.hpp"
 #include "core/context.hpp"
 #include "core/resources.hpp"
 #include "magic/enum.hpp"

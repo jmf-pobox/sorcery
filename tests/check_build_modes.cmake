@@ -1,0 +1,12 @@
+# Check the actual game binary, including builds that also produce test executables.
+if(NOT DEFINED GAME OR NOT DEFINED DEVELOPMENT)
+    message(FATAL_ERROR "Provide GAME and DEVELOPMENT")
+endif()
+foreach(marker IN ITEMS SORCERY_EXPEDITION SORCERY_HANDOFF SORCERY_TEST_SEED EXPEDITION_READY)
+    file(STRINGS "${GAME}" matches REGEX "${marker}" LIMIT_COUNT 1)
+    if(DEVELOPMENT AND NOT matches)
+        message(FATAL_ERROR "Missing development marker: ${marker}")
+    elseif(NOT DEVELOPMENT AND matches)
+        message(FATAL_ERROR "Unexpected development marker: ${marker}")
+    endif()
+endforeach()

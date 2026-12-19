@@ -1,4 +1,4 @@
-#include "engine/handoff.hpp"
+#include "development/handoff.hpp"
 #include "core/testseed.hpp"
 #include "game/game.hpp"
 #include "types/character/magic.hpp"
@@ -6,11 +6,13 @@
 #include "types/state.hpp"
 #include <chrono>
 #include <cstdlib>
+#include <format>
 #include <iostream>
 #include <json/writer.h>
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace Sorcery::Handoff {
 namespace {
@@ -73,13 +75,17 @@ auto set_version(unsigned int version) -> void {
 	scenario_version = version;
 }
 
-auto report(const Game &game) -> void {
+auto expedition_ready(const Game &game) -> void {
+	if (!std::getenv("SORCERY_TEST_SESSION"))
+		return;
+	const auto &state{*game.state};
+	const auto position{state.get_player_pos()};
+	std::cerr << std::format("EXPEDITION_READY depth={} x={} y={} facing={} party={}\n", state.get_depth(), position.x,
+							 position.y, std::to_underlying(state.get_player_facing()), state.get_party_size());
 	const auto *enabled{std::getenv("SORCERY_HANDOFF")};
 	if (!enabled || std::string_view{enabled} != "1")
 		return;
 	const auto elapsed{std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - launch_time)};
-	const auto &state{*game.state};
-	const auto position{state.get_player_pos()};
 	Json::Value result;
 	result["format"] = 1;
 	result["revision"] = SORCERY_HANDOFF_REVISION;

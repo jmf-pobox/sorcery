@@ -15,6 +15,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Verify that the default game excludes development features
+        run: |
+          nix develop -c bash -ec '
+            cmake -S . -B build/plain -G Ninja $SORCERY_CMAKE_FLAGS -DCMAKE_BUILD_TYPE=Release
+            cmake --build build/plain --target sorcery -j3
+            cmake -DGAME=build/plain/dist/sorcery -DDEVELOPMENT=OFF -P tests/check_build_modes.cmake
+          '
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

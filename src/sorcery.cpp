@@ -23,8 +23,8 @@
 #include <SDL.h> // Required by SDL defines
 
 #include "core/application.hpp" // for Application
-#ifdef SORCERY_GUI_PROBES
-#include "engine/handoff.hpp"
+#ifdef SORCERY_DEVELOPMENT
+#include "development/handoff.hpp"
 #endif
 #include <memory>				// for make_unique
 
@@ -33,7 +33,7 @@
 /// @param argv Command Line Arguments
 /// @return An exit code
 auto main(int argc, char *argv[]) -> int {
-#ifdef SORCERY_GUI_PROBES
+#ifdef SORCERY_DEVELOPMENT
 	Sorcery::Handoff::start_clock();
 #endif
 
