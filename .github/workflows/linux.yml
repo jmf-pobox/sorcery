@@ -77,6 +77,8 @@ jobs:
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
         run: nix develop -c uv run --frozen pytest -m properties --junitxml=build/automation/properties.xml
+      - name: Build the interactive executable before timing launches
+        run: nix run .#build
       - name: Compare disposable level-seven expeditions
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Upload evidence
