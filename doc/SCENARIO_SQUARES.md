@@ -1,5 +1,7 @@
 # Dungeon starting squares
 
+Version 1 accepts only `version` and `party` at the top of the roster JSON. The launcher sets `quick_start_depth`, `quick_start_x`, `quick_start_y` and `quick_start_dir` in the disposable configuration. The game validates these values against the loaded map. A placement field in the roster is an error, even if it agrees with the configuration.
+
 Run `nix run .#level-seven` from the repository root to play on level seven with the six heroes in `tests/fixtures/experienced-six.json`. Press `M` for the map and `Escape` to return. The game runs in a temporary directory. Quitting discards the expedition, including any saves made during play. Launch again to start fresh.
 
 For a repeatable Linux check, run `nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py`. It uses private displays and writes screenshots and logs to `build/nix/level-seven/`. Each `HANDOFF` line records the state after the opening fade. `elapsed_ms` starts at game entry and excludes compilation.

@@ -20,6 +20,9 @@ from sorcery_test.adapters.scenario import ScenarioSession
     ("case", "message"),
     [
         ("version", "version"),
+        ("json_depth", "depth"),
+        ("json_position", "position"),
+        ("json_facing", "facing"),
         ("floor", "depth -99"),
         ("rock", "rock at (17, 0)"),
         ("bounds", "(20, 7)"),
@@ -47,6 +50,12 @@ def test_invalid_expedition(case: str, message: str, tmp_path: Path) -> None:
         match case:
             case "version":
                 data["version"] = 2
+            case "json_depth":
+                data["depth"] = -99
+            case "json_position":
+                data["position"] = {"x": 20, "y": 7}
+            case "json_facing":
+                data["facing"] = "WEST"
             case "floor":
                 placement["depth"] = -99
             case "rock":
