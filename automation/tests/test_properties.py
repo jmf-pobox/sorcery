@@ -91,13 +91,16 @@ def test_pack(actions: list[Action]) -> None:
 )
 @example([("join", i) for i in range(1, 8)] + [("leave", 3), ("join", 7)])
 @example([("join", 1), ("join", 1)])
+@example([("join", 1), ("leave", 2), ("leave", 1), ("leave", 1)])
 def test_membership(actions: list[Action]) -> None:
     party: list[int] = []
     for (op, hero), state in zip(actions, run_game([0] * 7, actions), strict=True):
+        before = party.copy()
         if op == "join" and hero not in party and len(party) < 6:
             party.append(hero)
         elif op == "leave" and hero in party:
             party.remove(hero)
+        assert state["accepted"] == (party != before), (op, hero, before)
         assert state["party"] == party
 
 
