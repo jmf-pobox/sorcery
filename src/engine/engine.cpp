@@ -32,6 +32,9 @@
 #include "core/define.hpp"					// for EXPEDITION_GOTO
 #include "core/enum.hpp"					// for Screen, CharacterSlot
 #include "core/random.hpp"
+#ifdef SORCERY_GUI_PROBES
+#include <iostream>
+#endif
 #include "core/resources.hpp"		   // for Resources
 #include "display/ui/popupmanager.hpp" // for PopupManager
 #include "display/ui/ui.hpp"		   // for UI, TransientMode, Trans...
@@ -122,6 +125,17 @@ auto Sorcery::Engine::start(const int mode) -> int {
 			_ctx.ui->display_engine();
 		},
 		QUICK_FADE);
+
+#ifdef SORCERY_GUI_PROBES
+	// The first frame can appear while the fade still consumes input.
+	if (std::getenv("SORCERY_TEST_SESSION")) {
+		const auto &state{*_ctx.game->state};
+		const auto position{state.get_player_pos()};
+		std::cerr << std::format("EXPEDITION_READY depth={} x={} y={} facing={} party={}\n", state.get_depth(),
+								 position.x, position.y, std::to_underlying(state.get_player_facing()),
+								 state.get_party_size());
+	}
+#endif
 
 	// Main loop
 	while (true) {
