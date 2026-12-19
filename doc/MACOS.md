@@ -26,7 +26,7 @@ For an interactive shell, run `nix develop` and use `sorcery-dev test`
 or `sorcery-dev play`. The executable and runtime files are in `build/nix/dist`.
 Back up `build/nix/dist/sav` before removing that directory.
 
-`nix run .#test` runs all 15 native groups without opening a window.
+`nix run .#test` runs all 16 native groups without opening a window.
 `nix run .#automation` checks the Python runner. `nix run .#verify`
 also checks linked libraries, runs clang-tidy, and launches `nix run .#smoke`'s
 startup check. Keep the Mac unlocked: the check opens a native window, waits

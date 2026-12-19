@@ -101,7 +101,7 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(checks, "REPORTS", tmp_path)
     run = Mock(return_value=b"src/file.cpp\0")
     monkeypatch.setattr(checks, "run", run)
-    monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "", "", ""]))
+    monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "", "", "", ""]))
     monkeypatch.setattr(native.CMake, "configure", Mock())
     result = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}"))
     monkeypatch.setattr(subprocess, "run", result)
@@ -123,6 +123,18 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result.return_value = subprocess.CompletedProcess([], 1, stdout=b"failure")
     with pytest.raises(JourneyError, match="Architecture"):
         checks.architecture("HEAD")
+
+
+def test_sync_checks_python_against_fork(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(checks, "REPORTS", tmp_path)
+    git = Mock(side_effect=["", "upstream/Alpha_3", "tip", "fork-base", ""])
+    monkeypatch.setattr(checks, "git", git)
+    gate = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}"))
+    monkeypatch.setattr(subprocess, "run", gate)
+    checks.architecture("upstream-sha")
+    assert gate.call_count == 5
+    assert all("fork-base" in call.args[0] for call in gate.call_args_list)
+    git.assert_called_with("merge-base", "--is-ancestor", checks.ADOPTION, "fork-base")
 
 
 def test_artwork(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
