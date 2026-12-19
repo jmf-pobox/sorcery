@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from sorcery_test.domain.config import Settings
-from sorcery_test.domain.trace import seed_number
+from sorcery_test.domain.trace import Trace
 
 
 def run(
@@ -49,7 +49,7 @@ def settings() -> Settings:
         {
             "jobs": os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "6"),
             "repetitions": os.environ.get("SORCERY_STRESS_RUNS", "10"),
-            "seed": seed_number(os.environ.get("SORCERY_TEST_SEED", "12345")),
+            "seed": Trace.parse_seed(os.environ.get("SORCERY_TEST_SEED", "12345")),
             "darwin": sys.platform == "darwin",
             "flags": os.environ.get("SORCERY_CMAKE_FLAGS", "").split(),
         }

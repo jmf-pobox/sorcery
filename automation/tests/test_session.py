@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Self, final
 
 import pytest
 
 from sorcery_test.application.session import Session
-from sorcery_test.domain.session import JourneyError
+from sorcery_test.domain.session import JourneyError, Transition
 
 
 @final
@@ -43,3 +44,12 @@ def test_reopened_tavern() -> None:
 def test_timeout() -> None:
     with pytest.raises(JourneyError, match="Expected TAVERN"):
         Session(FakeFrames(["CASTLE"])).expect("TAVERN")
+
+
+def test_arrival_at_deadline() -> None:
+    deadline = timedelta(milliseconds=500)
+    transition = Transition("TAVERN", deadline)
+    assert not transition.ready("CASTLE", timedelta(milliseconds=499))
+    assert transition.ready("TAVERN", deadline)
+    with pytest.raises(JourneyError, match="last screen was CASTLE"):
+        transition.ready("CASTLE", deadline)

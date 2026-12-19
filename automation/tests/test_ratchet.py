@@ -69,7 +69,7 @@ class Hero:
     for gate in GATES[:-1]:
         call("oo-ratchet", gate, "update", SOURCE)
     commit()
-    goal = ["oo-ratchet", "goal", "show", SOURCE, "--base-ref", "HEAD"]
+    goal = ["oo-ratchet", "goal", "show", "--base-ref", "HEAD"]
     call(*goal)
     source.write_text(clean + "from sorcery_test.adapters.game import Hero\n")
     assert "layers" in call(*goal, success=False)

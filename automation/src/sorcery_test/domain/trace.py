@@ -9,13 +9,6 @@ from typing import Self, final
 from sorcery_test.domain.session import JourneyError
 
 
-def seed_number(value: str) -> int:
-    """Parse a decimal uint32 seed or raise ValueError."""
-    if not re.fullmatch("[0-9]{1,10}", value) or int(value) > 4294967295:
-        raise ValueError("Expected a decimal uint32 seed")
-    return int(value)
-
-
 @final
 @dataclass(frozen=True, slots=True)
 class Trace:
@@ -25,6 +18,13 @@ class Trace:
     seed: int
     steps: tuple[str, ...] = ()
 
+    @staticmethod
+    def parse_seed(value: str) -> int:
+        """Parse a decimal uint32 seed or raise ValueError."""
+        if not re.fullmatch("[0-9]{1,10}", value) or int(value) > 4294967295:
+            raise ValueError("Expected a decimal uint32 seed")
+        return int(value)
+
     @classmethod
     def parse(cls, text: str) -> Self:
         """Read a v1 trace, raising ValueError for a malformed header or step."""
@@ -32,18 +32,39 @@ class Trace:
         match = re.fullmatch("sorcery-v1 (smoke|gameplay) ([0-9]+)", header)
         if not match or not text.endswith("\n") or "" in steps[:-1]:
             raise ValueError("Invalid Sorcery replay")
-        return cls(match[1], seed_number(match[2]), tuple(steps[:-1]))
+        return cls(match[1], cls.parse_seed(match[2]), tuple(steps[:-1]))
 
-    def check(self, index: int, action: str) -> None:
-        """Raise JourneyError on a mismatch within the recorded prefix."""
+
+@final
+class ReplayCursor:
+    """Track progress through a recording without modifying the original trace."""
+
+    _steps: tuple[str, ...]
+    _index: int
+
+    def __new__(cls, trace: Trace) -> Self:
+        """Start at the first recorded action."""
+        self = super().__new__(cls)
+        self._steps = trace.steps
+        self._index = 0
+        return self
+
+    @property
+    def index(self) -> int:
+        """Return the zero-based position of the next action."""
+        return self._index
+
+    def accept(self, action: str) -> None:
+        """Advance on a match or raise JourneyError without consuming the step."""
         # A failure recording can stop partway through a scenario.
-        if index < len(self.steps) and action != self.steps[index]:
+        if self._index < len(self._steps) and action != self._steps[self._index]:
             raise JourneyError(
-                f"Replay diverged at {index}: expected {self.steps[index]}, "
-                f"got {action}"
+                f"Replay diverged at {self._index}: "
+                f"expected {self._steps[self._index]}, got {action}"
             )
+        self._index += 1
 
-    def complete(self, count: int) -> None:
+    def complete(self) -> None:
         """Raise JourneyError if the scenario ended before the recorded actions."""
-        if count < len(self.steps):
-            raise JourneyError(f"Unhandled replay step: {self.steps[count]}")
+        if self._index < len(self._steps):
+            raise JourneyError(f"Unhandled replay step: {self._steps[self._index]}")

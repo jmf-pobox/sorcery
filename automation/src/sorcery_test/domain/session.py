@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import final
 
 
@@ -16,7 +17,7 @@ class Transition:
     """Describe the screen and timing constraints for the next input."""
 
     expected: str
-    timeout: float = 20.0
+    timeout: timedelta = timedelta(seconds=20)
 
     @property
     def settle(self) -> float:
@@ -24,7 +25,7 @@ class Transition:
         # Module::_fade consumes input for 500 ms after the first frame.
         return 1.6 if self.expected in {"MAINMENU", "CASTLE"} else 0.8
 
-    def ready(self, current: str, elapsed: float) -> bool:
+    def ready(self, current: str, elapsed: timedelta) -> bool:
         """Check for arrival and raise JourneyError if the deadline passes."""
         if current == self.expected:
             return True

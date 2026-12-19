@@ -21,7 +21,7 @@ from sorcery_test.adapters.tools import git, run
 from sorcery_test.application.journeys import Journey
 from sorcery_test.application.session import Session
 from sorcery_test.domain.session import JourneyError
-from sorcery_test.domain.trace import Trace
+from sorcery_test.domain.trace import ReplayCursor, Trace
 
 
 def startup(out: Path) -> None:
@@ -43,7 +43,7 @@ class Recording:
 
     _trace: Trace
     _path: Path
-    _index: int
+    _cursor: ReplayCursor
     _action: str
 
     def __new__(cls, trace: Trace, path: Path) -> Self:
@@ -51,21 +51,20 @@ class Recording:
         self = super().__new__(cls)
         self._trace = trace
         self._path = path
-        self._index = 0
+        self._cursor = ReplayCursor(trace)
         self._action = "startup"
         return self
 
     def step(self, line: str) -> None:
         """Append an action or raise JourneyError before sending a divergent one."""
         self._action = line
-        self._trace.check(self._index, line)
+        self._cursor.accept(line)
         with self._path.open("a") as stream:
             stream.write(f"{line}\n")
-        self._index += 1
 
     def complete(self) -> None:
         """Raise JourneyError if the recording still has unhandled actions."""
-        self._trace.complete(self._index)
+        self._cursor.complete()
 
     def failure(self, error: BaseException, replaying: bool) -> None:
         """Save failure details and preserve the original replay during a retry."""
@@ -78,7 +77,7 @@ class Recording:
             seed=self._trace.seed,
             scenario=self._trace.mode,
             action=self._action,
-            index=self._index,
+            index=self._cursor.index,
             error=str(error),
             replay=str(self._path),
             log=str(out / "smoke.log"),

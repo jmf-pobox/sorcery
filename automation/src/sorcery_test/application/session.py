@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Protocol, Self, final
 
 from sorcery_test.domain.session import Transition
@@ -39,7 +40,9 @@ class Session:
         """Raise JourneyError if the game misses or leaves the requested screen."""
         transition = Transition(screen)
         start = self._frames.now()
-        while not transition.ready(self._frames.screen(), self._frames.now() - start):
+        while not transition.ready(
+            self._frames.screen(), timedelta(seconds=self._frames.now() - start)
+        ):
             self._frames.pause(0.1)
         self._frames.pause(transition.settle)
         transition.confirm(self._frames.screen())

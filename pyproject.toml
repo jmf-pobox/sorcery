@@ -54,6 +54,7 @@ strict = true
 files = ["automation/src", "automation/tests"]
 
 [tool.oo-ratchet]
+namespace = "sorcery_test"
 roots = ["automation/src/sorcery_test"]
 
 [tool.oo-ratchet.layers]
