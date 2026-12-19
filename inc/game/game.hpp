@@ -49,6 +49,7 @@ namespace Sorcery {
 class Game {
 
 		friend class Cheat;
+		friend class ExplorationCheckpoint;
 
 	public:
 		// Constructor

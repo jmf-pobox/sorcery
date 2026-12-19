@@ -11,7 +11,7 @@ namespace Sorcery {
 
 // Only included by translation units built with SORCERY_GUI_PROBES.
 inline auto test_seed() -> std::optional<std::uint32_t> {
-	if (!std::getenv("SORCERY_TEST_SESSION"))
+	if (!std::getenv("SORCERY_TEST_SESSION") && !std::getenv("SORCERY_EXPEDITION"))
 		return std::nullopt;
 	const auto *raw = std::getenv("SORCERY_TEST_SEED");
 	if (!raw)

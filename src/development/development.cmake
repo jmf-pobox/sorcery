@@ -1,5 +1,5 @@
 # Keep the definitions local to the source files that call development code.
-target_sources(sorcery_core PRIVATE src/development/expedition.cpp
+target_sources(sorcery_core PRIVATE src/development/expedition.cpp src/development/checkpoint.cpp
     src/development/scenarioparty.cpp src/development/scenarioloadout.cpp)
 target_sources(sorcery_engine PRIVATE src/development/handoff.cpp)
 set_property(SOURCE src/sorcery.cpp src/core/application.cpp src/engine/engine.cpp

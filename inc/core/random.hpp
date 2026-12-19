@@ -32,6 +32,7 @@
 namespace Sorcery {
 
 class Random {
+		friend class ExplorationCheckpoint;
 
 	public:
 		Random();

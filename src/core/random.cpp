@@ -24,6 +24,7 @@
 #ifdef SORCERY_GUI_PROBES
 #include "core/testseed.hpp"
 #include "types/dice.hpp"
+#include <cstdio>
 #endif
 #include "common/enum.hpp" // for Random, Random::D10, Random::D100, Random...
 #include "types/meta.hpp"  // for enum_cast
@@ -148,5 +149,10 @@ auto Sorcery::Random::_get(const Enums::System::Random random_type) -> unsigned 
 auto Sorcery::Random::get(const unsigned int min, const unsigned int max) -> unsigned int {
 
 	auto dist{std::uniform_int_distribution<unsigned int>(min, max)};
-	return dist(_random);
+	const auto value{dist(_random)};
+#ifdef SORCERY_GUI_PROBES
+	if (min == 0 && max == 999 && std::getenv("SORCERY_TEST_SESSION") && std::getenv("SORCERY_HANDOFF"))
+		std::fprintf(stderr, "ENCOUNTER_ROLL %u\n", value);
+#endif
+	return value;
 }
