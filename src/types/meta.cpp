@@ -127,6 +127,7 @@ template <Enum E> auto enum_cast_unsigned(std::uintmax_t value) -> std::optional
 
 INSTANTIATE_ENUM(Enums::CharacterSlot);
 INSTANTIATE_ENUM(Enums::Screen);
+INSTANTIATE_ENUM(Enums::Character::Ability);
 INSTANTIATE_ENUM(Enums::Character::Align);
 INSTANTIATE_ENUM(Enums::Character::Attribute);
 INSTANTIATE_ENUM(Enums::Character::Class);

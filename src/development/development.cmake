@@ -12,6 +12,10 @@ endif()
 
 # Check HEAD at build time, including when a worktree switches branches without reconfiguring.
 set(revision_header "${CMAKE_BINARY_DIR}/generated/expedition_revision.hpp")
+# Clang's compilation database is configured without building the targets.
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_SOURCE_DIR}" "-DOUTPUT=${revision_header}"
+    "-DSOURCE_REVISION=${SORCERY_SOURCE_REVISION}" -P "${CMAKE_CURRENT_LIST_DIR}/revision.cmake"
+    COMMAND_ERROR_IS_FATAL ANY)
 add_custom_target(sorcery_revision
     COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_SOURCE_DIR}" "-DOUTPUT=${revision_header}"
         "-DSOURCE_REVISION=${SORCERY_SOURCE_REVISION}" -P "${CMAKE_CURRENT_LIST_DIR}/revision.cmake"

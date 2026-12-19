@@ -57,6 +57,11 @@ def test_level_seven(tmp_path: Path) -> None:
                     "EAST",
                 ]
                 assert len(report["party"]) == 6
+                for hero in report["party"]:
+                    strength = hero["attributes"]["STRENGTH"]
+                    bonus = max(0, strength - 15) + min(0, strength - 6)
+                    assert hero["derived"]["ATTACK_MODIFIER"] == bonus
+                    assert hero["derived"]["BONUS_DAMAGE"] == bonus
                 for expected, actual in zip(
                     fixture["party"], report["party"], strict=True
                 ):

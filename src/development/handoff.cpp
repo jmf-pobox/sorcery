@@ -58,6 +58,32 @@ namespace {
 		result["gold"] = hero.get_gold();
 		for (const auto &[attribute, score] : hero.get_cur_attr())
 			result["attributes"][std::string{enum_name(attribute)}] = score;
+		using enum Enums::Character::Ability;
+		for (const auto key : {ATTACK_MODIFIER,
+							   BONUS_DAMAGE,
+							   UNARMED_DAMAGE,
+							   MAGE_SPELL_LEARN,
+							   PRIEST_SPELL_LEARN,
+							   IDENTIFY_FOES,
+							   VITALITY_BONUS,
+							   BONUS_HIT_POINTS,
+							   DEAD_RESURRECT,
+							   ASHES_RESURRECT,
+							   DI_KADORTO_RESURRECT,
+							   INITIATIVE_MODIFIER,
+							   IDENTIFY_TRAP,
+							   ACTIVATE_TRAP,
+							   BASE_AVOID_PIT,
+							   BASE_RESIST_BONUS,
+							   EQUIPMENT_INTACT_ON_WIPE,
+							   RESISTANCE_VS_POISON_PARALYSIS,
+							   RESISTANCE_VS_CRITICAL_HIT,
+							   RESISTANCE_VS_STONING,
+							   RESISTANCE_VS_BREATH_ATTACKS,
+							   RESISTANCE_VS_POISON_GAS_TRAP,
+							   RESISTANCE_VS_MAGE_PRIEST_TRAP,
+							   RESISTANCE_VS_SILENCE})
+			result["derived"][std::string{enum_name(key)}] = hero.abilities().at(key);
 		result["inventory"] = inventory(hero.inventory);
 		const auto magic{hero.magic()};
 		result["arcane"] = points(magic.mage_current_spellpoints());
