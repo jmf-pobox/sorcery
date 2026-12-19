@@ -24,6 +24,7 @@
 #ifdef SORCERY_DEVELOPMENT
 #include "development/checkpoint.hpp"
 #include "development/expedition.hpp"
+#include "development/handoff.hpp"
 #endif
 #include "cereal/archives/binary.hpp"	  // for BinaryInputArchive, Binary...
 #include "common/enum.hpp"				  // for Class, Align, Align::NO_ALIGN
@@ -590,6 +591,9 @@ auto Sorcery::Application::update() -> void {
 /// @brief
 /// @return
 auto Sorcery::Application::_run_main_menu() -> AppFlow {
+#ifdef SORCERY_DEVELOPMENT
+	Handoff::clear_scenario();
+#endif
 
 	ctx.audio->set_track(Enums::Audio::Track::MAIN_MENU);
 

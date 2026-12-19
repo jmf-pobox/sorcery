@@ -148,6 +148,10 @@ auto set_version(unsigned int version) -> void {
 	scenario_version = version;
 }
 
+auto clear_scenario() -> void {
+	scenario_version = Json::nullValue;
+}
+
 static auto snapshot(const Game &game) -> Json::Value {
 	const auto &state{*game.state};
 	auto result{location(state)};

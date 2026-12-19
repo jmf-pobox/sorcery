@@ -80,6 +80,10 @@ jobs:
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_movement.py --junitxml=build/automation/movement.xml
+      - name: Check live revision and scenario labels across games
+        env:
+          SORCERY_TEST_BUILD: build/nix/coverage
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_handoff.py automation/tests/test_scenario_exit.py
       - name: Generate party, inventory, gold and save scenarios
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
