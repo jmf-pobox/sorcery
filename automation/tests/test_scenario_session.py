@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -29,6 +30,10 @@ def installation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_disposable_state(
     installation: Path, automated: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # macOS can expose the same temporary directory as /var and /private/var.
+    alias = installation / "tmp-alias"
+    alias.symlink_to(installation, target_is_directory=True)
+    monkeypatch.setattr(tempfile, "tempdir", str(alias))
     monkeypatch.setattr(
         scenario, "private_display", lambda root: nullcontext({"DISPLAY": ":fake"})
     )
@@ -42,7 +47,7 @@ def test_disposable_state(
         assert (root / "scenario.json").read_bytes() == source.read_bytes()
         script = """from pathlib import Path
 import os
-assert Path(os.environ['XDG_CONFIG_HOME']) == Path.cwd() / 'cfg'
+assert Path(os.environ['XDG_CONFIG_HOME']).samefile(Path.cwd() / 'cfg')
 names = ('cfg/sentinel', 'dat/sentinel', 'sav/characters/sentinel', 'scenario.json')
 for name in names:
     Path(name).write_text('changed')
