@@ -39,6 +39,7 @@
 #include "drawables/drawable.hpp"	   // for DrawableResult, Drawable...
 #include "engine/automap.hpp"		   // for Automap
 #include "engine/chest.hpp"			   // for Chest
+#include "engine/combat.hpp"		   // for Combat
 #include "engine/define.hpp"		   // for MAP_SIZE, MOVE_BACKWARD
 #include "engine/enum.hpp"			   // for Result
 #include "engine/graveyard.hpp"		   // for Graveyard
@@ -47,29 +48,34 @@
 #include "game/game.hpp"			   // for Game
 #include "game/rewardgenerator.hpp"
 #include "game/spellcasting.hpp"
-#include "modules/tavern/inspect.hpp"	 // for Inspect
-#include "modules/tavern/reorder.hpp"	 // for Reorder
-#include "resources/imagestore.hpp"		 // for ImageStore
-#include "resources/itemstore.hpp"		 // for ItemStore
-#include "resources/levelstore.hpp"		 // for LevelStore
+#include "modules/tavern/inspect.hpp" // for Inspect
+#include "modules/tavern/reorder.hpp" // for Reorder
+#include "resources/encounterstore.hpp"
+#include "resources/imagestore.hpp"	  // for ImageStore
+#include "resources/itemstore.hpp"	  // for ItemStore
+#include "resources/levelstore.hpp"	  // for LevelStore
+#include "resources/monsterstore.hpp" // for MonsterStore
 #include "resources/rewardstore.hpp"
-#include "types/character/character.hpp" // for Character
-#include "types/character/inventory.hpp" // for Inventory
-#include "types/enum.hpp"				 // for TypeID, TypeID::BLUE_RIBBON
-#include "types/state.hpp"				 // for State
-#include "types/world/explore.hpp"		 // for Explore
-#include "types/world/level.hpp"		 // for Level
-#include "types/world/tile.hpp"			 // for Tile
-#include <SDL_events.h>					 // for SDL_PollEvent
-#include <algorithm>					 // for find
-#include <compare>						 // for operator>=, strong_ordering
-#include <cstdlib>						 // for abs
-#include <format>						 // for format
-#include <functional>					 // for function
-#include <map>							 // for map, operator==
-#include <string>						 // for basic_string, stoi
-#include <utility>						 // for get, pair
-#include <vector>						 // for vector
+#include "types/character/character.hpp"		// for Character
+#include "types/character/inventory.hpp"		// for Inventory
+#include "types/enum.hpp"						// for TypeID, TypeID::BLUE_RIBBON
+#include "types/monster/encountergenerator.hpp" // for EncounterGenerator
+#include "types/monster/monstertype.hpp" // for MonsterType::get_rewards
+#include "types/state.hpp"						// for State
+#include "types/world/explore.hpp"				// for Explore
+#include "types/world/level.hpp"				// for Level
+#include "types/world/tile.hpp"					// for Tile
+#include <SDL_events.h>							// for SDL_PollEvent
+#include <algorithm>							// for find
+#include <compare>								// for operator>=, strong_ordering
+#include <cstdlib>								// for abs
+#include <format>								// for format
+#include <functional>							// for function
+#include <map>									// for map, operator==
+#include <tuple> // for std::get
+#include <string>								// for basic_string, stoi
+#include <utility>								// for get, pair
+#include <vector>								// for vector
 
 Sorcery::Engine::Engine(Context &ctx)
 	: Module{ctx} {
@@ -81,6 +87,7 @@ Sorcery::Engine::Engine(Context &ctx)
 	_graveyard = std::make_unique<Graveyard>(_ctx);
 	_victory = std::make_unique<Victory>(_ctx);
 	_chest = std::make_unique<Chest>(_ctx);
+	_combat = std::make_unique<Combat>(this, &_ctx);
 
 	_initialise();
 };
@@ -222,6 +229,23 @@ auto Sorcery::Engine::start(const int mode) -> int {
 				continue;
 			}
 
+			// One-shot debug encounter; existing selections configure its rules.
+			if (_ctx.controller->has_flag("debug_start_combat")) {
+
+				_ctx.controller->unset_flag("debug_start_combat");
+				const auto outcome{_start_combat(EncounterOrigin::RANDOM)};
+				if (outcome.result == CombatResult::ABORT)
+					return _abort();
+
+				fade_in(
+					[this] {
+						_ctx.ui->display_engine();
+					},
+					QUICK_FADE);
+
+				continue;
+			}
+
 			// Check for UI toggle
 			const auto old_monochrome{_ctx.controller->get_monochrome()};
 
@@ -303,12 +327,22 @@ auto Sorcery::Engine::start(const int mode) -> int {
 					if (!_check_for_wipe()) {
 						DEBUG_LOGF("Starting encounter for room {}", room_id);
 
-						// TEMPORARY: use reward 15 until combat supplies the real monster reward.
-						if (_start_chest(15) == ABORT_GAME)
+						const auto outcome{_start_combat(EncounterOrigin::SEEDED_ROOM, room_id)};
+
+						if (outcome.result == CombatResult::ABORT)
 							return _abort();
 
-						// This is a temporary stand-in for winning the room encounter.
-						_ctx.game->state->clear_room_encounter(room_id);
+						// The seeded encounter is spent on victory or peaceful departure,
+						// regardless of whether the party opens or leaves the chest.
+						if (outcome.result == CombatResult::VICTORY || outcome.result == CombatResult::PEACEFUL)
+							_ctx.game->state->clear_room_encounter(room_id);
+
+						// Seeded treasure is only offered after VICTORY, not on escape
+						// or a friendly group that leaves in peace. Random fights have no chest.
+						if (outcome.result == CombatResult::VICTORY && outcome.reward_id && !_check_for_wipe()) {
+							if (_start_chest(*outcome.reward_id, outcome.gold_multiplier) == ABORT_GAME)
+								return _abort();
+						}
 
 						// Continue processing the destination tile only if the party survives.
 						if (!_check_for_wipe())
@@ -320,6 +354,24 @@ auto Sorcery::Engine::start(const int mode) -> int {
 							},
 							QUICK_FADE);
 					}
+				} else if (RANDOM_ENCOUNTER_CHANCE_PER_THOUSAND > 0u &&
+						   !_check_for_wipe() && !_ctx.ui->popup_manager->active() &&
+						   !_pending_chute && !_pending_elevator &&
+						   !_ctx.controller->has_flag("want_return_to_town") &&
+						   _ctx.random->get(0u, 999u) < RANDOM_ENCOUNTER_CHANCE_PER_THOUSAND) {
+
+					// One roll per movement/turn input, AFTER pass_turn().
+					// Random victories never create a chest.
+					DEBUG_LOG("Random encounter triggered");
+					const auto outcome{_start_combat(EncounterOrigin::RANDOM)};
+					if (outcome.result == CombatResult::ABORT)
+						return _abort();
+
+					fade_in(
+						[this] {
+							_ctx.ui->display_engine();
+						},
+						QUICK_FADE);
 				}
 			}
 		}
@@ -1412,6 +1464,68 @@ auto Sorcery::Engine::_process_tile_entry(const Coordinate from, const Coordinat
 	return _process_current_tile();
 }
 
+// Generate a dungeon encounter and consume optional one-shot test overrides.
+// Scripted and alarm encounters can later supply specific monster groups.
+auto Sorcery::Engine::_start_combat(const EncounterOrigin origin, const std::optional<std::size_t> room_id)
+	-> CombatOutcome {
+
+	EncounterGenerator generator{*_ctx.resources->monsters, *_ctx.resources->encounters};
+	CombatRequest request{.encounter = generator.generate_for_depth(_ctx.game->state->get_depth()),
+					  .origin = origin,
+					  .room_id = room_id};
+
+	const auto take_selection = [this](const std::string_view name) -> std::optional<int> {
+		if (!_ctx.controller->has_selected(name))
+			return std::nullopt;
+
+		const auto value{_ctx.controller->get_selected(name)};
+		_ctx.controller->unset_selected(name);
+		return value;
+	};
+
+	// 0 = hostile, 1 = friendly.
+	if (const auto v{take_selection("debug_combat_friendly")}; v && (*v == 0 || *v == 1))
+		request.overrides.friendly = (*v == 1);
+
+	// 0 = no surprise, 1 = party surprise, 2 = monster surprise.
+	if (const auto v{take_selection("debug_combat_surprise")}; v && *v >= 0 && *v <= 2)
+		request.overrides.surprise = static_cast<SurpriseSide>(*v);
+
+	// 0 = fight, 1 = leave in peace, if the encounter is friendly.
+	if (const auto v{take_selection("debug_combat_friendly_decision")}; v && *v >= 0 && *v <= 1)
+		request.overrides.friendly_decision = static_cast<FriendlyDecision>(*v);
+
+	// 1..20 normal placeholder rounds, plus any surprise round.
+	if (const auto v{take_selection("debug_combat_rounds")}; v && *v >= 1 && *v <= 20)
+		request.overrides.placeholder_rounds = static_cast<unsigned int>(*v);
+
+	// 0 = choose commands interactively, 1 = automate placeholder rounds.
+	if (const auto v{take_selection("debug_combat_input_mode")}; v && *v >= 0 && *v <= 1)
+		request.overrides.input_mode = static_cast<CombatInputMode>(*v);
+
+	// CombatResult values: victory=0, peaceful=1, escaped=2, party_wipe=3, abort=4.
+	if (const auto v{take_selection("debug_combat_result")}; v && *v >= 0 && *v <= 4)
+		request.overrides.result = static_cast<CombatResult>(*v);
+
+	// In Wizardry's data, reward 1 is the ordinary encounter table and reward 2
+	// is the seeded/room treasure table. Only a chest-type reward opens a chest.
+	// Capture this before Combat takes ownership of the encounter.
+	std::optional<unsigned int> seeded_chest{};
+	if (origin == EncounterOrigin::SEEDED_ROOM && !request.encounter.groups().empty()) {
+		const auto monster_type{_ctx.resources->monsters->get(request.encounter.groups().front().type_id())};
+		const auto treasure_id{std::get<1>(monster_type.get_rewards())};
+		if (_ctx.resources->rewards->contains(treasure_id) &&
+			_ctx.resources->rewards->get(treasure_id).has_chest())
+			seeded_chest = treasure_id;
+	}
+
+	auto outcome{_combat->start(std::move(request))};
+	_combat->stop();
+	if (origin == EncounterOrigin::SEEDED_ROOM && outcome.result == CombatResult::VICTORY)
+		outcome.reward_id = seeded_chest;
+	return outcome;
+}
+
 auto Sorcery::Engine::_start_chest(const unsigned int reward_id, const unsigned int gold_multiplier) -> int {
 
 	const auto &definition{_ctx.resources->rewards->get(reward_id)};
@@ -1436,22 +1550,20 @@ auto Sorcery::Engine::_start_chest(const unsigned int reward_id, const unsigned 
 			return 0;
 
 		const auto award{_ctx.game->award_reward(*treasure)};
-		DEBUG_LOGF("Reward {}: {} gold distributed, {} items obtained, {} lost",
-				   reward_id, award.gold_awarded, award.items_awarded.size(), award.items_lost.size());
+		DEBUG_LOGF("Reward {}: {} gold distributed, {} items obtained, {} lost", reward_id, award.gold_awarded,
+				   award.items_awarded.size(), award.items_lost.size());
 
 		// Present each reward in turn, using the ordinary single-line transient.
 		if (award.gold_recipients > 0)
-			_ctx.ui->queue_transient(
-				std::format("Each survivor gets {} g.p.", award.gold_per_character),
-				std::chrono::seconds{2}, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
+			_ctx.ui->queue_transient(std::format("Each survivor gets {} g.p.", award.gold_per_character),
+									 std::chrono::seconds{2}, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
 
 		for (const auto &[character_id, item_id] : award.items_awarded) {
 			const auto &character{_ctx.game->characters.at(character_id)};
 			const auto &item_type{_ctx.resources->items->get(item_id)};
 
-			_ctx.ui->queue_transient(
-				std::format("{} found a {}", character.get_name(), item_type.get_unknown_name()),
-				std::chrono::seconds{2}, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
+			_ctx.ui->queue_transient(std::format("{} found a {}", character.get_name(), item_type.get_unknown_name()),
+									 std::chrono::seconds{2}, TransientWidth::FIT_TEXT, TransientMode::UNTIL_EXPIRY);
 		}
 
 		return 0;
