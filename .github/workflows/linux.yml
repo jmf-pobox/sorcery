@@ -28,18 +28,27 @@ jobs:
           lfs: true
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Check the Python runner and measure coverage
+        run: |
+          nix develop -c uv sync --frozen
+          nix run .#automation
       - name: Check assets and changed lines
+        env:
+          SORCERY_POST_MERGE: ${{ github.event_name == 'push' && '1' || '0' }}
         run: |
           git lfs fsck
-          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+          if [[ "$SORCERY_POST_MERGE" == 1 ]]; then
+            nix run .#quality -- HEAD~1
+          elif [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
             nix run .#quality -- "$BASE"
           else
+            nix run .#architecture -- HEAD~1
             nix run .#lint
           fi
       - name: GCC coverage, all CTests and isolated gameplay
         run: nix run .#coverage
       - name: Check visual references
-        run: nix develop -c bash tests/visual.sh build/nix/coverage
+        run: nix run .#compare -- build/nix/coverage
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -47,6 +56,9 @@ jobs:
           name: linux-test-evidence
           retention-days: 14
           path: |
+            build/automation/
+            build/nix/coverage/*.xml
+            build/nix/coverage/failure.json
             build/nix/coverage/reports/
             build/nix/coverage/Testing/Temporary/LastTest.log
             build/nix/coverage/*.png
@@ -74,6 +86,8 @@ jobs:
           name: reliability-failures
           path: |
             build/nix/**/LastTest.log
+            build/nix/**/*.xml
+            build/nix/failure.json
             build/nix/*.png
             build/nix/smoke.log
             build/nix/*.replay

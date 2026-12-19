@@ -40,7 +40,11 @@
       devShells.default = (pkgs.mkShell.override { inherit stdenv; }) {
         inherit buildInputs;
         nativeBuildInputs = nativeBuildInputs ++ tools ++ [
-          (pkgs.writeShellScriptBin "sorcery-dev" (builtins.readFile ./nix/dev.sh))
+          (pkgs.writeShellScriptBin "sorcery-dev" ''
+            set -eu
+            cd "$(git rev-parse --show-toplevel)"
+            exec uv run --frozen sorcery-test "$@"
+          '')
         ];
         SORCERY_CMAKE_FLAGS = lib.concatStringsSep " " flags;
         UV_PYTHON = "${pkgs.python3}/bin/python3";
@@ -59,9 +63,10 @@
       };
 
       apps = lib.genAttrs ([
+        "architecture" "automation" "startup"
         "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke" "rewards" "chests"
       ] ++ lib.optionals (!darwin) [
-        "coverage" "gameplay" "visual" "stress" "verify-all" "replay"
+        "coverage" "gameplay" "visual" "compare" "stress" "verify-all" "replay"
       ]) app;
 
       checks.sorcery = stdenv.mkDerivation {
