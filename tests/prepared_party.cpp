@@ -133,7 +133,8 @@ namespace {
 	}
 }
 
-auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path &fixture) -> void {
+auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path &fixture,
+						  const std::filesystem::path &characters) -> void {
 	std::ifstream file{fixture};
 	require(file.good(), "Missing experienced party fixture");
 	Json::Value source;
@@ -173,6 +174,23 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	game.load_game();
 	check_roster(game, source["party"]);
 	check_refresh(game.characters.at(1));
+	game.wipe_data();
+	game.reset();
+	// Simulate a failed install of the second character without relying on file permissions.
+	const auto blocked{characters / "2.json"};
+	std::filesystem::create_directories(blocked);
+	bool failed{false};
+	try {
+		prepare_scenario_party(ctx, game, source);
+	} catch (const std::filesystem::filesystem_error &) {
+		failed = true;
+	}
+	require(failed && std::filesystem::is_directory(blocked), "Expected a failed second character save");
+	require(!std::filesystem::exists(characters / "1.json"), "Failed roster left a saved hero");
+	require(game.characters.empty() && !game.state->party_has_members(), "Failed save changed the live roster");
+	std::filesystem::remove(blocked);
+	prepare_scenario_party(ctx, game, source);
+	check_roster(game, source["party"]);
 	for (const auto seed : {7u, 817294u}) {
 		game.wipe_data();
 		game.reset();

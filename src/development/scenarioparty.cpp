@@ -2,6 +2,7 @@
 #include "core/context.hpp"
 #include "development/scenarioloadout.hpp"
 #include "game/game.hpp"
+#include "resources/savestore.hpp"
 #include "types/character/create.hpp"
 #include "types/meta.hpp"
 #include "types/state.hpp"
@@ -105,9 +106,19 @@ auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenari
 	}
 
 	// SaveStore assigns IDs in insertion order. Write only after validating every hero.
-	for (const auto &[id, hero] : roster) {
-		if (game.save_character(hero) != id)
-			throw std::runtime_error{"Unexpected character ID in disposable game"};
+	std::vector<unsigned int> written;
+	written.reserve(roster.size());
+	try {
+		for (const auto &[id, hero] : roster) {
+			written.push_back(game.save_character(hero));
+			if (written.back() != id)
+				throw std::runtime_error{"Unexpected character ID in disposable game"};
+		}
+	} catch (...) {
+		// A retry needs the same six IDs. Remove only records created by this attempt.
+		for (const auto id : written)
+			ctx.saves->delete_character(game.get_id(), id);
+		throw;
 	}
 	game.characters = std::move(roster);
 	game.state->set_party(std::move(order));
