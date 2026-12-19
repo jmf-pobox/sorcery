@@ -1,6 +1,9 @@
 #include "development/handoff.hpp"
+#ifdef SORCERY_GUI_PROBES
 #include "core/testseed.hpp"
+#endif
 #include "engine/define.hpp"
+#include "expedition_revision.hpp"
 #include "game/game.hpp"
 #include "types/character/magic.hpp"
 #include "types/meta.hpp"
@@ -96,6 +99,32 @@ namespace {
 		result["gold"] = hero.get_gold();
 		for (const auto &[attribute, score] : hero.get_cur_attr())
 			result["attributes"][std::string{enum_name(attribute)}] = score;
+		using enum Enums::Character::Ability;
+		for (const auto key : {ATTACK_MODIFIER,
+							   BONUS_DAMAGE,
+							   UNARMED_DAMAGE,
+							   MAGE_SPELL_LEARN,
+							   PRIEST_SPELL_LEARN,
+							   IDENTIFY_FOES,
+							   VITALITY_BONUS,
+							   BONUS_HIT_POINTS,
+							   DEAD_RESURRECT,
+							   ASHES_RESURRECT,
+							   DI_KADORTO_RESURRECT,
+							   INITIATIVE_MODIFIER,
+							   IDENTIFY_TRAP,
+							   ACTIVATE_TRAP,
+							   BASE_AVOID_PIT,
+							   BASE_RESIST_BONUS,
+							   EQUIPMENT_INTACT_ON_WIPE,
+							   RESISTANCE_VS_POISON_PARALYSIS,
+							   RESISTANCE_VS_CRITICAL_HIT,
+							   RESISTANCE_VS_STONING,
+							   RESISTANCE_VS_BREATH_ATTACKS,
+							   RESISTANCE_VS_POISON_GAS_TRAP,
+							   RESISTANCE_VS_MAGE_PRIEST_TRAP,
+							   RESISTANCE_VS_SILENCE})
+			result["derived"][std::string{enum_name(key)}] = hero.abilities().at(key);
 		result["inventory"] = inventory(hero.inventory);
 		const auto magic{hero.magic()};
 		result["arcane"] = points(magic.mage_current_spellpoints());
@@ -131,7 +160,11 @@ auto expedition_ready(const Game &game) -> void {
 	// Quickstart has no scenario version. Never infer one from a file beside the executable.
 	result["scenario_version"] = scenario_version;
 	result["elapsed_ms"] = static_cast<Json::Int64>(elapsed.count());
+#ifdef SORCERY_GUI_PROBES
 	result["seed"] = test_seed().value();
+#else
+	result["seed"] = Json::nullValue;
+#endif
 	result["effects"]["light_turns"] = state.get_lit_turns();
 	result["effects"]["maporfic"] = state.get_maporifc();
 	result["effects"]["latumapic"] = state.get_latumapic();
