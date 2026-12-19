@@ -16,6 +16,7 @@ from sorcery_test.domain.trace import ReplayCursor, Trace
         "sorcery-v2 smoke 1\n",
         "sorcery-v1 test 1\n",
         "sorcery-v1 smoke -1\n",
+        "sorcery-v1 smoke １２\n",
         "sorcery-v1 gameplay 4294967296\n",
         "sorcery-v1 smoke 1\nlaunch",
         "sorcery-v1 smoke 1\n\n",
@@ -24,6 +25,12 @@ from sorcery_test.domain.trace import ReplayCursor, Trace
 def test_corrupt(text: str) -> None:
     with pytest.raises(ValueError):
         Trace.parse(text)
+
+
+def test_seed_requires_ascii_digits() -> None:
+    assert Trace.parse_seed("0000000042") == 42
+    with pytest.raises(ValueError, match="decimal uint32"):
+        Trace.parse_seed("１２")
 
 
 def test_prefix(tmp_path: Path) -> None:

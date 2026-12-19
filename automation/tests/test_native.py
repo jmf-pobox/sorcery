@@ -112,5 +112,6 @@ def test_arguments() -> None:
         config.validate_command(Command.GOAL, ("HEAD", "HEAD~1"))
     with pytest.raises(ValueError):
         config.validate_command(Command.TEST, ("bad",))
-    with pytest.raises(ValueError):
-        Settings(darwin=True).validate_command(Command.GAMEPLAY, ())
+    mac = Settings(darwin=True)
+    with pytest.raises(ValueError, match="gameplay requires Linux X11"):
+        mac.validate_command(Command.GAMEPLAY, ())

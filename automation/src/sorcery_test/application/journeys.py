@@ -7,6 +7,9 @@ from typing import Protocol, Self, final
 
 from sorcery_test.domain.session import JourneyError
 
+_SELECT_SECOND = "Down Return"
+_CHEST_DIALOG = "CHEST:dialog"
+
 
 class Driver(Protocol):
     """Provide input, observations and save checks for one disposable journey."""
@@ -89,7 +92,7 @@ class Journey:
             self._town()
         self._driver.saved("game.json")
         with self._driver.start():
-            self._key("CASTLE", "Down Return")
+            self._key("CASTLE", _SELECT_SECOND)
             self._driver.capture("continued")
             self._driver.roster("continued")
             self._quit(from_castle=True)
@@ -210,21 +213,21 @@ class Journey:
     def _chest(self) -> None:
         self._key("CHEST", "F8")
         self._driver.capture("chest")
-        self._key("CHEST:dialog")
+        self._key(_CHEST_DIALOG)
         self._key("CHEST", "Escape")
-        self._click(370, 112, "CHEST:dialog")
+        self._click(370, 112, _CHEST_DIALOG)
         self._click(480, 299, "CHEST")
         self._driver.pause(1)
-        self._click(510, 112, "CHEST:dialog")
-        self._click(480, 259, "CHEST:dialog")
+        self._click(510, 112, _CHEST_DIALOG)
+        self._click(480, 259, _CHEST_DIALOG)
         self._key("CHEST", "Escape")
-        self._click(650, 112, "CHEST:dialog")
-        self._click(480, 299, "CHEST:dialog")
+        self._click(650, 112, _CHEST_DIALOG)
+        self._click(480, 299, _CHEST_DIALOG)
         self._driver.capture("trap-selection")
         self._key("CHEST", "Escape")
         self._key("ENGINE", "Escape")
         self._key("CHEST", "F8")
-        self._click(225, 112, "CHEST:dialog")
+        self._click(225, 112, _CHEST_DIALOG)
         self._key("ENGINE")
 
     def _maze(self) -> None:
@@ -267,10 +270,10 @@ class Journey:
         self._key("MAINMENU", "Escape")
         self._click(510, 502, "COMPENDIUM")
         self._key("ATLAS")
-        self._key("ATLAS", "Down Return")
+        self._key("ATLAS", _SELECT_SECOND)
         self._driver.capture("atlas")
         self._key("COMPENDIUM", "Escape")
-        self._key("BESTIARY", "Down Return")
+        self._key("BESTIARY", _SELECT_SECOND)
         self._key("COMPENDIUM", "Escape")
         for y, screen in ((308, "MUSEUM"), (329, "SPELLBOOK")):
             self._click(510, y, screen)

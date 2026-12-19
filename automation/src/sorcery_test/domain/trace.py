@@ -21,7 +21,7 @@ class Trace:
     @staticmethod
     def parse_seed(value: str) -> int:
         """Parse a decimal uint32 seed or raise ValueError."""
-        if not re.fullmatch("[0-9]{1,10}", value) or int(value) > 4294967295:
+        if not re.fullmatch(r"\d{1,10}", value, re.ASCII) or int(value) > 4294967295:
             raise ValueError("Expected a decimal uint32 seed")
         return int(value)
 
@@ -29,7 +29,7 @@ class Trace:
     def parse(cls, text: str) -> Self:
         """Read a v1 trace, raising ValueError for a malformed header or step."""
         header, *steps = text.split("\n")
-        match = re.fullmatch("sorcery-v1 (smoke|gameplay) ([0-9]+)", header)
+        match = re.fullmatch(r"sorcery-v1 (smoke|gameplay) (\d+)", header, re.ASCII)
         if not match or not text.endswith("\n") or "" in steps[:-1]:
             raise ValueError("Invalid Sorcery replay")
         return cls(match[1], cls.parse_seed(match[2]), tuple(steps[:-1]))
