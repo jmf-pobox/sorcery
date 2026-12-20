@@ -42,7 +42,7 @@ def _snapshot(game: GameProcess, log: Path, tag: str, count: int = 1) -> dict[st
     pytest.fail(f"Missing {tag} on {game.screen()}; see {log}")
 
 
-@pytest.mark.parametrize("depth,y", [(-8, 2), (-9, 1)])
+@pytest.mark.parametrize("depth,y", [(-7, 7), (-8, 2), (-9, 1)])
 @pytest.mark.parametrize("quickload", [False, True])
 def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> None:
     """Compare the full reported state, then actually enter the room or chute."""
@@ -60,7 +60,8 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
         )
         config = root / "cfg/config.ini"
         text = config.read_text()
-        for field, value in (("depth", depth), ("x", 8), ("y", y), ("dir", 0)):
+        x = 11 if depth == -7 else 8
+        for field, value in (("depth", depth), ("x", x), ("y", y), ("dir", 0)):
             text, count = re.subn(
                 rf"(?m)^quick_start_{field}\s*=.*$",
                 f"quick_start_{field} = {value}",
@@ -102,6 +103,15 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                 )
                 initial = _snapshot(game, log, "HANDOFF")
                 if not resume:
+                    if depth == -7:
+                        key("Up")
+                        session.expect("ENGINE:dialog")
+                        key("Return")
+                        session.expect("ENGINE")
+                        key("F6")
+                        initial = _snapshot(game, log, "CAPTURE")
+                        assert initial["depth"] == -8
+                        assert initial["occupied"] == list(range(6))
                     assert initial["item_details"]["1"][-1]["regeneration"] == 1
                     assert initial["item_details"]["1"][3]["name"] == "Potion"
                     assert initial["occupied"]
@@ -109,14 +119,22 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                         key("F9")
                         session.expect("ENGINE")
                         key("Right")
-                        assert _snapshot(game, log, "MOVEMENT")["facing"] == "EAST"
+                        moved = _snapshot(
+                            game, log, "MOVEMENT", 2 if depth == -7 else 1
+                        )
+                        assert moved["turn"] == initial["turn"] + 1
+                        # The B8 stair landing is a spinner and can point north again.
+                        if depth != -7:
+                            assert moved["facing"] == "EAST"
                         key("F10")
                         session.expect("ENGINE")
                     key("F6")
-                    captured = _snapshot(game, log, "CAPTURE")
+                    captured = _snapshot(game, log, "CAPTURE", 2 if depth == -7 else 1)
                     assert captured == initial
                 else:
                     assert initial == captured
+                if depth == -7:
+                    continue
                 key("Up")
                 if depth == -8:
                     session.expect("COMBAT")
