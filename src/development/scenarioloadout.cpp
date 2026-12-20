@@ -8,6 +8,7 @@
 #include "types/character/magic.hpp"
 #include "types/item/itemtype.hpp"
 #include "types/meta.hpp"
+#include <format>
 #include <json/value.h>
 #include <set>
 #include <stdexcept>
@@ -23,15 +24,16 @@ namespace {
 			throw std::invalid_argument{"Invalid inventory size"};
 		std::set<Enums::Items::Category> equipped;
 		for (const auto &entry : items) {
+			const auto path{std::format("inventory[{}]: ", hero.inventory.size())};
 			if (!entry.isObject() || !entry["type"].isString() || !entry["known"].isBool() ||
 				!entry["equipped"].isBool())
-				throw std::invalid_argument{"Invalid inventory entry"};
+				throw std::invalid_argument{path + "Invalid inventory entry"};
 			// Sorcery models decay on use, with no charge counter on an item.
 			if (entry.isMember("charges"))
-				throw std::invalid_argument{"Item charges are unsupported"};
+				throw std::invalid_argument{path + "Item charges are unsupported"};
 			const auto type{enum_cast<Enums::Items::TypeID>(entry["type"].asString())};
 			if (!type.has_value() || *type == Enums::Items::TypeID::BROKEN_ITEM)
-				throw std::invalid_argument{"Unknown item type"};
+				throw std::invalid_argument{path + "Unknown item type " + entry["type"].asString()};
 			const auto item{catalog.get(*type)};
 			const auto known{entry["known"].asBool()};
 			const auto usable{catalog.is_usable(*type, hero.get_class(), hero.get_alignment())};
@@ -41,7 +43,7 @@ namespace {
 				continue;
 			if (!known || !equipped.insert(item.get_category()).second ||
 				!hero.inventory.equip_item(hero.inventory.size()))
-				throw std::invalid_argument{"Cannot equip item"};
+				throw std::invalid_argument{path + "Cannot equip item " + entry["type"].asString()};
 		}
 	}
 
@@ -75,7 +77,9 @@ namespace {
 		for (auto level{1u}; level <= 7; ++level) {
 			const auto &value{remaining[level - 1]};
 			if (!value.isUInt() || value.type() == Json::realValue || value.asUInt() > points.at(level))
-				throw std::invalid_argument{"Invalid remaining spell points"};
+				throw std::invalid_argument{std::format("{}[{}]: Invalid remaining spell points (maximum {})",
+														book == SpellType::DIVINE ? "divine" : "arcane", level - 1,
+														points.at(level))};
 			while (points.at(level) > value.asUInt())
 				if (!magic.spend_spell_point(book, level))
 					throw std::logic_error{"Failed to spend an available point"};

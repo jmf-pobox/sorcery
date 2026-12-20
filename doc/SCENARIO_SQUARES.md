@@ -1,8 +1,12 @@
 # Dungeon starting squares
 
+Version 1 accepts only `version` and `party` at the top of the roster JSON. The launcher sets `quick_start_depth`, `quick_start_x`, `quick_start_y` and `quick_start_dir` in the disposable configuration. The game validates these values against the loaded map. A placement field in the roster is an error, even if it agrees with the configuration.
+
 Run `nix run .#level-seven` from the repository root to play on level seven with the six heroes in `tests/fixtures/experienced-six.json`. Press `M` for the map and `Escape` to return. The game runs in a temporary directory. Quitting discards the expedition, including any saves made during play. Launch again to start fresh.
 
 For a repeatable Linux check, run `nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py`. It uses private displays and writes screenshots and logs to `build/nix/level-seven/`. Each `HANDOFF` line records the state after the opening fade. `elapsed_ms` starts at game entry and excludes compilation.
+
+Each `comparison-*` directory contains the input roster, both observed states, frame logs, screenshots and `deliberate-mismatch.json`. The test compares both launches before changing one expected hit point in memory. Only elapsed time is excluded from the repeat comparison. To see the intentional failure, run `SORCERY_DEMO_MISMATCH=1 nix develop -c uv run --frozen pytest -m live -q automation/tests/test_level_seven.py::test_level_seven`. This changes no player or scenario files.
 
 The native `room_encounters` test checks both routes against the loaded map. Use zero-based `(x, y)` coordinates from the bottom left. East increases `x`; north increases `y`. The 20-by-20 maze wraps at the edges. Player-facing level 7 is engine depth `-7`. Facing values are north `0`, east `1`, south `2`, west `3`.
 

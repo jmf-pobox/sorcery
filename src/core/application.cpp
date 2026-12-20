@@ -281,7 +281,18 @@ auto Sorcery::Application::start() -> int {
 	ctx.animation->start_wp_th();
 
 	const auto plan{_build_startup_plan()};
+#ifdef SORCERY_DEVELOPMENT
+	AppFlow flow;
+	try {
+		flow = _flow_from_startup_plan(plan);
+	} catch (const Development::InvalidExpedition &error) {
+		std::cerr << "Invalid expedition: " << error.what() << '\n';
+		ctx.ui->stop();
+		return 1;
+	}
+#else
 	auto flow{_flow_from_startup_plan(plan)};
+#endif
 
 	while (flow != AppFlow::QUIT && flow != AppFlow::ABORT) {
 		switch (flow) {

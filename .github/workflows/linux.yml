@@ -72,6 +72,10 @@ jobs:
         run: nix run .#coverage
       - name: Check visual references
         run: nix run .#compare -- build/nix/coverage
+      - name: Reject invalid expeditions before play
+        env:
+          SORCERY_TEST_BUILD: build/nix/coverage
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_invalid_expedition.py --junitxml=build/automation/validation.xml
       - name: Check dungeon movement and the rendered compass
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
@@ -84,6 +88,10 @@ jobs:
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
         run: nix develop -c uv run --frozen pytest -m properties --junitxml=build/automation/properties.xml
+      - name: Build the interactive executable before timing launches
+        run: nix run .#build
+      - name: Compare disposable level-seven expeditions
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -92,6 +100,7 @@ jobs:
           retention-days: 14
           path: |
             build/automation/
+            build/nix/level-seven/
             build/nix/coverage/*.xml
             build/nix/coverage/failure.json
             build/nix/coverage/reports/
