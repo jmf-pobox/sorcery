@@ -145,7 +145,7 @@ auto Sorcery::Animation::_change_wp(bool force) -> void {
 
 #ifdef SORCERY_GUI_PROBES
 	// Timed changes must not consume gameplay draws between recorded actions.
-	if (!force && std::getenv("SORCERY_TEST_SESSION"))
+	if (!force && (std::getenv("SORCERY_TEST_SESSION") || std::getenv("SORCERY_EXPEDITION")))
 		return;
 #endif
 
@@ -171,7 +171,7 @@ auto Sorcery::Animation::_change_wp(bool force) -> void {
 auto Sorcery::Animation::_animate_attract(bool force) -> void {
 
 #ifdef SORCERY_GUI_PROBES
-	if (!force && std::getenv("SORCERY_TEST_SESSION"))
+	if (!force && (std::getenv("SORCERY_TEST_SESSION") || std::getenv("SORCERY_EXPEDITION")))
 		return;
 #endif
 

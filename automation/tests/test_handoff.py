@@ -12,13 +12,44 @@ import pytest
 
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.process import isolated_game, launch
-from sorcery_test.adapters.tools import git
+from sorcery_test.adapters.tools import git, run
 from sorcery_test.application.session import Session
 
 pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(sys.platform != "linux", reason="Private display required"),
 ]
+
+
+def test_disabled_handoff(tmp_path: Path) -> None:
+    build = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
+    log = tmp_path / "disabled.log"
+    with isolated_game(build) as root, private_display(root) as env:
+        env["SORCERY_HANDOFF"] = "0"
+        with launch(root, log, env, "--start-engine", "--go-to") as child:
+            session = Session(child)
+            session.expect("ENGINE")
+            run(
+                [
+                    "xdotool",
+                    "search",
+                    "--onlyvisible",
+                    "--name",
+                    "^Sorcery$",
+                    "windowfocus",
+                    "key",
+                    "Right",
+                ],
+                env=env,
+            )
+            session.expect("ENGINE")
+            run(["xdotool", "key", "m"], env=env)
+            session.expect("AUTOMAP")
+            lines = log.read_text(errors="replace").splitlines()
+            assert not any(
+                line.startswith(("ENCOUNTER_ROLL ", "MOVEMENT ", "HANDOFF "))
+                for line in lines
+            )
 
 
 @pytest.mark.parametrize("placed", [False, True])

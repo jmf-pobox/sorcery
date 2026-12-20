@@ -1,6 +1,7 @@
 #include "development/expedition.hpp"
 #include "core/context.hpp"
 #include "core/resources.hpp"
+#include "development/checkpoint.hpp"
 #include "development/handoff.hpp"
 #include "development/scenarioparty.hpp"
 #include "game/game.hpp"
@@ -62,6 +63,8 @@ auto start_expedition(Context &ctx, const std::function<void()> &start_empty_gam
 	prepare_scenario_party(ctx, *ctx.game, scenario, start_empty_game);
 	ctx.game->save_game();
 	Handoff::set_version(scenario["version"].asUInt());
+	if (std::getenv("SORCERY_RESUME_CHECKPOINT"))
+		ExplorationCheckpoint::restore(ctx);
 	return true;
 } catch (const std::exception &error) {
 	throw InvalidExpedition{error.what()};

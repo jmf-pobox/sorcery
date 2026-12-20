@@ -33,6 +33,7 @@
 #include "core/enum.hpp"					// for Screen, CharacterSlot
 #include "core/random.hpp"
 #ifdef SORCERY_DEVELOPMENT
+#include "development/checkpoint.hpp"
 #include "development/handoff.hpp"
 #endif
 #include "core/resources.hpp"		   // for Resources
@@ -108,16 +109,6 @@ auto Sorcery::Engine::start(const int mode) -> int {
 
 	_ctx.images->unload_all();
 
-	_ctx.controller->initialise();
-	_ctx.controller->set_flag("in_engine");
-	_ctx.controller->go_to(Enums::Screen::ENGINE);
-
-	// Set the Input mode
-	_ctx.controller->set_input_mode(Enums::Input::Mode::ENGINE);
-
-	if (_ctx.game->state->get_party_size() > 0)
-		_ctx.controller->set_character(Enums::CharacterSlot::INSPECT, _ctx.game->state->get_party_char(1).value());
-
 	_start_expedition(mode);
 
 	fade_in(
@@ -135,8 +126,18 @@ auto Sorcery::Engine::start(const int mode) -> int {
 	while (true) {
 
 		SDL_Event event{};
+#ifdef SORCERY_DEVELOPMENT
+		bool capture_requested{false};
+#endif
 
 		while (SDL_PollEvent(&event)) {
+#ifdef SORCERY_DEVELOPMENT
+			if (ExplorationCheckpoint::requested(event)) {
+				// Finish pending tile actions before capturing, leaving later input queued.
+				capture_requested = true;
+				break;
+			}
+#endif
 
 			switch (process_event(event)) {
 
@@ -594,6 +595,10 @@ auto Sorcery::Engine::start(const int mode) -> int {
 				return *result;
 		}
 
+#ifdef SORCERY_DEVELOPMENT
+		if (capture_requested)
+			ExplorationCheckpoint::capture(_ctx, _pending_chute || _pending_elevator || _pending_seeded_room);
+#endif
 		// Always render/tick, including while a popup/modal/dialog is active
 		_ctx.ui->display_engine();
 		_ctx.tick();
@@ -663,6 +668,16 @@ auto Sorcery::Engine::_go_to_location(const int depth, const Coordinate loc, con
 }
 
 auto Sorcery::Engine::_start_expedition(const int mode) -> void {
+#ifdef SORCERY_DEVELOPMENT
+	if (ExplorationCheckpoint::begin(_ctx))
+		return;
+#endif
+	_ctx.controller->initialise();
+	_ctx.controller->set_flag("in_engine");
+	_ctx.controller->go_to(Enums::Screen::ENGINE);
+	_ctx.controller->set_input_mode(Enums::Input::Mode::ENGINE);
+	if (_ctx.game->state->get_party_size() > 0)
+		_ctx.controller->set_character(Enums::CharacterSlot::INSPECT, _ctx.game->state->get_party_char(1).value());
 
 	_pending_seeded_room.reset();
 

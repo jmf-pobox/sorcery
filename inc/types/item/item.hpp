@@ -32,6 +32,7 @@ namespace Sorcery { class ItemType; }
 namespace Sorcery {
 
 class Item {
+		friend class ExplorationCheckpoint;
 
 	public:
 		// Constructors

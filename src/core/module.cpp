@@ -21,6 +21,9 @@
 // the resulting work.
 
 #include "core/module.hpp"
+#ifdef SORCERY_DEVELOPMENT
+#include "development/checkpoint.hpp"
+#endif
 #include "backends/imgui_impl_sdl2.h"		// for ImGui_ImplSDL2_ProcessEvent
 #include "core/application.hpp"				// for Application
 #include "core/context.hpp"					// for Context
@@ -195,6 +198,14 @@ auto Sorcery::Module::process_event(const SDL_Event &event, const EventOptions &
 
 	// Always give ImGui the event first
 	ImGui_ImplSDL2_ProcessEvent(&event);
+
+#ifdef SORCERY_DEVELOPMENT
+	// The dungeon handles F6 itself. Other screens cannot capture a settled turn.
+	if (ExplorationCheckpoint::requested(event)) {
+		ExplorationCheckpoint::reject();
+		return ModuleEvent::CONSUMED;
+	}
+#endif
 
 	if (event.type == SDL_CONTROLLERBUTTONDOWN) {
 

@@ -88,6 +88,7 @@ LABELS = {
 
 _OPTIONAL_ARGUMENT = frozenset(
     {
+        Command.LEVEL_SEVEN,
         Command.REPLAY,
         Command.QUALITY,
         Command.ARCHITECTURE,

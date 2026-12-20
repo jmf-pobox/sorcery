@@ -69,7 +69,7 @@ def build_game(config: Settings) -> Path:
 def execute(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     """Run one operation using its dedicated build directory."""
     if target == Command.LEVEL_SEVEN:
-        play_level_seven(build_game(config))
+        play_level_seven(build_game(config), args)
     elif target in LABELS or target in (
         Command.BUILD,
         Command.TEST,

@@ -92,6 +92,8 @@ jobs:
         run: nix run .#build
       - name: Compare disposable level-seven expeditions
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
+      - name: Replay an exploration checkpoint in a fresh process
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -101,6 +103,8 @@ jobs:
           path: |
             build/automation/
             build/nix/level-seven/
+            build/nix/checkpoints/**/*.log
+            build/nix/checkpoints/**/*.png
             build/nix/coverage/*.xml
             build/nix/coverage/failure.json
             build/nix/coverage/reports/

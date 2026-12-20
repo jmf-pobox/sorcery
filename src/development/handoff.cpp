@@ -8,6 +8,8 @@
 #include "types/character/magic.hpp"
 #include "types/meta.hpp"
 #include "types/state.hpp"
+#include "types/world/explore.hpp"
+#include "types/world/level.hpp"
 #include <chrono>
 #include <cstdlib>
 #include <format>
@@ -150,6 +152,54 @@ auto clear_scenario() -> void {
 	scenario_version = Json::nullValue;
 }
 
+static auto snapshot(const Game &game) -> Json::Value {
+	const auto &state{*game.state};
+	auto result{location(state)};
+	result["revision"] = SORCERY_HANDOFF_REVISION;
+	result["scenario_version"] = scenario_version;
+#ifdef SORCERY_GUI_PROBES
+	result["seed"] = test_seed().value();
+#else
+	result["seed"] = Json::nullValue;
+#endif
+	result["effects"]["light_turns"] = state.get_lit_turns();
+	result["effects"]["maporfic"] = state.get_maporifc();
+	result["effects"]["latumapic"] = state.get_latumapic();
+	result["room_count"] = static_cast<Json::UInt64>(state.level->room_count());
+	result["occupied"] = Json::arrayValue;
+	for (auto id : state.seeded_room_encounters())
+		result["occupied"].append(static_cast<Json::UInt64>(id));
+	for (const auto &[depth, explored] : state.explored) {
+		auto &tiles{result["explored"][std::to_string(depth)]};
+		tiles = Json::arrayValue;
+		for (int y{0}; y < 20; ++y)
+			for (int x{0}; x < 20; ++x)
+				if (explored.at(x, y)) {
+					Json::Value tile;
+					tile.append(x);
+					tile.append(y);
+					tiles.append(tile);
+				}
+	}
+	result["party"] = Json::arrayValue;
+	for (const auto id : state.get_party_characters()) {
+		const auto &hero{game.characters.at(id)};
+		result["party"].append(member(id, hero));
+		for (const auto &item : hero.inventory.items()) {
+			Json::Value detail;
+			detail["name"] = item.get_display_name();
+			detail["regeneration"] = item.get_regen();
+			result["item_details"][std::to_string(id)].append(detail);
+		}
+	}
+	return result;
+}
+
+auto captured(const Game &game) -> void {
+	if (enabled())
+		emit("CAPTURE", snapshot(game));
+}
+
 auto expedition_ready(const Game &game) -> void {
 	if (!std::getenv("SORCERY_TEST_SESSION"))
 		return;
@@ -160,22 +210,8 @@ auto expedition_ready(const Game &game) -> void {
 	if (!enabled())
 		return;
 	const auto elapsed{std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - launch_time)};
-	auto result{location(state)};
-	result["revision"] = SORCERY_HANDOFF_REVISION;
-	// Quickstart has no scenario version. Never infer one from a file beside the executable.
-	result["scenario_version"] = scenario_version;
+	auto result{snapshot(game)};
 	result["elapsed_ms"] = static_cast<Json::Int64>(elapsed.count());
-#ifdef SORCERY_GUI_PROBES
-	result["seed"] = test_seed().value();
-#else
-	result["seed"] = Json::nullValue;
-#endif
-	result["effects"]["light_turns"] = state.get_lit_turns();
-	result["effects"]["maporfic"] = state.get_maporifc();
-	result["effects"]["latumapic"] = state.get_latumapic();
-	result["party"] = Json::arrayValue;
-	for (const auto id : state.get_party_characters())
-		result["party"].append(member(id, game.characters.at(id)));
 	emit("HANDOFF", result);
 }
 

@@ -22,6 +22,7 @@
 
 #include "core/application.hpp"
 #ifdef SORCERY_DEVELOPMENT
+#include "development/checkpoint.hpp"
 #include "development/expedition.hpp"
 #include "development/handoff.hpp"
 #endif
@@ -459,7 +460,10 @@ auto Sorcery::Application::_flow_from_startup_plan(const StartupPlan &plan) -> A
 /// @return
 auto Sorcery::Application::_run_maze(const int mode) -> AppFlow {
 
-	ctx.game->enter_maze();
+#ifdef SORCERY_DEVELOPMENT
+	if (!ExplorationCheckpoint::resuming())
+#endif
+		ctx.game->enter_maze();
 
 	ctx.audio->set_track(Enums::Audio::Track::ENGINE);
 
