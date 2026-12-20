@@ -46,7 +46,6 @@ namespace Sorcery {
 
 // State holds the changable game data
 class State {
-		friend class ExplorationCheckpoint;
 
 	public:
 		// Constructor

@@ -93,7 +93,7 @@ jobs:
       - name: Compare disposable level-seven expeditions
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Replay an exploration checkpoint in a fresh process
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_checkpoint.py automation/tests/test_restored_maze.py --junitxml=build/automation/checkpoint.xml
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

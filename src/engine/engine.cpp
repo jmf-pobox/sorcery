@@ -1503,6 +1503,10 @@ auto Sorcery::Engine::_start_combat(const EncounterOrigin origin, const std::opt
 	EncounterGenerator generator{*_ctx.resources->monsters, *_ctx.resources->encounters};
 	CombatRequest request{
 		.encounter = generator.generate_for_depth(_ctx.game->state->get_depth()), .origin = origin, .room_id = room_id};
+#ifdef SORCERY_DEVELOPMENT
+	if (room_id)
+		Handoff::room_encounter(*room_id, request.encounter);
+#endif
 
 	const auto take_selection = [this](const std::string_view name) -> std::optional<int> {
 		if (!_ctx.controller->has_selected(name))

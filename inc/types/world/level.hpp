@@ -33,7 +33,6 @@
 namespace Sorcery {
 
 class Level {
-		friend class ExplorationCheckpoint;
 
 	public:
 		// Constructors

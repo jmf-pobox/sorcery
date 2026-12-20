@@ -7,6 +7,8 @@
 #include "game/game.hpp"
 #include "types/character/magic.hpp"
 #include "types/meta.hpp"
+#include "types/monster/encounter.hpp"
+#include "types/monster/monstergroup.hpp"
 #include "types/state.hpp"
 #include "types/world/explore.hpp"
 #include "types/world/level.hpp"
@@ -193,6 +195,21 @@ static auto snapshot(const Game &game) -> Json::Value {
 		}
 	}
 	return result;
+}
+
+auto room_encounter(std::size_t room, const Encounter &encounter) -> void {
+	if (!enabled())
+		return;
+	Json::Value result;
+	result["room"] = static_cast<Json::UInt64>(room);
+	for (const auto &group : encounter.groups()) {
+		Json::Value entry;
+		entry["type"] = static_cast<int>(group.type_id());
+		for (const auto &monster : group.monsters())
+			entry["hp"].append(monster.get_current_hp());
+		result["groups"].append(entry);
+	}
+	emit("ROOM_ENCOUNTER", result);
 }
 
 auto captured(const Game &game) -> void {
