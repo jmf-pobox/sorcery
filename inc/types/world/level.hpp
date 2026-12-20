@@ -125,5 +125,4 @@ class Level {
 		auto _add_event_mappings() -> void;
 		auto _identify_rooms() -> void;
 };
-
 }

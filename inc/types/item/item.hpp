@@ -92,5 +92,4 @@ class Item {
 		std::uint64_t _id{0};
 		static inline std::uint64_t _s_id{0};
 };
-
 }
