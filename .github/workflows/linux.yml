@@ -26,11 +26,11 @@ jobs:
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Verify that the default game excludes development features
         run: |
-          nix develop -c bash -ec '
+          nix develop -c bash -e <<'BUILD'
             cmake -S . -B build/plain -G Ninja $SORCERY_CMAKE_FLAGS -DCMAKE_BUILD_TYPE=Release
             cmake --build build/plain --target sorcery -j3
             cmake -DGAME=build/plain/dist/sorcery -DDEVELOPMENT=OFF -P tests/check_build_modes.cmake
-          '
+          BUILD
       - name: Verify development mode without test seeding or tracing
         run: |
           nix develop -c bash -ec '
@@ -41,20 +41,22 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: 3
       BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           lfs: true
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - name: Check the Python runner and measure coverage
-        run: |
-          nix develop -c uv sync --frozen
-          nix run .#automation
+      - name: Install the locked test tools
+        run: nix develop -c uv sync --frozen
       - name: Check assets and changed lines
         env:
           SORCERY_POST_MERGE: ${{ github.event_name == 'push' && '1' || '0' }}
@@ -68,8 +70,32 @@ jobs:
             nix run .#architecture -- HEAD~1
             nix run .#lint
           fi
-      - name: GCC coverage, all CTests and isolated gameplay
-        run: nix run .#coverage
+      - name: Measure Python and C++ coverage against the merge base
+        run: |
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=HEAD~1; fi
+          nix run .#changed-coverage -- "$BASE"
+          cat build/automation/changed.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Authenticate this fork with SonarQube Cloud
+        if: >-
+          github.repository == 'jmf-pobox/sorcery' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        id: sonar-auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          sonar-region: us
+          project-key: jmf-pobox_sorcery
+          export-env: false
+      - name: Check the SonarQube Cloud quality gate
+        if: steps.sonar-auth.outcome == 'success'
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
+          SONAR_REGION: us
+        with:
+          args: >-
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600
       - name: Check visual references
         run: nix run .#compare -- build/nix/coverage
       - name: Reject invalid expeditions before play
