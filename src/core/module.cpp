@@ -202,7 +202,7 @@ auto Sorcery::Module::process_event(const SDL_Event &event, const EventOptions &
 #ifdef SORCERY_DEVELOPMENT
 	// The dungeon handles F6 itself. Other screens cannot capture a settled turn.
 	if (ExplorationCheckpoint::requested(event)) {
-		ExplorationCheckpoint::reject();
+		ExplorationCheckpoint::reject(_ctx);
 		return ModuleEvent::CONSUMED;
 	}
 #endif

@@ -181,6 +181,7 @@ class UI {
 		auto draw_components(std::string_view screen, const int mode = -1) -> void;
 
 		// Handle Transient Messages
+		auto show_notice(std::string text) -> void;
 		auto show_transient(std::string text, std::chrono::milliseconds duration = std::chrono::seconds{2},
 							TransientWidth width = TransientWidth::FIT_TEXT,
 							TransientMode mode = TransientMode::DISMISS_ON_ACTION) -> void;
@@ -288,6 +289,7 @@ class UI {
 		std::vector<unsigned int> _attract_data;
 		std::string _imgui_ini_path;
 		std::optional<TransientMessage> _transient_message;
+		std::optional<TransientMessage> _notice;
 		std::deque<QueuedTransient> _transient_queue;
 		int _ui_music_volume_setting{100};
 
@@ -295,6 +297,8 @@ class UI {
 		bool _reset_arcane_spell_tab{false};
 		bool _reset_divine_spell_tab{false};
 
+		auto _draw_notice() -> void;
+		auto _draw_transient(const TransientMessage &message, bool notice) -> void;
 		auto _get_status_color(Character *character) const -> ImVec4;
 		auto _setup_windows() -> void;
 

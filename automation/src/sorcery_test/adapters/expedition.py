@@ -68,7 +68,6 @@ def play_level_seven(out: Path, args: tuple[str, ...]) -> None:
                 raise JourneyError(f"Expected one quick_start_{key} setting")
         config.write_text(text)
         env = _checkpoint_environment(out, root, args)
-        echo("F6 saves a checkpoint. Resume with: nix run .#level-seven -- resume")
         subprocess.run(
             [root / "sorcery", "--start-engine", "--go-to"],
             cwd=root,
