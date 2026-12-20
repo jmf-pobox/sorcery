@@ -42,17 +42,47 @@ def _wait(game: GameProcess, log: Path, prefix: str, count: int = 1) -> str:
 def _notice(
     window: str, env: dict[str, str], path: Path, *, visible: bool = True
 ) -> None:
-    """Capture the frame and check for a bordered message above the camp menu."""
+    """Check the rendered letters against the expected message above the menu."""
+    # The camp dialog dims the message, so its pixels differ from the automap.
+    reference = Path("tests/visual/checkpoints") / path.name
+    expected = (
+        run(["magick", reference, "-depth", "8", "gray:-"], capture=True)
+        if visible
+        else b""
+    )
     # A log line can precede presentation. Wait for a positive match, but never
     # let the two-second expiry mask a failure to dismiss on movement.
     deadline = time.monotonic() + 1
     while True:
         run(["magick", "import", "-window", window, path], env=env)
-        if _has_notice(path) == visible:
+        if visible and _text_pixels(path, len(expected) // 28) == expected:
+            return
+        if not visible and not _has_notice(path):
             return
         if not visible or time.monotonic() >= deadline:
             pytest.fail(f"Expected notice visible={visible}; see {path}")
         time.sleep(0.05)
+
+
+def _text_pixels(path: Path, width: int) -> bytes:
+    """Crop the centered text, excluding the changing maze and menu behind it."""
+    return run(
+        [
+            "magick",
+            path,
+            "-crop",
+            f"{width}x28+{514 - width // 2}+118",
+            "+repage",
+            "-colorspace",
+            "gray",
+            "-threshold",
+            "45%",
+            "-depth",
+            "8",
+            "gray:-",
+        ],
+        capture=True,
+    )
 
 
 def _has_notice(path: Path) -> bool:
