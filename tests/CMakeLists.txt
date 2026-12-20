@@ -1,3 +1,8 @@
+add_executable(sorcery_dice_tests dice.cpp ../src/types/dice.cpp)
+target_include_directories(sorcery_dice_tests PRIVATE ../inc)
+add_test(NAME independent_dice_rolls COMMAND sorcery_dice_tests)
+set_tests_properties(independent_dice_rolls PROPERTIES LABELS "unit;rules")
+
 add_executable(sorcery_enum_tests enum_roundtrip.cpp ../src/types/meta.cpp)
 target_include_directories(sorcery_enum_tests PRIVATE ../inc)
 if(SORCERY_PORTABLE_ENUMS)
@@ -18,8 +23,13 @@ target_include_directories(sorcery_menu_tests PRIVATE ../inc)
 target_link_libraries(sorcery_menu_tests PRIVATE dear_imgui)
 add_test(NAME menu_keyboard_navigation COMMAND sorcery_menu_tests)
 
+add_executable(sorcery_combat_input_tests combat_input.cpp)
+target_link_libraries(sorcery_combat_input_tests PRIVATE sorcery_engine sorcery_types)
+add_test(NAME combat_keyboard_shortcuts COMMAND sorcery_combat_input_tests)
+set_tests_properties(combat_keyboard_shortcuts PROPERTIES LABELS "component;input")
+
 # Exercise real game/resource objects with isolated saves and no graphics window.
-add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp)
+add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp)
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})

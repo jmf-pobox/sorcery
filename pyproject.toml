@@ -9,7 +9,14 @@ dependencies = ["typer>=0.28,<1", "pydantic>=2.12,<3"]
 sorcery-test = "sorcery_test.cli:main"
 
 [dependency-groups]
-dev = ["punt-oo-ratchet==0.11.1", "ruff", "mypy", "pytest", "pytest-cov"]
+dev = [
+    "punt-oo-ratchet==0.11.1",
+    "ruff",
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "hypothesis>=6.130,<7",
+]
 
 [build-system]
 requires = ["uv_build>=0.11,<0.14"]
@@ -20,11 +27,12 @@ module-root = "automation/src"
 
 [tool.pytest.ini_options]
 testpaths = ["automation/tests"]
-addopts = "--strict-markers -m 'not live'"
-markers = ["live: requires a Nix-built game and a graphical test environment"]
+addopts = "--strict-markers -m 'not live and not properties'"
+markers = ["live: requires a Nix-built game and a graphical test environment", "properties: generates scenarios for the native test binary"]
 
 [tool.coverage.run]
 source = ["sorcery_test"]
+branch = true
 
 [tool.coverage.report]
 fail_under = 90
@@ -32,17 +40,21 @@ show_missing = true
 precision = 2
 
 [tool.ruff]
-line-length = 100
+line-length = 88
 src = ["automation/src"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM"]
+select = ["E4", "E501", "E7", "E9", "F", "I", "UP", "B", "SIM", "ANN", "N", "TC006", "LOG", "G", "T20", "ERA001"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.mypy]
 strict = true
 files = ["automation/src", "automation/tests"]
 
 [tool.oo-ratchet]
+namespace = "sorcery_test"
 roots = ["automation/src/sorcery_test"]
 
 [tool.oo-ratchet.layers]
@@ -50,3 +62,28 @@ entry = ["sorcery_test", "sorcery_test.cli"]
 adapters = ["sorcery_test.adapters", "sorcery_test.adapters.*"]
 application = ["sorcery_test.application", "sorcery_test.application.*"]
 domain = ["sorcery_test.domain", "sorcery_test.domain.*"]
+
+# Keep the same targets as python-oo-ratchet. The five regression checks
+# continue to run independently of the absolute goal.
+[tool.oo-ratchet.goal.layers]
+mode = "enforce"
+allow = 0
+
+[tool.oo-ratchet.goal.design]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.design-advisory]
+allow = 0
+
+[tool.oo-ratchet.goal.oo]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.coupling]
+mode = "advise"
+allow = 0
+
+[tool.oo-ratchet.goal.suppressions]
+mode = "advise"
+allow = 0

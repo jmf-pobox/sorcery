@@ -70,13 +70,14 @@ Brief gameplay videos (from an older version) are also available on [YouTube](ht
 
 Alpha #3 changes will include:
 
+- Combat/Encounter Frameworkv
 - Chests/Traps and Treasure Distribution
 - Saved Game Version Checking
 - Proper Gamepad Support
 - Added Debug/Profile Console
 - Console Profile/Debug Window
 - Added --help and --version cli shortcuts
-- Improved Town Navigation
+- Lots of bug fixes and correcting errors and omissions (thanks to jmf-pobox!)
 
 Check the full changelog in [`doc/CHANGES.md`](doc/CHANGES.md)
 
@@ -147,6 +148,7 @@ Implemented functionality includes:
 
 The broader development cycle is focused on implementing **Magic and Combat**, together with **Creatures, Combat and NPCs**. I will release this functionality as soon as feasible. Content for future Alphas include:
 
+- Combat
 - Encounter tables (included in Alpha 3)
 - Fixed combats
 - Treasure tables (included in Alpha 3)
@@ -200,9 +202,11 @@ The project targets **C++26** and uses C++ reflection, so **GCC 16.1 or later is
 
 Run these commands from the Git checkout with Git LFS artwork installed. Nix supplies Python 3.13 or newer, uv and native tools. The first run installs the packages pinned in `uv.lock`.
 
-- `nix run .#automation` checks the lockfile, Ruff formatting and lint, strict mypy, and pytest with a 90% line coverage minimum.
-- `nix run .#architecture -- <base-ref>` checks suppressions, object design, coupling, imports between layers and design changes with Punt Labs OO Ratchet. The default base is `origin/integration/alpha-3`. Fetch full history first. Reports go in `build/automation/`.
-- `nix run .#test` builds and runs all 15 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
+- `nix run .#automation` checks the lockfile, Ruff formatting and lint, public docstrings, strict mypy and pytest. Both line coverage and the combined line and branch score must reach 90%.
+- `nix run .#properties` uses Hypothesis to generate inventory and party edits, pool and divide gold, and repeat saves and reloads. Each example drives the native test executable with disposable saves. To repeat a run after building, use `nix develop -c uv run --frozen pytest -m properties --hypothesis-seed=817294`. Keep the smallest failing example as a regression test.
+- `nix run .#architecture` runs the five OO Ratchet regression checks and writes their reports plus `goal.json` under `build/automation/`. Both CI workflows run this check, directly or through `quality`.
+- `nix run .#goal` lists every gap against the six zero-gap targets. The goal report enforces layer boundaries and advises on the other targets. The five regression checks remain independent. Both commands compare against the merge base with `origin/integration/alpha-3` by default. Fetch full history and pass `-- <base-ref>` to select another comparison.
+- `nix run .#test` builds and runs all 16 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
 - `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
 - On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `tests/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.

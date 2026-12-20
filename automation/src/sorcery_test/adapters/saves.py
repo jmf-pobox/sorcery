@@ -1,3 +1,5 @@
+"""Check saved characters independently of the game's in-memory roster."""
+
 from __future__ import annotations
 
 import json
@@ -8,7 +10,10 @@ from sorcery_test.domain.session import JourneyError
 
 
 def character(root: Path, identifier: int) -> ET.Element:
-    record = json.loads((root / f"sav/characters/{identifier}.json").read_text())["character"]
+    """Read the saved character and raise JourneyError for an unexpected record."""
+    record = json.loads((root / f"sav/characters/{identifier}.json").read_text())[
+        "character"
+    ]
     hero = ET.fromstring(record["data"]).find("value0")
     if record["version"] != 1 or record["id"] != identifier or hero is None:
         raise JourneyError(f"Unexpected character record {identifier}")
@@ -16,10 +21,14 @@ def character(root: Path, identifier: int) -> ET.Element:
 
 
 def inventory(hero: ET.Element) -> list[int]:
-    return [int(item.findtext("value0", "")) for item in hero.findall("value21/value0/*")]
+    """Return item type IDs in saved pack order."""
+    return [
+        int(item.findtext("value0", "")) for item in hero.findall("value21/value0/*")
+    ]
 
 
 def roster(root: Path, stage: str) -> None:
+    """Raise JourneyError if the roster disagrees with the named checkpoint."""
     first, second = character(root, 1), character(root, 2)
 
     def expect(actual: object, expected: object) -> None:
@@ -47,11 +56,15 @@ def roster(root: Path, stage: str) -> None:
         expect(inventory(second), [armor, sword, sword])
     if stage in ("created", "continued"):
         recruit = character(root, 13)
-        expect([recruit.findtext(f"value{i}") for i in range(4, 8)], ["Thalia", "1", "1", "1"])
+        expect(
+            [recruit.findtext(f"value{i}") for i in range(4, 8)],
+            ["Thalia", "1", "1", "1"],
+        )
         expect(inventory(recruit), [armor, sword])
 
 
 def disable_trap(root: Path) -> None:
+    """Clear the test chest's trap mask in the disposable reward file."""
     path = root / "dat/rewards.json"
     data = json.loads(path.read_text())
     for row in data["reward"]:

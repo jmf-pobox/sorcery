@@ -1,11 +1,16 @@
+"""Define the commands, platform restrictions and validated run settings."""
+
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import final
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class Command(StrEnum):
+    """Identify a supported operation by its command-line spelling."""
+
     BUILD = "build"
     INDEX = "index"
     PLAY = "play"
@@ -28,19 +33,34 @@ class Command(StrEnum):
     LINT = "lint"
     QUALITY = "quality"
     ARCHITECTURE = "architecture"
+    GOAL = "goal"
     AUTOMATION = "automation"
+    PROPERTIES = "properties"
     COVERAGE = "coverage"
     STRESS = "stress"
     SANITIZE = "sanitize"
 
 
+@final
 class Settings(BaseModel):
+    """Validate the build limits, platform and random seed for one invocation."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
     jobs: int = Field(default=6, gt=0)
     repetitions: int = Field(default=10, gt=0)
     seed: int = Field(default=12345, ge=0, le=2**32 - 1)
     darwin: bool = False
     flags: tuple[str, ...] = ()
+
+    def validate_command(self, command: Command, args: tuple[str, ...]) -> None:
+        """Reject unavailable commands and unexpected arguments with ValueError."""
+        if self.darwin and command in LINUX_ONLY:
+            raise ValueError(f"{command} requires Linux X11")
+        if command in {Command.PLAY, Command.LINT}:
+            return
+        limit = int(command in _OPTIONAL_ARGUMENT)
+        if len(args) > limit:
+            raise ValueError(f"Unexpected arguments for {command}")
 
 
 LINUX_ONLY = frozenset(
@@ -65,11 +85,12 @@ LABELS = {
 }
 
 
-def validate(command: Command, args: tuple[str, ...], settings: Settings) -> None:
-    if settings.darwin and command in LINUX_ONLY:
-        raise ValueError(f"{command} requires Linux X11")
-    if command in {Command.PLAY, Command.LINT}:
-        return
-    limit = int(command in {Command.REPLAY, Command.QUALITY, Command.ARCHITECTURE, Command.COMPARE})
-    if len(args) > limit:
-        raise ValueError(f"Unexpected arguments for {command}")
+_OPTIONAL_ARGUMENT = frozenset(
+    {
+        Command.REPLAY,
+        Command.QUALITY,
+        Command.ARCHITECTURE,
+        Command.GOAL,
+        Command.COMPARE,
+    }
+)

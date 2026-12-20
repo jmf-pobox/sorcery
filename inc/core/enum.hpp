@@ -90,6 +90,9 @@ enum class Screen {
 	CREATE_ALIGNMENT,
 	CREATE_CLASS,
 	CREATE_CONFIRM,
+
+	// Quicksaves store the current and previous screen numbers. Append new screens here.
+	COMBAT,
 };
 
 enum class CharacterSlot {

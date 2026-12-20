@@ -10,6 +10,8 @@ from typer.testing import CliRunner
 
 from sorcery_test import cli
 from sorcery_test.adapters import checks, commands, game, native, reports, suite, visual
+from sorcery_test.adapters.tools import git
+from sorcery_test.application.suite import Suite
 from sorcery_test.domain.config import Command, Settings
 from sorcery_test.domain.session import JourneyError
 
@@ -31,11 +33,31 @@ def test_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     assert runner.invoke(commands.app, ["smoke"]).exit_code == 2
 
 
+def test_suite_order() -> None:
+    assert Suite(Command.ALL).operations() == [
+        Command.AUTOMATION,
+        Command.ARCHITECTURE,
+        Command.VERIFY,
+        Command.PROPERTIES,
+        Command.COVERAGE,
+        Command.COMPARE,
+        Command.SANITIZE,
+        Command.STRESS,
+    ]
+    for command in Command:
+        if command != Command.ALL:
+            assert Suite(command).operations() == [command]
+    assert Suite(Command.GAMEPLAY).scenario_trace(42).seed == 42
+    assert Suite(Command.VISUAL).scenario_trace(42).mode == "gameplay"
+    assert Suite(Command.VERIFY).scenario_trace(42).mode == "smoke"
+
+
 def test_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(native, "OUT", tmp_path)
     tools = Mock()
     monkeypatch.setattr(suite, "Native", tools)
-    monkeypatch.setattr(suite, "checks", Mock())
+    verification = Mock()
+    monkeypatch.setattr(suite, "checks", verification)
     monkeypatch.setattr(suite, "reports", Mock())
     compare = Mock()
     exercise = Mock()
@@ -43,6 +65,7 @@ def test_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(game, "exercise", exercise)
     config = Settings(repetitions=2)
     suite.dispatch(config, Command.ALL, ())
+    verification.properties.assert_called_once_with(tmp_path)
     assert [call.args[1].mode for call in exercise.call_args_list] == [
         "smoke",
         "gameplay",
@@ -101,19 +124,34 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(checks, "REPORTS", tmp_path)
     run = Mock(return_value=b"src/file.cpp\0")
     monkeypatch.setattr(checks, "run", run)
-    monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "", "", ""]))
+    monkeypatch.setattr(checks, "git", Mock(side_effect=["sha", "base", "measured"]))
     monkeypatch.setattr(native.CMake, "configure", Mock())
-    result = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}"))
+    report = b'{"distance":{"total":1},"target_changed":true,"next":[{"why":"gap"}]}'
+    result = Mock(return_value=subprocess.CompletedProcess([], 0, stdout=report))
     monkeypatch.setattr(subprocess, "run", result)
     monkeypatch.setenv("SORCERY_POST_MERGE", "1")
     suite.dispatch(Settings(), Command.QUALITY, ("HEAD~1",))
-    assert len(list(tmp_path.glob("*.json"))) == 5
+    assert len(list(tmp_path.glob("*.json"))) == 6
+    assert (tmp_path / "goal.json").exists()
+    assert result.call_args.args[0] == [
+        "oo-ratchet",
+        "goal",
+        "show",
+        checks.SOURCE,
+        "--base-ref",
+        "base",
+        "--json",
+    ]
     assert "--allow-no-improvement" in result.call_args_list[1].args[0]
     suite.dispatch(Settings(), Command.LINT, ())
+    (tmp_path / "coverage.xml").write_text(
+        '<coverage lines-covered="9" lines-valid="10"/>'
+    )
     checks.automation()
-    assert [c.args[0][0] for c in run.call_args_list][-6:] == [
+    assert [c.args[0][0] for c in run.call_args_list][-7:] == [
         "clang-tidy",
         "uv",
+        "ruff",
         "ruff",
         "ruff",
         "mypy",
@@ -123,6 +161,67 @@ def test_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result.return_value = subprocess.CompletedProcess([], 1, stdout=b"failure")
     with pytest.raises(JourneyError, match="Architecture"):
         checks.architecture("HEAD")
+
+
+def test_goal_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = Mock()
+    monkeypatch.setattr(checks, "run", run)
+    monkeypatch.setattr(checks, "git", Mock(return_value="measured"))
+    suite.dispatch(Settings(), Command.GOAL, ("HEAD~1",))
+    run.assert_called_once_with(
+        ["oo-ratchet", "goal", "show", checks.SOURCE, "--base-ref", "measured", "--all"]
+    )
+
+
+def test_branch_coverage_cannot_hide_missing_lines(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(checks, "REPORTS", tmp_path)
+    monkeypatch.setattr(checks, "run", Mock())
+    (tmp_path / "coverage.xml").write_text(
+        '<coverage lines-covered="89" lines-valid="100" '
+        'branches-covered="100" branches-valid="100"/>'
+    )
+    with pytest.raises(JourneyError, match="line coverage"):
+        checks.automation()
+
+
+def test_sync_checks_python_against_fork(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A clone of our fork may have the merged commits but no remote named upstream.
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q", "-b", "fork")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    git("commit", "--allow-empty", "-qm", "shared history")
+    shared = git("rev-parse", "HEAD")
+    git("branch", "dave")
+    integration = "refs/remotes/origin/integration/alpha-3"
+    git("update-ref", integration, shared)
+    baseline = Path(".punt-labs/oo-ratchet/oo-baseline.json")
+    baseline.parent.mkdir(parents=True)
+    baseline.write_text("{}")
+    git("add", "-f", str(baseline))
+    git("commit", "-qm", "adopt")
+    adoption = git("rev-parse", "HEAD")
+    monkeypatch.setattr(checks, "ADOPTION", adoption)
+    assert checks.measured_base(shared) == adoption
+    git("commit", "--allow-empty", "-qm", "measured integration")
+    fork = git("rev-parse", "HEAD")
+    git("update-ref", integration, fork)
+    git("switch", "-q", "dave")
+    git("commit", "--allow-empty", "-qm", "combat")
+    combat = git("rev-parse", "HEAD")
+    git("switch", "-q", "fork")
+    git("merge", "-q", "--no-edit", "dave")
+    assert checks.measured_base(shared) == fork
+    assert checks.measured_base(combat) == fork
+    assert checks.measured_base(adoption) == adoption
+    git("rm", "-q", str(baseline))
+    git("commit", "-qm", "lost baseline")
+    with pytest.raises(JourneyError, match="baseline"):
+        checks.measured_base(git("rev-parse", "HEAD"))
 
 
 def test_artwork(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

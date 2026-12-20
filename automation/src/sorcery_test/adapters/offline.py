@@ -10,6 +10,7 @@ from sorcery_test.domain.config import Settings
 
 
 def main() -> None:
+    """Require all native tests to pass in the current build directory."""
     Native(CMake(Settings(), Path.cwd())).test()
 
 
