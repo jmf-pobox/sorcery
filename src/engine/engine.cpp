@@ -109,6 +109,9 @@ auto Sorcery::Engine::start(const int mode) -> int {
 
 	_ctx.images->unload_all();
 
+#ifdef SORCERY_DEVELOPMENT
+	const bool resumed{ExplorationCheckpoint::resuming()};
+#endif
 	_start_expedition(mode);
 
 	fade_in(
@@ -118,6 +121,9 @@ auto Sorcery::Engine::start(const int mode) -> int {
 		QUICK_FADE);
 
 #ifdef SORCERY_DEVELOPMENT
+	// Give the player the full two seconds once the maze is visible.
+	if (resumed)
+		_ctx.ui->show_notice(_ctx.get_string("CHECKPOINT_RESTORED"));
 	// The first frame can appear while the fade still consumes input.
 	Handoff::expedition_ready(*_ctx.game);
 #endif

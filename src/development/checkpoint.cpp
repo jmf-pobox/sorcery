@@ -176,7 +176,6 @@ auto ExplorationCheckpoint::begin(Context &ctx) -> bool {
 	pending_resume = false;
 	ctx.controller->set_input_mode(Enums::Input::Mode::ENGINE);
 	ctx.ui->close_all_popups();
-	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_RESTORED"));
 	return true;
 }
 }
