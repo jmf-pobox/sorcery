@@ -272,6 +272,59 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
                 child.wait()
 
 
+def test_quiet_checkpoint(tmp_path: Path) -> None:
+    """A normal save and an unavailable action need only an on-screen notice."""
+    log = tmp_path / "quiet.log"
+    with private_display(tmp_path) as env, log.open("wb") as output:
+        env.update(SORCERY_HANDOFF="0", SORCERY_TEST_CHECKPOINT_DIR=str(tmp_path))
+        child = subprocess.Popen(
+            ["sorcery-test", "level-seven"],
+            env=os.environ | env,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            session = Session(GameProcess(child, log))
+            session.expect("ENGINE")
+            window = (
+                run(
+                    ["xdotool", "search", "--onlyvisible", "--name", "^Sorcery$"],
+                    env=env,
+                    capture=True,
+                )
+                .decode()
+                .strip()
+            )
+            run(["xdotool", "windowfocus", window, "key", "F6"], env=env)
+            _notice(window, env, tmp_path / "capture.png")
+            assert (tmp_path / "exploration.bin").is_file()
+            run(["xdotool", "key", "Escape"], env=env)
+            session.expect("ENGINE:dialog")
+            run(["xdotool", "key", "F6"], env=env)
+            _notice(window, env, tmp_path / "camp-rejected.png")
+            for keys, screen in (
+                ("Down Down Down Return", "CASTLE"),
+                ("Escape", "CASTLE:dialog"),
+                ("Return", "MAINMENU"),
+                ("Escape", "MAINMENU:dialog"),
+            ):
+                run(["xdotool", "key", "--delay", "160", *keys.split()], env=env)
+                session.expect(screen)
+            run(["xdotool", "key", "Return"], env=env)
+            assert child.wait(timeout=20) == 0
+            lines = log.read_text(errors="replace").splitlines()
+            assert not [
+                line
+                for line in lines
+                if line.startswith(("F6 saves", "CHECKPOINT_", "CAPTURE "))
+            ]
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+
+
 def test_checkpoint() -> None:
     evidence = Path("build/nix/checkpoints").resolve()
     evidence.mkdir(parents=True, exist_ok=True)

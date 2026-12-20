@@ -102,7 +102,7 @@ auto ExplorationCheckpoint::requested(const SDL_Event &event) -> bool {
 }
 
 auto ExplorationCheckpoint::reject(Context &ctx) -> void {
-	std::cerr << "CHECKPOINT_REJECTED Capture requires a stable exploration turn\n";
+	Handoff::capture_rejected();
 	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_UNAVAILABLE"));
 }
 
@@ -126,7 +126,6 @@ auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> vo
 		for (const auto &item : hero.inventory.items())
 			archive(item._uname, item._regeneration);
 	write_checkpoint(bytes.str());
-	std::cerr << "CHECKPOINT_SAVED turn=" << state.get_turns() << '\n';
 	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_SAVED"));
 	Handoff::captured(*ctx.game);
 } catch (const std::exception &error) {

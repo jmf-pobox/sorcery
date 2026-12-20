@@ -196,8 +196,15 @@ static auto snapshot(const Game &game) -> Json::Value {
 }
 
 auto captured(const Game &game) -> void {
+	if (!enabled())
+		return;
+	std::cerr << "CHECKPOINT_SAVED turn=" << game.state->get_turns() << '\n';
+	emit("CAPTURE", snapshot(game));
+}
+
+auto capture_rejected() -> void {
 	if (enabled())
-		emit("CAPTURE", snapshot(game));
+		std::cerr << "CHECKPOINT_REJECTED Capture requires a stable exploration turn\n";
 }
 
 auto expedition_ready(const Game &game) -> void {
