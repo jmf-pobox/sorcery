@@ -25,7 +25,7 @@
         # ComponentStore uses floating-point std::from_chars, available from macOS 26.
         ++ lib.optionals darwin [ apple-sdk_26 (darwinMinVersionHook "26.0") ];
       tools = with pkgs; [
-        git git-lfs llvmPackages_22.clang-tools cppcheck python3 uv
+        git git-lfs jq llvmPackages_22.clang-tools cppcheck python3 uv
       ] ++ lib.optionals (!darwin) [
         include-what-you-use gdb valgrind doxygen mesa-demos xvfb-run xorg-server xauth xdotool imagemagick gcovr lcov
       ];
@@ -67,7 +67,15 @@
         "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke" "rewards" "chests"
       ] ++ lib.optionals (!darwin) [
         "coverage" "gameplay" "visual" "compare" "stress" "verify-all" "replay"
-      ]) app;
+      ]) app // lib.optionalAttrs (!darwin) {
+        changed-coverage = {
+          type = "app";
+          meta.description = "Measure changed C++ and Python lines against a Git revision";
+          program = "${pkgs.writeShellScript "sorcery-changed-coverage" ''
+            exec nix develop . -c bash nix/changed-coverage.sh "$@"
+          ''}";
+        };
+      };
 
       checks.sorcery = stdenv.mkDerivation {
         name = "sorcery-tests";
