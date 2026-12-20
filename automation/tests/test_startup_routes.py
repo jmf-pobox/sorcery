@@ -147,3 +147,65 @@ def test_quickload_after_combat(tmp_path: Path) -> None:
             replay = moves()
             assert len(replay) == len(first) + 1
             assert replay[-1] == first[-1]
+
+
+def test_incompatible_save_headers(tmp_path: Path) -> None:
+    """Reject the previous versions without replacing any player files."""
+    log = tmp_path / "versions.log"
+    with isolated_game(BUILD) as root, private_display(root) as env:
+        saves = root / "sav"
+
+        def contents() -> dict[Path, bytes]:
+            return {p: p.read_bytes() for p in saves.rglob("*") if p.is_file()}
+
+        with launch(root, log, env, "--start-engine", "--go-to") as game:
+            session = Session(game)
+            session.expect("ENGINE")
+            run(
+                [
+                    "xdotool",
+                    "search",
+                    "--onlyvisible",
+                    "--name",
+                    "^Sorcery$",
+                    "windowfocus",
+                    "key",
+                    "F9",
+                ],
+                env=env,
+            )
+            session.expect("ENGINE")
+            quick = saves / "states/save_state.b64"
+            data = quick.read_bytes()
+            assert (
+                data[:8] == b"SORCERY\0"
+                and int.from_bytes(data[8:12], sys.byteorder) == 2
+            )
+            quick.write_bytes(data[:8] + (1).to_bytes(4, sys.byteorder) + data[12:])
+            before = contents()
+            run(["xdotool", "key", "F10"], env=env)
+            session.expect("ENGINE:dialog")
+            assert "Quicksave version 1 is incompatible" in log.read_text(
+                errors="replace"
+            )
+            run(["xdotool", "key", "Escape"], env=env)
+            session.expect("ENGINE")
+            assert contents() == before
+
+        for file, key, current in (
+            ("game.json", "game", 4),
+            ("characters/1.json", "character", 2),
+        ):
+            path = saves / file
+            original = path.read_bytes()
+            record = json.loads(original)
+            assert record[key]["version"] == current
+            record[key]["version"] -= 1
+            path.write_text(json.dumps(record))
+            before = contents()
+            with launch(root, log, env, "--load") as game:
+                Session(game).expect("MAINMENU:dialog")
+            assert contents() == before
+            path.write_bytes(original)
+        with launch(root, log, env, "--load") as game:
+            Session(game).expect("CASTLE")

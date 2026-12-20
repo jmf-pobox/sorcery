@@ -26,6 +26,7 @@
 #include <system_error>
 
 namespace Sorcery::Test {
+auto check_persistence_matrix(Context &ctx, Game &game) -> void;
 auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path &fixture,
 						  const std::filesystem::path &characters) -> void;
 auto check_rewards(Context &ctx, Game &game, const std::filesystem::path &root) -> void;
@@ -301,6 +302,7 @@ int main(int argc, char **argv) {
 		require(suite == "restore", "Unknown test suite");
 		check_restoration(ctx, game);
 		check_expedition(ctx, game);
+		Sorcery::Test::check_persistence_matrix(ctx, game);
 		check_party_gold(ctx, game);
 		check_inventory_slots();
 		std::cout << "Binary quickload and XML character restoration checks passed\n";

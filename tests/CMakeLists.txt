@@ -34,7 +34,7 @@ set_tests_properties(combat_keyboard_shortcuts PROPERTIES LABELS "component;inpu
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
 add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp
-    prepared_party.cpp)
+    prepared_party.cpp persistence_matrix.cpp)
 if(NOT SORCERY_DEVELOPMENT)
     target_sources(sorcery_save_tests PRIVATE ../src/development/scenarioparty.cpp
         ../src/development/scenarioloadout.cpp)

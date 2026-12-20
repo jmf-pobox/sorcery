@@ -87,7 +87,7 @@ def test_character(tmp_path: Path) -> None:
         <value12><stat><key>7</key><value>{gold}</value></stat></value12>
         <value21><value0>{inventory}</value0></value21></value0></root>"""
         (directory / f"{i}.json").write_text(
-            json.dumps({"character": {"id": i, "version": 1, "data": xml}})
+            json.dumps({"character": {"id": i, "version": 2, "data": xml}})
         )
 
     write(1, [10, 1])
