@@ -23,6 +23,9 @@
 #include <SDL.h> // Required by SDL defines
 
 #include "core/application.hpp" // for Application
+#ifdef SORCERY_DEVELOPMENT
+#include "development/handoff.hpp"
+#endif
 #include <memory>				// for make_unique
 
 /// @brief Executablele Entry Point
@@ -30,6 +33,9 @@
 /// @param argv Command Line Arguments
 /// @return An exit code
 auto main(int argc, char *argv[]) -> int {
+#ifdef SORCERY_DEVELOPMENT
+	Sorcery::Handoff::start_clock();
+#endif
 
 	// Create an Application Instance
 	auto app{std::make_unique<Sorcery::Application>(argc, argv)};

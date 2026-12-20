@@ -21,6 +21,10 @@
 // the resulting work.
 
 #include "core/application.hpp"
+#ifdef SORCERY_DEVELOPMENT
+#include "development/expedition.hpp"
+#include "development/handoff.hpp"
+#endif
 #include "cereal/archives/binary.hpp"	  // for BinaryInputArchive, Binary...
 #include "common/enum.hpp"				  // for Class, Align, Align::NO_ALIGN
 #include "core/audio/audioplayer.hpp"	  // for AudioPlayer
@@ -418,6 +422,12 @@ auto Sorcery::Application::_flow_from_startup_plan(const StartupPlan &plan) -> A
 		break;
 
 	case GameBootstrap::NEW_GAME:
+#ifdef SORCERY_DEVELOPMENT
+		if (plan.go_to && Development::start_expedition(ctx, [this] {
+				_start_new_game(false);
+			}))
+			break;
+#endif
 		_start_new_game(plan.party == PartyMode::QUICKSTART);
 		break;
 
@@ -566,6 +576,9 @@ auto Sorcery::Application::update() -> void {
 /// @brief
 /// @return
 auto Sorcery::Application::_run_main_menu() -> AppFlow {
+#ifdef SORCERY_DEVELOPMENT
+	Handoff::clear_scenario();
+#endif
 
 	ctx.audio->set_track(Enums::Audio::Track::MAIN_MENU);
 

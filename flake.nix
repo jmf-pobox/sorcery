@@ -63,7 +63,7 @@
       };
 
       apps = lib.genAttrs ([
-        "architecture" "goal" "automation" "properties" "startup" "menu" "saves"
+        "architecture" "goal" "automation" "properties" "startup" "menu" "saves" "level-seven"
         "build" "test" "verify" "play" "lint" "quality" "index" "unit" "component" "integration" "sanitize" "smoke" "rewards" "chests"
       ] ++ lib.optionals (!darwin) [
         "coverage" "gameplay" "visual" "compare" "stress" "verify-all" "replay"
@@ -80,7 +80,8 @@
         };
         cmakeBuildType = "Debug";
         inherit nativeBuildInputs buildInputs;
-        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ];
+        cmakeFlags = flags ++ [ "-DSORCERY_BUILD_TESTS=ON" "-DSORCERY_GUI_PROBES=ON" ]
+          ++ lib.optional (self ? rev) "-DSORCERY_SOURCE_REVISION=${self.rev}";
         doCheck = true;
         checkPhase = let
           python = pkgs.python3.withPackages (ps: [ ps.pydantic ]);

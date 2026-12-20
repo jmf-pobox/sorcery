@@ -14,6 +14,7 @@ class Command(StrEnum):
     BUILD = "build"
     INDEX = "index"
     PLAY = "play"
+    LEVEL_SEVEN = "level-seven"
     TEST = "test"
     UNIT = "unit"
     COMPONENT = "component"

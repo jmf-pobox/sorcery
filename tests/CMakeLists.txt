@@ -1,3 +1,7 @@
+add_test(NAME game_build_mode COMMAND ${CMAKE_COMMAND}
+    "-DGAME=$<TARGET_FILE:sorcery>" "-DDEVELOPMENT=${SORCERY_DEVELOPMENT}" "-DPROBES=${SORCERY_GUI_PROBES}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check_build_modes.cmake")
+
 add_executable(sorcery_dice_tests dice.cpp ../src/types/dice.cpp)
 target_include_directories(sorcery_dice_tests PRIVATE ../inc)
 add_test(NAME independent_dice_rolls COMMAND sorcery_dice_tests)
@@ -30,7 +34,11 @@ set_tests_properties(combat_keyboard_shortcuts PROPERTIES LABELS "component;inpu
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
 add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp
-    prepared_party.cpp ../src/game/scenarioparty.cpp)
+    prepared_party.cpp)
+if(NOT SORCERY_DEVELOPMENT)
+    target_sources(sorcery_save_tests PRIVATE ../src/development/scenarioparty.cpp
+        ../src/development/scenarioloadout.cpp)
+endif()
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})

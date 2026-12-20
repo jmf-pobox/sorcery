@@ -1,7 +1,7 @@
 #include "core/context.hpp"
 #include "core/random.hpp"
+#include "development/scenarioparty.hpp"
 #include "game/game.hpp"
-#include "game/scenarioparty.hpp"
 #include "test_assert.hpp"
 #include "types/character/create.hpp"
 #include "types/character/magic.hpp"
@@ -13,11 +13,35 @@
 #include <format>
 #include <fstream>
 #include <json/reader.h>
+#include <set>
 #include <stdexcept>
 #include <string_view>
 
 namespace Sorcery::Test {
 namespace {
+	auto check_loadout(const Character &hero, const Json::Value &row) -> void {
+		const auto &items{row["inventory"]};
+		require(hero.inventory.size() == items.size(), "Wrong inventory size");
+		for (unsigned int i{0}; i < items.size(); ++i) {
+			const auto &item{hero.inventory.items().at(i)};
+			require(enum_name(item.get_type_id()) == items[i]["type"].asString(), "Item order changed");
+			require(item.get_known() == items[i]["known"].asBool(), "Identification changed");
+			require(item.get_equipped() == items[i]["equipped"].asBool(), "Equipment changed");
+		}
+		std::set<std::string> expected;
+		for (const auto &spell : row["known_spells"])
+			expected.insert(spell.asString());
+		const auto magic{hero.magic()};
+		for (const auto &spell : magic.get_spells())
+			if (spell.known)
+				require(expected.erase(std::string{enum_name(spell.id)}) == 1, "Unexpected learned spell");
+		require(expected.empty(), "Missing learned spell");
+		for (auto i{0u}; i < 7; ++i) {
+			require(magic.mage_current_spellpoints().at(i + 1) == row["arcane"][i].asUInt(), "Wrong arcane points");
+			require(magic.priest_current_spellpoints().at(i + 1) == row["divine"][i].asUInt(), "Wrong divine points");
+		}
+	}
+
 	auto check_bonuses(const Character &hero, unsigned int id) -> void {
 		// Expectations for Gareth, Mira, Pip, Clara, Ansel and Rowan, in fixture ID order.
 		using enum Enums::Character::Ability;
@@ -99,6 +123,7 @@ namespace {
 					"Wrong HP");
 			require(enum_name(hero.get_status()) == row["status"].asString(), "Wrong status");
 			require(hero.get_gold() == row["gold"].asUInt(), "Wrong gold");
+			check_loadout(hero, row);
 			for (const auto &[attribute, score] : hero.get_cur_attr())
 				require(score == row["attributes"][std::string{enum_name(attribute)}].asInt(), "Wrong attribute");
 			check_bonuses(hero, row["id"].asUInt());
@@ -135,6 +160,24 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	invalid = source;
 	invalid["version"] = 2;
 	reject(ctx, game, invalid, "version");
+	invalid = source;
+	invalid["party"][0]["inventory"][0]["type"] = "NOT_AN_ITEM";
+	reject(ctx, game, invalid, "item type");
+	invalid = source;
+	invalid["party"][5]["inventory"][0]["type"] = "PLATE_MAIL";
+	reject(ctx, game, invalid, "equip");
+	invalid = source;
+	invalid["party"][0]["inventory"][0]["type"] = "PLATE_PLUS_2_NEUTRAL";
+	reject(ctx, game, invalid, "equip");
+	invalid = source;
+	invalid["party"][0]["inventory"][1]["charges"] = 4;
+	reject(ctx, game, invalid, "charges");
+	invalid = source;
+	invalid["party"][0]["known_spells"].append("DIOS");
+	reject(ctx, game, invalid, "casting ability");
+	invalid = source;
+	invalid["party"][3]["divine"][1] = 10;
+	reject(ctx, game, invalid, "spell points");
 	prepare_scenario_party(ctx, game, source);
 	check_roster(game, source["party"]);
 	game.save_game();
@@ -168,5 +211,13 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 		prepare_scenario_party(ctx, game, source);
 		check_roster(game, source["party"]);
 	}
+	// Only the priest's remaining second-level points change on the final start.
+	auto variant{source};
+	variant["party"][3]["divine"][1] = 0;
+	game.wipe_data();
+	game.reset();
+	prepare_scenario_party(ctx, game, variant);
+	check_roster(game, variant["party"]);
+	require(source["party"][3]["divine"][1].asUInt() == 1, "Original loadout changed");
 }
 }
