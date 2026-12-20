@@ -1,0 +1,172 @@
+#include "core/context.hpp"
+#include "core/random.hpp"
+#include "game/game.hpp"
+#include "game/scenarioparty.hpp"
+#include "test_assert.hpp"
+#include "types/character/create.hpp"
+#include "types/character/magic.hpp"
+#include "types/dice.hpp"
+#include "types/meta.hpp"
+#include "types/state.hpp"
+#include <array>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <json/reader.h>
+#include <stdexcept>
+#include <string_view>
+
+namespace Sorcery::Test {
+namespace {
+	auto check_bonuses(const Character &hero, unsigned int id) -> void {
+		// Expectations for Gareth, Mira, Pip, Clara, Ansel and Rowan, in fixture ID order.
+		using enum Enums::Character::Ability;
+		const auto check = [&](Enums::Character::Ability key, const char *name, std::array<int, 6> scores) {
+			const auto expected{scores.at(id - 1)};
+			const auto actual{hero.abilities().at(key)};
+			if (expected != actual)
+				throw AssertionFailure{
+					std::format("{} {}: expected {}, observed {}", hero.get_name(), name, expected, actual)};
+		};
+		check(ATTACK_MODIFIER, "attack", {2, 1, 0, 0, 0, 0});
+		check(BONUS_DAMAGE, "damage", {2, 1, 0, 0, 0, 0});
+		check(UNARMED_DAMAGE, "unarmed damage", {6, 5, 4, 4, 4, 4});
+		check(MAGE_SPELL_LEARN, "mage learning", {0, 0, 0, 0, 55, 62});
+		check(PRIEST_SPELL_LEARN, "priest learning", {0, 0, 0, 56, 53, 0});
+		check(IDENTIFY_FOES, "identify foes", {30, 30, 33, 40, 41, 39});
+		check(VITALITY_BONUS, "vitality bonus", {1, 2, 0, 0, 0, 0});
+		check(BONUS_HIT_POINTS, "HP bonus", {1, 2, 0, 0, 0, 0});
+		check(DEAD_RESURRECT, "resurrection", {98, 100, 86, 92, 86, 89});
+		check(ASHES_RESURRECT, "ashes", {88, 91, 76, 82, 76, 79});
+		check(DI_KADORTO_RESURRECT, "resurrection spell", {64, 68, 48, 56, 48, 52});
+		check(INITIATIVE_MODIFIER, "initiative", {0, 0, -4, 0, 0, 0});
+		check(IDENTIFY_TRAP, "trap detection", {13, 12, 95, 12, 11, 14});
+		// The game's floating-point calculation at agility 18 yields 9 or 10 depending
+		// on compiler contraction. Compare Pip with a fresh native calculation on this build.
+		if (hero.get_class() == Enums::Character::Class::THIEF) {
+			auto reference{hero};
+			reference[ACTIVATE_TRAP] = -1;
+			reference.create().finalise();
+			require(hero.abilities().at(ACTIVATE_TRAP) == reference[ACTIVATE_TRAP], "Stale thief trap activation");
+		} else {
+			require(hero.abilities().at(ACTIVATE_TRAP) == 100, "Wrong trap activation");
+		}
+		check(BASE_AVOID_PIT, "avoid pit", {52, 48, 72, 48, 44, 56});
+		check(BASE_RESIST_BONUS, "resistance", {3, 4, 4, 4, 2, 4});
+		check(EQUIPMENT_INTACT_ON_WIPE, "equipment survival", {52, 57, 80, 61, 52, 57});
+		check(RESISTANCE_VS_POISON_PARALYSIS, "poison", {7, 7, 0, 0, 0, 0});
+		check(RESISTANCE_VS_CRITICAL_HIT, "critical hit", {7, 7, 0, 0, 0, 0});
+		check(RESISTANCE_VS_STONING, "stoning", {0, 0, 0, 9, 4, 0});
+		check(RESISTANCE_VS_BREATH_ATTACKS, "breath", {0, 0, 0, 0, 6, 2});
+		check(RESISTANCE_VS_POISON_GAS_TRAP, "poison gas", {0, 4, 7, 0, 0, 0});
+		check(RESISTANCE_VS_MAGE_PRIEST_TRAP, "magic trap", {0, 0, 2, 0, 4, 7});
+		check(RESISTANCE_VS_SILENCE, "silence", {0, 0, 3, 0, 4, 7});
+	}
+
+	auto check_refresh(Character &hero) -> void {
+		using enum Enums::Character::Ability;
+		auto copy{hero};
+		copy[HP_GAIN_PER_TURN] = 2;
+		copy[HP_LOSS_PER_TURN] = 1;
+		copy[POISON_STRENGTH] = 3;
+		copy[BONUS_PRIEST_SPELLS] = 1;
+		copy[BONUS_MAGE_SPELLS] = 2;
+		copy[CURRENT_ARMOUR_CLASS] = 4;
+		const auto before{copy.abilities()};
+		copy.attributes()[Enums::Character::Attribute::STRENGTH] = 18;
+		copy.create().refresh_derived_abilities();
+		require(copy[ATTACK_MODIFIER] == 3, "Strength 18 must grant +3");
+		copy.attributes()[Enums::Character::Attribute::STRENGTH] = 17;
+		copy.create().refresh_derived_abilities();
+		require(copy.abilities() == before, "Recalculating bonuses changed unrelated abilities");
+		require(copy.magic().mage_current_spellpoints() == hero.magic().mage_current_spellpoints() &&
+					copy.magic().priest_current_spellpoints() == hero.magic().priest_current_spellpoints(),
+				"Spell points changed");
+	}
+
+	auto check_roster(Game &game, const Json::Value &members) -> void {
+		require(game.state->get_party_characters() == std::vector{1u, 2u, 3u, 4u, 5u, 6u}, "Party order changed");
+		require(game.characters.size() == 6, "Unexpected roster size");
+		for (const auto &row : members) {
+			const auto &hero{game.characters.at(row["id"].asUInt())};
+			require(hero.get_name() == row["name"].asString(), "Wrong character name");
+			require(enum_name(hero.get_class()) == row["class"].asString(), "Wrong class");
+			require(enum_name(hero.get_race()) == row["race"].asString(), "Wrong race");
+			require(enum_name(hero.get_alignment()) == row["alignment"].asString(), "Wrong alignment");
+			require(hero.get_level() == row["level"].asInt() && hero.get_cur_xp() < hero.get_next_xp(), "Wrong level");
+			require(hero.get_location() == Enums::Character::Location::PARTY, "Hero missing from party");
+			require(hero.get_current_hp() == row["hp"].asInt() && hero.get_max_hp() == row["max_hp"].asInt(),
+					"Wrong HP");
+			require(enum_name(hero.get_status()) == row["status"].asString(), "Wrong status");
+			require(hero.get_gold() == row["gold"].asUInt(), "Wrong gold");
+			for (const auto &[attribute, score] : hero.get_cur_attr())
+				require(score == row["attributes"][std::string{enum_name(attribute)}].asInt(), "Wrong attribute");
+			check_bonuses(hero, row["id"].asUInt());
+		}
+	}
+
+	auto reject(Context &ctx, Game &game, const Json::Value &input, std::string_view reason) -> void {
+		try {
+			prepare_scenario_party(ctx, game, input);
+		} catch (const std::invalid_argument &error) {
+			require(std::string_view{error.what()}.contains(reason), "Wrong validation failure");
+			require(game.characters.empty() && !game.state->party_has_members(), "Invalid input changed the party");
+			return;
+		}
+		throw AssertionFailure{"Invalid party accepted"};
+	}
+}
+
+auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path &fixture,
+						  const std::filesystem::path &characters) -> void {
+	std::ifstream file{fixture};
+	require(file.good(), "Missing experienced party fixture");
+	Json::Value source;
+	file >> source;
+	auto invalid{source};
+	invalid["party"][5]["id"] = 1;
+	reject(ctx, game, invalid, "duplicate");
+	invalid = source;
+	invalid["party"][5]["attributes"]["IQ"] = 9;
+	reject(ctx, game, invalid, "class");
+	invalid = source;
+	invalid["party"][0]["hp"] = 73;
+	reject(ctx, game, invalid, "hp");
+	invalid = source;
+	invalid["version"] = 2;
+	reject(ctx, game, invalid, "version");
+	prepare_scenario_party(ctx, game, source);
+	check_roster(game, source["party"]);
+	game.save_game();
+	game.characters.clear();
+	game.state->clear_party();
+	game.load_game();
+	check_roster(game, source["party"]);
+	check_refresh(game.characters.at(1));
+	game.wipe_data();
+	game.reset();
+	// Simulate a failed install of the second character without relying on file permissions.
+	const auto blocked{characters / "2.json"};
+	std::filesystem::create_directories(blocked);
+	bool failed{false};
+	try {
+		prepare_scenario_party(ctx, game, source);
+	} catch (const std::filesystem::filesystem_error &) {
+		failed = true;
+	}
+	require(failed && std::filesystem::is_directory(blocked), "Expected a failed second character save");
+	require(!std::filesystem::exists(characters / "1.json"), "Failed roster left a saved hero");
+	require(game.characters.empty() && !game.state->party_has_members(), "Failed save changed the live roster");
+	std::filesystem::remove(blocked);
+	prepare_scenario_party(ctx, game, source);
+	check_roster(game, source["party"]);
+	for (const auto seed : {7u, 817294u}) {
+		game.wipe_data();
+		game.reset();
+		ctx.random->seed(seed);
+		Dice::_random.seed(seed);
+		prepare_scenario_party(ctx, game, source);
+		check_roster(game, source["party"]);
+	}
+}
+}

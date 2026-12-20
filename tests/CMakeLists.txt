@@ -29,7 +29,8 @@ add_test(NAME combat_keyboard_shortcuts COMMAND sorcery_combat_input_tests)
 set_tests_properties(combat_keyboard_shortcuts PROPERTIES LABELS "component;input")
 
 # Exercise real game/resource objects with isolated saves and no graphics window.
-add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp)
+add_executable(sorcery_save_tests save_restore.cpp campaign.cpp encounters.cpp rewards.cpp chests.cpp properties.cpp
+    prepared_party.cpp ../src/game/scenarioparty.cpp)
 target_include_directories(sorcery_save_tests PRIVATE ../inc)
 get_target_property(sorcery_runtime_libraries sorcery LINK_LIBRARIES)
 target_link_libraries(sorcery_save_tests PRIVATE ${sorcery_runtime_libraries})
@@ -40,6 +41,10 @@ add_dependencies(sorcery_save_tests sorcery)
 add_test(NAME saved_game_runtime_restoration
     COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(saved_game_runtime_restoration PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+configure_file(fixtures/experienced-six.json experienced-six.json COPYONLY)
+add_test(NAME prepared_party COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" prepared-party)
+set_tests_properties(prepared_party PROPERTIES LABELS "integration;persistence"
+    ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1;SORCERY_TEST_SEED=12345")
 add_test(NAME campaign_progression COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" campaign)
 add_test(NAME room_encounters COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" encounters)
 if(SORCERY_GUI_PROBES)

@@ -23,3 +23,7 @@ FixNamespaceComments: false
 SortUsingDeclarations: true
 Cpp11BracedListStyle: true
 AllowShortNamespacesOnASingleLine: true
+---
+Language: Json
+BasedOnStyle: LLVM
+ColumnLimit: 120
