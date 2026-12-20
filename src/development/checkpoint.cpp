@@ -101,8 +101,9 @@ auto ExplorationCheckpoint::requested(const SDL_Event &event) -> bool {
 		   std::getenv("SORCERY_EXPEDITION");
 }
 
-auto ExplorationCheckpoint::reject() -> void {
+auto ExplorationCheckpoint::reject(Context &ctx) -> void {
 	std::cerr << "CHECKPOINT_REJECTED Capture requires a stable exploration turn\n";
+	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_UNAVAILABLE"));
 }
 
 auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> void try {
@@ -112,7 +113,7 @@ auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> vo
 		controller.has_flag("want_help") || controller.has_flag("want_return_to_town") ||
 		controller.has_flag("want_quit_expedition") || controller.has_flag("want_take_elevator") ||
 		ctx.ui->popup_manager->active() || ctx.ui->has_transient() || !state.room_encounters_seeded())
-		return reject();
+		return reject(ctx);
 	std::ostringstream random;
 	random << ctx.random->_random << ' ' << Dice::_random;
 	std::ostringstream bytes;
@@ -126,9 +127,11 @@ auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> vo
 			archive(item._uname, item._regeneration);
 	write_checkpoint(bytes.str());
 	std::cerr << "CHECKPOINT_SAVED turn=" << state.get_turns() << '\n';
+	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_SAVED"));
 	Handoff::captured(*ctx.game);
 } catch (const std::exception &error) {
 	std::cerr << "CHECKPOINT_REJECTED " << error.what() << '\n';
+	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_FAILED"));
 }
 
 auto ExplorationCheckpoint::restore(Context &ctx) -> void {
@@ -174,6 +177,7 @@ auto ExplorationCheckpoint::begin(Context &ctx) -> bool {
 	pending_resume = false;
 	ctx.controller->set_input_mode(Enums::Input::Mode::ENGINE);
 	ctx.ui->close_all_popups();
+	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_RESTORED"));
 	return true;
 }
 }

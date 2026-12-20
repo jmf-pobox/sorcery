@@ -39,6 +39,51 @@ def _wait(game: GameProcess, log: Path, prefix: str, count: int = 1) -> str:
     pytest.fail(f"Missing {prefix} on {game.screen()}; see {log}")
 
 
+def _notice(
+    window: str, env: dict[str, str], path: Path, *, visible: bool = True
+) -> None:
+    """Capture the frame and check for a bordered message above the camp menu."""
+    # A log line can precede presentation. Wait for a positive match, but never
+    # let the two-second expiry mask a failure to dismiss on movement.
+    deadline = time.monotonic() + 1
+    while True:
+        run(["magick", "import", "-window", window, path], env=env)
+        if _has_notice(path) == visible:
+            return
+        if not visible or time.monotonic() >= deadline:
+            pytest.fail(f"Expected notice visible={visible}; see {path}")
+        time.sleep(0.05)
+
+
+def _has_notice(path: Path) -> bool:
+    pixels = run(
+        [
+            "magick",
+            path,
+            "-crop",
+            "200x120+414+72",
+            "+repage",
+            "-colorspace",
+            "gray",
+            "-threshold",
+            "65%",
+            "-depth",
+            "8",
+            "gray:-",
+        ],
+        capture=True,
+    )
+    # Top and bottom borders are continuous; lettering lies between them.
+    widths = [
+        row.count(255)
+        for row in (pixels[i : i + 200] for i in range(0, len(pixels), 200))
+    ]
+    borders = [y for y, width in enumerate(widths) if width >= 195]
+    framed = bool(borders) and borders[-1] - borders[0] >= 40
+    lettering = any(15 < width < 170 for width in widths[45:75])
+    return framed and lettering
+
+
 def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
     log = root / ("resume.log" if resume else "capture.log")
     with private_display(root) as env, log.open("wb") as output:
@@ -82,6 +127,7 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
                 key("F6", "ENGINE:dialog")
                 assert "stable" in _wait(game, log, "CHECKPOINT_REJECTED ")
                 assert not (root / "exploration.bin").exists()
+                _notice(window, env, root / "camp-rejected.png")
                 key("Return", "INSPECT")
                 run(
                     ["magick", "import", "-window", window, root / "before.png"],
@@ -113,7 +159,15 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
                     ["magick", "import", "-window", window, root / "after.png"], env=env
                 )
                 key("Escape")
+                # A directory at the destination makes the final rename fail.
+                path = root / "exploration.bin"
+                path.mkdir()
                 key("F6")
+                assert _wait(game, log, "CHECKPOINT_REJECTED ", 2)
+                _notice(window, env, root / "write-failed.png")
+                path.rmdir()
+                key("F6 F6")
+                assert _wait(game, log, "CHECKPOINT_SAVED ", 2) == "turn=1"
                 state = json.loads(_wait(game, log, "CAPTURE "))
                 assert (root / "exploration.bin").is_file()
             else:
@@ -129,12 +183,10 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
             assert state["room_count"] == 36 and len(state["occupied"]) == 9
             assert [11, 7] in state["explored"]["-7"]
             state.pop("elapsed_ms", None)
-            run(
-                ["magick", "import", "-window", window, log.with_suffix(".png")],
-                env=env,
-            )
+            _notice(window, env, log.with_suffix(".png"))
             offset = len(log.read_bytes())
             key("x")
+            _notice(window, env, root / "dismissed.png", visible=False)
             key("Up")
             key("Left")
             key("Up")
@@ -150,9 +202,13 @@ def _play(root: Path, resume: bool) -> tuple[dict[str, object], list[str]]:
             saved = (root / "exploration.bin").read_bytes()
             key("F6", "AUTOMAP")
             assert "stable" in _wait(
-                game, log, "CHECKPOINT_REJECTED ", 1 if resume else 2
+                game, log, "CHECKPOINT_REJECTED ", 1 if resume else 3
             )
+            _notice(window, env, root / "map-rejected.png")
             assert (root / "exploration.bin").read_bytes() == saved
+            if resume:
+                game.pause(2.1)
+                _notice(window, env, root / "expired.png", visible=False)
             key("Escape")
             key("Escape", "ENGINE:dialog")
             run(

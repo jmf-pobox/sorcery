@@ -352,6 +352,7 @@ auto Sorcery::UI::display_engine() -> void {
 
 	// Transient overlay
 	draw_transient();
+	_draw_notice();
 
 	// And Cursor and Help etc on Top
 	draw_debug();
@@ -389,6 +390,7 @@ auto Sorcery::UI::display_screen(const Enums::Screen screen, const std::any &pay
 	_setup_windows();
 
 	screens->display(screen, payload);
+	_draw_notice();
 
 	// And Cursor and Help etc on Top
 	if (screen != Enums::Screen::SPLASH) {
@@ -3076,6 +3078,12 @@ auto Sorcery::UI::_priest_spell_index(Enums::Magic::SpellID id) -> std::size_t {
 	return static_cast<std::size_t>(std::to_underlying(id) - std::to_underlying(Enums::Magic::SpellID::BADIOS));
 }
 
+// Notices must not replace a queued reward or make the next action wait.
+auto Sorcery::UI::show_notice(std::string text) -> void {
+	_notice = TransientMessage{.text = std::move(text),
+							   .expires = std::chrono::steady_clock::now() + std::chrono::seconds{2}};
+}
+
 auto Sorcery::UI::show_transient(std::string text, const std::chrono::milliseconds duration, const TransientWidth width,
 								 const TransientMode mode) -> void {
 
@@ -3104,6 +3112,7 @@ auto Sorcery::UI::queue_transient(std::string text, const std::chrono::milliseco
 
 auto Sorcery::UI::clear_transient_on_action() -> void {
 
+	_notice.reset();
 	if (!_transient_message)
 		return;
 
@@ -3115,6 +3124,7 @@ auto Sorcery::UI::clear_transient_on_action() -> void {
 
 auto Sorcery::UI::clear_transient() -> void {
 
+	_notice.reset();
 	_transient_message.reset();
 	_transient_queue.clear();
 }
@@ -3146,10 +3156,20 @@ auto Sorcery::UI::draw_transient() -> void {
 			.text = std::move(next.text), .expires = now + next.duration, .width = next.width, .mode = next.mode};
 	}
 
-	if (!_transient_message)
-		return;
+	if (_transient_message)
+		_draw_transient(*_transient_message, false);
+}
 
-	const auto &message{*_transient_message};
+auto Sorcery::UI::_draw_notice() -> void {
+	if (!_notice)
+		return;
+	if (std::chrono::steady_clock::now() >= _notice->expires)
+		_notice.reset();
+	else
+		_draw_transient(*_notice, true);
+}
+
+auto Sorcery::UI::_draw_transient(const TransientMessage &message, const bool notice) -> void {
 	const auto component{components->get("engine_base_ui:transient_message")};
 
 	set_Font(fonts->get_current_font(component.font).value(), metrics->font_sz());
@@ -3162,7 +3182,10 @@ auto Sorcery::UI::draw_transient() -> void {
 
 	// This is a real top-level window, so screen-space positioning is appropriate. Pin it to Sorcery's main viewport
 	ImGui::SetNextWindowViewport(viewport->ID);
-	ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2{0.5f, 0.5f});
+	auto center{viewport->GetCenter()};
+	if (notice)
+		center.y = viewport->Pos.y + viewport->Size.y * 0.22f; // Leave the camp menu visible.
+	ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2{0.5f, 0.5f});
 	ImGui::SetNextWindowSize(ImVec2{width, height});
 	ImGui::SetNextWindowBgAlpha(1.0f);
 
@@ -3171,7 +3194,7 @@ auto Sorcery::UI::draw_transient() -> void {
 	set_StyleVar(ImGuiStyleVar_WindowRounding, frame_rd);
 	set_StyleColor(ImGuiCol_WindowBg, component.background);
 
-	with_Window("##transient_message", nullptr,
+	with_Window(notice ? "##notice" : "##transient_message", nullptr,
 				ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs |
 					ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking) {
 

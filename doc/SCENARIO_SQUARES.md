@@ -2,7 +2,9 @@
 
 Run `nix run .#level-seven` from the repository root to play on level seven with the six heroes in `tests/fixtures/experienced-six.json`. Press `M` for the map and `Escape` to return. The game runs in a temporary directory. Quitting discards ordinary saves made during play. Launch again to start fresh.
 
-Press **F6** while exploring with no menu, message or transition in progress. Check the terminal for `CHECKPOINT_SAVED` and the turn number. Run `nix run .#level-seven -- resume` to continue in a new disposable game. F6 replaces the single local checkpoint at `build/nix/level-seven/exploration.bin`. Resuming leaves it available for another replay. F9 and F10 still operate on the disposable game's ordinary quicksave.
+Press **F6** while exploring with no menu, message or transition in progress. “Checkpoint Saved!” confirms the save. Run `nix run .#level-seven -- resume` to continue in a new disposable game. “Checkpoint Restored!” appears when you return to the maze. Both notices disappear after two seconds or on your next move. You can press F6 again while the notice is visible.
+
+F6 replaces the single local checkpoint at `build/nix/level-seven/exploration.bin`. Resuming leaves it available for another replay. If saving fails, check the terminal for details. F9 and F10 still operate on the disposable game's ordinary quicksave.
 
 Use only checkpoints you made locally with the same executable and seed (default `12345`). Rebuilding can invalidate them. The file contains a native binary archive. The checksum detects accidental corruption; it cannot establish who wrote a file. Never load someone else's file. Combat, animations and menus are outside the supported capture points.
 
