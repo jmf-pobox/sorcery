@@ -2,6 +2,7 @@
 #ifdef SORCERY_GUI_PROBES
 #include "core/testseed.hpp"
 #endif
+#include "engine/define.hpp"
 #include "expedition_revision.hpp"
 #include "game/game.hpp"
 #include "types/character/magic.hpp"
@@ -22,6 +23,46 @@ namespace {
 	using Clock = std::chrono::steady_clock;
 	Clock::time_point launch_time;
 	Json::Value scenario_version;
+
+	auto enabled() -> bool {
+		const auto *flag{std::getenv("SORCERY_HANDOFF")};
+		return flag && std::string_view{flag} == "1" && std::getenv("SORCERY_TEST_SESSION");
+	}
+
+	auto location(const State &state) -> Json::Value {
+		const auto position{state.get_player_pos()};
+		Json::Value result;
+		result["format"] = 1;
+		result["turn"] = state.get_turns();
+		result["depth"] = state.get_depth();
+		result["x"] = position.x;
+		result["y"] = position.y;
+		result["facing"] = std::string{enum_name(state.get_player_facing())};
+		return result;
+	}
+
+	auto emit(std::string_view event, const Json::Value &result) -> void {
+		Json::StreamWriterBuilder writer;
+		writer["indentation"] = "";
+		std::cerr << event << ' ' << Json::writeString(writer, result) << '\n';
+	}
+
+	auto action_name(int movement) -> const char * {
+		switch (movement) {
+		case MOVE_FORWARD:
+			return "forward";
+		case MOVE_BACKWARD:
+			return "backward";
+		case MOVE_TURN_LEFT:
+			return "left";
+		case MOVE_TURN_RIGHT:
+			return "right";
+		case MOVE_TURN_AROUND:
+			return "around";
+		default:
+			return "unknown";
+		}
+	}
 
 	auto points(const std::map<unsigned int, unsigned int> &slots) -> Json::Value {
 		Json::Value values{Json::arrayValue};
@@ -116,12 +157,10 @@ auto expedition_ready(const Game &game) -> void {
 	const auto position{state.get_player_pos()};
 	std::cerr << std::format("EXPEDITION_READY depth={} x={} y={} facing={} party={}\n", state.get_depth(), position.x,
 							 position.y, std::to_underlying(state.get_player_facing()), state.get_party_size());
-	const auto *enabled{std::getenv("SORCERY_HANDOFF")};
-	if (!enabled || std::string_view{enabled} != "1")
+	if (!enabled())
 		return;
 	const auto elapsed{std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - launch_time)};
-	Json::Value result;
-	result["format"] = 1;
+	auto result{location(state)};
 	result["revision"] = SORCERY_HANDOFF_REVISION;
 	// Quickstart has no scenario version. Never infer one from a file beside the executable.
 	result["scenario_version"] = scenario_version;
@@ -131,19 +170,21 @@ auto expedition_ready(const Game &game) -> void {
 #else
 	result["seed"] = Json::nullValue;
 #endif
-	result["turn"] = state.get_turns();
-	result["depth"] = state.get_depth();
-	result["x"] = position.x;
-	result["y"] = position.y;
-	result["facing"] = std::string{enum_name(state.get_player_facing())};
 	result["effects"]["light_turns"] = state.get_lit_turns();
 	result["effects"]["maporfic"] = state.get_maporifc();
 	result["effects"]["latumapic"] = state.get_latumapic();
 	result["party"] = Json::arrayValue;
 	for (const auto id : state.get_party_characters())
 		result["party"].append(member(id, game.characters.at(id)));
-	Json::StreamWriterBuilder writer;
-	writer["indentation"] = "";
-	std::cerr << "HANDOFF " << Json::writeString(writer, result) << '\n';
+	emit("HANDOFF", result);
+}
+
+auto movement_completed(const Game &game, int movement, bool moved) -> void {
+	if (!enabled())
+		return;
+	auto result{location(*game.state)};
+	result["action"] = action_name(movement);
+	result["moved"] = moved;
+	emit("MOVEMENT", result);
 }
 }

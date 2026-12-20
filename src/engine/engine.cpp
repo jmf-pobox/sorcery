@@ -380,6 +380,9 @@ auto Sorcery::Engine::start(const int mode) -> int {
 						},
 						QUICK_FADE);
 				}
+#ifdef SORCERY_DEVELOPMENT
+				Handoff::movement_completed(*_ctx.game, movement, has_moved);
+#endif
 			}
 		}
 
