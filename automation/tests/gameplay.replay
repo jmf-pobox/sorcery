@@ -3,8 +3,6 @@ launch
 input windowfocus GAME
 input mousemove 0 0
 expect MAINMENU
-input windowsize --sync GAME 1280 720
-input windowsize --sync GAME 1028 600
 input key --delay 160 Return
 expect MAINMENU:dialog
 input key --delay 160 Return
@@ -168,6 +166,8 @@ launch
 input windowfocus GAME
 input mousemove 0 0
 expect MAINMENU
+input windowsize --sync GAME 1280 720
+input windowsize --sync GAME 1028 600
 input key --delay 160 Down Return
 expect CASTLE
 input key --delay 160 Escape

@@ -74,13 +74,7 @@ class Journey:
             JourneyError: A transition, saved result or visual check failed.
         """
         with self._driver.start():
-            self._driver.capture("mainmenu")
-            if full:
-                self._driver.send("windowsize --sync GAME 1280 720")
-                self._driver.pause(1)
-                self._driver.capture("wide")
-                self._driver.send("windowsize --sync GAME 1028 600")
-                self._driver.pause(1)
+            self._driver.capture("empty-menu" if full else "mainmenu")
             self._key("MAINMENU:dialog")
             self._driver.capture("confirm")
             self._key("CASTLE")
@@ -92,6 +86,13 @@ class Journey:
             self._town()
         self._driver.saved("game.json")
         with self._driver.start():
+            # Both menu references show Continue Game enabled.
+            self._driver.capture("mainmenu")
+            self._driver.send("windowsize --sync GAME 1280 720")
+            self._driver.pause(1)
+            self._driver.capture("wide")
+            self._driver.send("windowsize --sync GAME 1028 600")
+            self._driver.pause(1)
             self._key("CASTLE", _SELECT_SECOND)
             self._driver.capture("continued")
             self._driver.roster("continued")
