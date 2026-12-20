@@ -29,10 +29,12 @@
 #include "core/debug.hpp"
 #include "core/enum.hpp" // for CharacterSlot, Screen
 #include "core/random.hpp"
+#include "core/resources.hpp"
 #include "display/ui/popupmanager.hpp"	 // for PopupManager
 #include "display/ui/ui.hpp"			 // for UI, TransientMode, Trans...
 #include "game/game.hpp"				 // for Game
 #include "magic/enum.hpp"
+#include "resources/spellstore.hpp"
 #include "types/character/character.hpp" // for Character
 #include "types/character/magic.hpp"	 // for ConstCharacterMagic
 #include "types/state.hpp"				 // for State
@@ -280,7 +282,8 @@ auto Sorcery::Chest::_open(const int character_id) -> void {
 auto Sorcery::Chest::_cast_calfo(const int character_id) -> void {
 
 	auto &character{_ctx.game->characters.at(character_id)};
-	if (!character.magic().spend_spell_point(Enums::Magic::SpellType::DIVINE, 2)) {
+	if (const auto spell{_ctx.resources->spells->get(Enums::Magic::SpellID::CALFO)};
+		!character.magic().spend_spell_point(spell.type, spell.level)) {
 		_state.state = Enums::Chests::State::MENU;
 		return;
 	}
