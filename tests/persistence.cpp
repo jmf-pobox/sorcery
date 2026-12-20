@@ -34,18 +34,25 @@ const std::string version_one = R"({"game":{"version":1,"id":1,"key":"legacy","s
 const std::string version_two = R"({"game":{"version":2,"id":1,"key":"legacy","status":"OK",
 "started":1000,"last_played":2000,"data":"original"}})";
 
-TEST_CASE_METHOD(Scratch, "Reject an Alpha 2 save without modifying it", "[persistence]") {
-	std::ofstream{game, std::ios::binary} << version_one;
+const std::string version_three = R"({"game":{"version":3,"id":1,"key":"legacy","status":"OK",
+"started":1000,"last_played":2000,"data":"original"}})";
+
+TEST_CASE_METHOD(Scratch, "Reject earlier saves without modifying them", "[persistence]") {
+	const int version = GENERATE(1, 2);
+	const auto &original{version == 1 ? version_one : version_two};
+	std::ofstream{game, std::ios::binary} << original;
 	Sorcery::SaveStore store{game, roster};
-	REQUIRE_THROWS_WITH(store.load_game_state(), "Incompatible saved game version 1. Saved game version 2 needed.");
+	const auto message{"Incompatible saved game version " + std::to_string(version) +
+					   ".\nSaved game version 3 needed."};
+	REQUIRE_THROWS_WITH(store.load_game_state(), message);
 	REQUIRE_THROWS_AS(store.save_game_state(1, "legacy", "replacement"), std::runtime_error);
 	std::ifstream input{game, std::ios::binary};
 	const std::string bytes{std::istreambuf_iterator<char>{input}, {}};
-	REQUIRE(bytes == version_one);
+	REQUIRE(bytes == original);
 }
 
-TEST_CASE_METHOD(Scratch, "Read a version-two envelope and update it without losing identity", "[persistence]") {
-	std::ofstream{game} << version_two;
+TEST_CASE_METHOD(Scratch, "Read a version-three envelope and update it without losing identity", "[persistence]") {
+	std::ofstream{game} << version_three;
 	Sorcery::SaveStore store{game, roster};
 	const auto before = store.load_game_state();
 	REQUIRE(before);
@@ -64,19 +71,21 @@ TEST_CASE_METHOD(Scratch, "Read a version-two envelope and update it without los
 TEST_CASE_METHOD(Scratch, "Damaged or incompatible saves are rejected", "[persistence]") {
 	Sorcery::SaveStore store{game, roster};
 	REQUIRE_FALSE(store.load_game_state());
-	auto record = version_two;
+	auto record = version_three;
 	SECTION("truncated") {
 		record.resize(13);
 	}
 	SECTION("unsupported version") {
-		record.replace(record.find(":2"), 2, ":99");
+		record.replace(record.find(":3"), 2, ":99");
 	}
 	SECTION("missing identity") {
 		record.erase(record.find("legacy"), 6);
 	}
 	std::ofstream{game} << record;
 	REQUIRE_THROWS_AS(store.load_game_state(), std::runtime_error);
-	REQUIRE(fs::file_size(game) == record.size());
+	std::ifstream input{game, std::ios::binary};
+	const std::string bytes{std::istreambuf_iterator<char>{input}, {}};
+	REQUIRE(bytes == record);
 }
 
 TEST_CASE_METHOD(Scratch, "A blocked temporary write leaves the previous save readable", "[persistence]") {
@@ -113,9 +122,9 @@ TEST_CASE_METHOD(Scratch, "Roster changes persist independently and wipe preserv
 
 TEST_CASE_METHOD(Scratch, "Reject every truncated prefix without altering the damaged file", "[reliability]") {
 	Sorcery::SaveStore store{game, roster};
-	for (std::size_t length = 0; length < version_two.size(); ++length) {
+	for (std::size_t length = 0; length < version_three.size(); ++length) {
 		CAPTURE(length);
-		const auto prefix = version_two.substr(0, length);
+		const auto prefix = version_three.substr(0, length);
 		std::ofstream{game, std::ios::binary} << prefix;
 		REQUIRE_THROWS_AS(store.load_game_state(), std::runtime_error);
 		std::ifstream input{game, std::ios::binary};
