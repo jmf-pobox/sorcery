@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -84,3 +85,65 @@ def test_dungeon_start(
                 session.expect("ENGINE")
             run(["xdotool", "key", "m"], env=env)
             session.expect("AUTOMAP")
+
+
+def test_quickload_after_combat(tmp_path: Path) -> None:
+    """An F9 save after leaving combat must accept COMBAT as the previous screen."""
+    log = tmp_path / "combat.log"
+    with isolated_game(BUILD) as root, private_display(root) as env:
+        env.update(SORCERY_HANDOFF="1", SORCERY_TEST_SEED="12345")
+        with launch(root, log, env, "--start-engine", "--go-to") as game:
+            session = Session(game)
+            session.expect("ENGINE")
+            run(
+                [
+                    "xdotool",
+                    "search",
+                    "--onlyvisible",
+                    "--name",
+                    "^Sorcery$",
+                    "windowfocus",
+                ],
+                env=env,
+                timeout=10,
+            )
+
+            def keys(*names: str) -> None:
+                run(["xdotool", "key", "--delay", "60", *names], env=env, timeout=10)
+
+            def moves() -> list[tuple[int, str]]:
+                rows = [
+                    json.loads(line[9:])
+                    for line in log.read_text().splitlines()
+                    if line.startswith("MOVEMENT ")
+                ]
+                return [(row["turn"], row["facing"]) for row in rows]
+
+            # Turn in place until the seeded encounter. Run or leave in peace.
+            for _ in range(24):
+                if game.screen() == "COMBAT":
+                    break
+                keys(*(["Right"] * 10))
+            session.expect("COMBAT")
+            for _ in range(16):
+                if game.screen() != "COMBAT":
+                    break
+                keys("r", "l")
+                game.pause(0.5)
+            session.expect("ENGINE")
+            keys("F9")
+            session.expect("ENGINE")
+            saved = root / "sav/states/save_state.b64"
+            assert saved.read_bytes().startswith(b"SORCERY\x00")
+            before = moves()
+            keys("Right")
+            session.expect("ENGINE")
+            first = moves()
+            assert len(first) == len(before) + 1
+            keys("F10")
+            session.expect("ENGINE")
+            keys("Right")
+            session.expect("ENGINE")
+            replay = moves()
+            assert len(replay) == len(first) + 1
+            assert replay[-1] == first[-1]

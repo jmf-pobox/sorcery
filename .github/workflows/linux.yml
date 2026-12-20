@@ -83,7 +83,7 @@ jobs:
       - name: Check live revision and scenario labels across games
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_handoff.py automation/tests/test_scenario_exit.py
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_handoff.py automation/tests/test_scenario_exit.py automation/tests/test_startup_routes.py
       - name: Generate party, inventory, gold and save scenarios
         env:
           SORCERY_TEST_BUILD: build/nix/coverage

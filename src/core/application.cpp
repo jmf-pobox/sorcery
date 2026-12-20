@@ -58,6 +58,7 @@
 #include "types/character/inventory.hpp" // for Inventory
 #include "types/enum.hpp"				 // for TypeID, TypeID::LEATHER_ARMOR
 #include "types/item/itemtype.hpp"		 // for ItemType
+#include "types/meta.hpp"
 #include "types/scopedtimer.hpp"
 #include "types/state.hpp" // for State
 #include <algorithm>	   // for __contains_fn, __transform_fn
@@ -303,10 +304,8 @@ auto Sorcery::Application::load_state_from_binary(const std::filesystem::path &f
 				throw std::runtime_error{"Quicksave refers to a missing party member."};
 		}
 
-		const auto valid_screen = [](const Enums::Screen screen) -> bool {
-			return screen >= Enums::Screen::NONE && screen <= Enums::Screen::CREATE_CONFIRM;
-		};
-		if (!valid_screen(staged_controller.is_at()) || !valid_screen(staged_controller.get_last_screen()))
+		// Returning to the maze leaves COMBAT as the previous screen. Its saved ID follows CREATE_CONFIRM.
+		if (enum_name(staged_controller.is_at()).empty() || enum_name(staged_controller.get_last_screen()).empty())
 			throw std::runtime_error{"Quicksave contains an invalid screen identifier."};
 		if (input.peek() != std::char_traits<char>::eof())
 			throw std::runtime_error{"Quicksave contains unexpected trailing data."};
