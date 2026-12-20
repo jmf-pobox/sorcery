@@ -197,7 +197,7 @@ auto Sorcery::SaveStore::wipe_data() -> void {
 
 			unsigned int character_id{};
 
-			const auto [ptr, conversion_error]{std::from_chars(stem.data(), stem.data() + stem.size(), character_id)};
+			const auto [ptr, conversion_error] = std::from_chars(stem.data(), stem.data() + stem.size(), character_id);
 
 			const bool valid_character_file{conversion_error == std::errc{} && ptr == stem.data() + stem.size() &&
 											character_id > 0};
@@ -736,7 +736,7 @@ auto Sorcery::SaveStore::get_character_ids(const unsigned int game_id) const -> 
 
 			unsigned int character_id{};
 
-			const auto [ptr, conversion_error]{std::from_chars(stem.data(), stem.data() + stem.size(), character_id)};
+			const auto [ptr, conversion_error] = std::from_chars(stem.data(), stem.data() + stem.size(), character_id);
 
 			/*
 			 * Accept only complete positive integer filenames:
