@@ -25,13 +25,7 @@ def _read(path: Path) -> dict[str, Any]:
     return data
 
 
-def _base(data: dict[str, Any], name: str) -> Scenario:
-    if "roster" in data:
-        if set(data) != {"name", "placement", "effects", "roster"}:
-            raise ValueError("Invalid resolved scenario")
-        roster = data["roster"]
-    else:
-        roster = data
+def _roster(roster: object) -> bytes:
     if not isinstance(roster, dict) or set(roster) != {"version", "party"}:
         raise ValueError("Expected a versioned roster")
     if type(roster["version"]) is not int or roster["version"] != 1:
@@ -45,9 +39,15 @@ def _base(data: dict[str, Any], name: str) -> Scenario:
         )
     ):
         raise ValueError("Expected six named heroes")
+    return json.dumps(roster).encode()
+
+
+def _base(data: dict[str, Any], name: str) -> Scenario:
+    if "roster" in data and set(data) != {"name", "placement", "effects", "roster"}:
+        raise ValueError("Invalid resolved scenario")
     return Scenario(
         name,
-        json.dumps(roster).encode(),
+        _roster(data.get("roster", data)),
         Placement.model_validate(data.get("placement", {})),
         Effects.model_validate(data.get("effects", {})),
     )

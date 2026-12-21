@@ -158,6 +158,16 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	invalid["party"][0]["hp"] = 73;
 	reject(ctx, game, invalid, "hp");
 	invalid = source;
+	invalid["party"][0]["poison"] = -1;
+	reject(ctx, game, invalid, "poison");
+	invalid = source;
+	invalid["party"][0]["status"] = "DEAD";
+	reject(ctx, game, invalid, "hp");
+	invalid = source;
+	for (auto &member : invalid["party"])
+		member["status"] = "HELD";
+	reject(ctx, game, invalid, "active");
+	invalid = source;
 	invalid["version"] = 2;
 	reject(ctx, game, invalid, "version");
 	invalid = source;
@@ -219,5 +229,19 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	prepare_scenario_party(ctx, game, variant);
 	check_roster(game, variant["party"]);
 	require(source["party"][3]["divine"][1].asUInt() == 1, "Original loadout changed");
+	game.wipe_data();
+	game.reset();
+	variant["party"][0]["hp"] = 3;
+	variant["party"][1]["poison"] = 2;
+	variant["party"][2]["status"] = "HELD";
+	variant["party"][3]["status"] = "DEAD";
+	variant["party"][3]["hp"] = 0;
+	prepare_scenario_party(ctx, game, variant);
+	require(game.characters.at(1).get_current_hp() == 3 && game.characters.at(2).get_poisoned_rate() == 2,
+			"Missing injury or poison");
+	require(game.characters.at(3).get_status() == Enums::Character::Status::HELD &&
+				game.characters.at(4).get_status() == Enums::Character::Status::DEAD &&
+				game.characters.at(4).get_current_hp() == 0,
+			"Missing starting conditions");
 }
 }

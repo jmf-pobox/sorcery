@@ -1,0 +1,4 @@
+{
+  "extends": "../tests/fixtures/experienced-six.json",
+  "characters": {"Clara": {"divine": {"2": 0}}}
+}

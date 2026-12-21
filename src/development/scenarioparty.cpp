@@ -6,6 +6,7 @@
 #include "types/character/create.hpp"
 #include "types/meta.hpp"
 #include "types/state.hpp"
+#include <algorithm>
 #include <array>
 #include <format>
 #include <json/value.h>
@@ -72,11 +73,15 @@ namespace {
 		creation.refresh_derived_abilities();
 		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
 		hero[Ability::MAX_HP] = maximum;
-		hero.set_current_hp(number(row["hp"], "hp", 1, maximum));
+		const auto status{choice(row, "status", Status::LOST)};
+		if (status != Status::OK && status != Status::HELD && status != Status::DEAD)
+			throw std::invalid_argument{"Unsupported starting status"};
+		const bool dead{status == Status::DEAD};
+		hero.set_current_hp(number(row["hp"], "hp", dead ? 0 : 1, dead ? 0 : maximum));
 		hero.set_gold(number(row["gold"], "gold", 0, std::numeric_limits<int>::max()));
-		if (row["status"] != "OK")
-			throw std::invalid_argument{"Expected an active hero with status OK"};
-		hero.set_status(Status::OK);
+		hero.set_status(status);
+		if (row.isMember("poison"))
+			hero.set_poisoned_rate(number(row["poison"], "poison", 0, dead ? 0 : std::numeric_limits<int>::max()));
 		hero.set_location(Location::PARTY);
 		creation.set_stage(Stage::COMPLETED);
 	}
@@ -114,6 +119,11 @@ auto prepare_scenario_party(Context &ctx, Game &game, const Json::Value &scenari
 		}
 		order.push_back(id);
 	}
+
+	if (std::ranges::none_of(roster, [](const auto &entry) {
+			return entry.second.get_status() == Status::OK;
+		}))
+		throw std::invalid_argument{"Expected at least one active hero"};
 
 	// SaveStore assigns IDs in insertion order. Write only after validating every hero.
 	if (start_empty_game)

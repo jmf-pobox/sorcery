@@ -15,6 +15,7 @@ class Command(StrEnum):
     INDEX = "index"
     PLAY = "play"
     LEVEL_SEVEN = "level-seven"
+    SCENARIO = "scenario"
     TEST = "test"
     UNIT = "unit"
     COMPONENT = "component"
@@ -57,7 +58,7 @@ class Settings(BaseModel):
         """Reject unavailable commands and unexpected arguments with ValueError."""
         if self.darwin and command in LINUX_ONLY:
             raise ValueError(f"{command} requires Linux X11")
-        if command in {Command.PLAY, Command.LINT}:
+        if command in {Command.PLAY, Command.LINT, Command.SCENARIO}:
             return
         limit = int(command in _OPTIONAL_ARGUMENT)
         if len(args) > limit:

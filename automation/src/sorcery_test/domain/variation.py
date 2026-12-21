@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Literal, Self, final
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+_document = TypeAdapter(dict[str, Any])
 
 
 class Placement(BaseModel):
@@ -47,6 +49,15 @@ class _Changes(BaseModel):
     inventory: list[_Item] = Field(default_factory=list)
     add_items: list[_Item] = Field(default_factory=list)
 
+    @staticmethod
+    def _set_points(counts: list[int], slots: dict[str | int, int]) -> None:
+        if len(set(map(str, slots))) != len(slots):
+            raise ValueError("Duplicate spell level")
+        for level, points in slots.items():
+            if str(level) not in tuple("1234567") or points < 0:
+                raise ValueError(f"Invalid spell level or count: {level}")
+            counts[int(level) - 1] = points
+
     def apply(self, hero: dict[str, Any]) -> None:
         """Apply only named fields to a private copy, using one-based spell levels."""
         fields = self.model_dump(exclude_unset=True)
@@ -54,13 +65,7 @@ class _Changes(BaseModel):
             raise ValueError("Choose inventory or add_items")
         hero["inventory"].extend(fields.pop("add_items", []))
         for book in ("arcane", "divine"):
-            slots = fields.pop(book, {})
-            if len(set(map(str, slots))) != len(slots):
-                raise ValueError("Duplicate spell level")
-            for level, points in slots.items():
-                if str(level) not in tuple("1234567") or points < 0:
-                    raise ValueError(f"Invalid {book} level or count: {level}")
-                hero[book][int(level) - 1] = points
+            self._set_points(hero[book], fields.pop(book, {}))
         hero.update(fields)
         if hero["hp"] > hero["max_hp"] or (hero["hp"] == 0) != (
             hero["status"] == "DEAD"
@@ -94,29 +99,22 @@ class Scenario:
     roster: bytes
     placement: Placement = Placement()
     effects: Effects = Effects()
-    _changes: str = "{}"
+    _changes: bytes = b"{}"
 
     @property
     def changes(self) -> dict[str, Any]:
         """Return only the differences from the immediate parent."""
-        result: dict[str, Any] = json.loads(self._changes)
-        return result
+        return _document.validate_json(self._changes)
 
     def resolve(self) -> str:
         """Return a self-contained document with no parent references."""
-        return (
-            json.dumps(
-                dict(
-                    name=self.name,
-                    roster=json.loads(self.roster),
-                    placement=self.placement.model_dump(),
-                    effects=self.effects.model_dump(),
-                ),
-                sort_keys=True,
-                indent=2,
-            )
-            + "\n"
+        data = dict(
+            name=self.name,
+            roster=_document.validate_json(self.roster),
+            placement=self.placement.model_dump(),
+            effects=self.effects.model_dump(),
         )
+        return _document.dump_json(data, indent=2).decode() + "\n"
 
     def derive(
         self,
@@ -127,13 +125,13 @@ class Scenario:
         effects: Effects | None = None,
     ) -> Self:
         """Replace selected hero fields, placement or active spells."""
-        data = json.loads(self.roster)
+        data = _document.validate_json(self.roster)
         changes = {}
         for who, patch in (characters or {}).items():
             matches = [row for row in data["party"] if row["name"] == who]
             if len(matches) != 1:
                 raise ValueError(f"Unknown or ambiguous character: {who}")
-            old = json.loads(json.dumps(matches[0]))
+            old = deepcopy(matches[0])
             _Changes.model_validate(patch).apply(matches[0])
             changes.update(_differences(old, matches[0], who))
         square = placement or self.placement
@@ -145,5 +143,9 @@ class Scenario:
             _differences(self.effects.model_dump(), spells.model_dump(), "effects")
         )
         return type(self)(
-            name, json.dumps(data).encode(), square, spells, json.dumps(changes)
+            name,
+            _document.dump_json(data),
+            square,
+            spells,
+            _document.dump_json(changes),
         )
