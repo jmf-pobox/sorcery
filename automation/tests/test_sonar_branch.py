@@ -30,7 +30,7 @@ def test_sonar_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
                 "TARGET": target,
                 "BASE": base,
                 "PR_NUMBER": "47",
-                "GITHUB_HEAD_REF": "fix/stairs",
+                "GITHUB_HEAD_REF": "fix/stairs+coverage",
             },
             text=True,
             timeout=10,
@@ -45,7 +45,7 @@ def test_sonar_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     flags = route("pull_request", "integration/alpha-3")
     assert "-Dsonar.pullrequest.base=branch-integration-alpha-3" in flags
     assert "-Dsonar.pullrequest.key=47" in flags
-    assert "-Dsonar.pullrequest.branch=fix/stairs" in flags
+    assert "-Dsonar.pullrequest.branch=fix/stairs+coverage" in flags
     assert "sonar.branch.name" not in flags
     assert git("rev-parse", "refs/remotes/origin/branch-integration-alpha-3") == base
     assert git("rev-parse", "HEAD") == head

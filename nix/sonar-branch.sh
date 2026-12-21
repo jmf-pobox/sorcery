@@ -7,7 +7,8 @@ revision=$(git rev-parse HEAD)
 case "$GITHUB_EVENT_NAME" in
   pull_request)
     # The scanner also resolves its comparison branch in the runner's Git checkout.
-    [[ $PR_NUMBER =~ ^[0-9]+$ && $GITHUB_HEAD_REF =~ ^[a-zA-Z0-9._/-]+$ ]]
+    [[ $PR_NUMBER =~ ^[0-9]+$ ]]
+    git check-ref-format "refs/heads/$GITHUB_HEAD_REF"
     git merge-base --is-ancestor "$BASE" HEAD
     git update-ref "refs/remotes/origin/$analysis" "$BASE" ''
     printf '%s ' "-Dsonar.pullrequest.key=$PR_NUMBER" \
