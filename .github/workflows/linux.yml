@@ -161,6 +161,10 @@ jobs:
             build/nix/level-seven/
             build/nix/actions/
             build/nix/coverage/actions/
+            build/nix/coverage/journeys/**/*.json
+            build/nix/coverage/journeys/**/*.jsonl
+            build/nix/coverage/journeys/**/*.png
+            build/nix/coverage/journeys/**/*.log
             build/nix/checkpoints/**/*.log
             build/nix/checkpoints/**/*.png
             build/nix/coverage/*.xml
