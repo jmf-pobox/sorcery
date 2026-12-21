@@ -76,27 +76,6 @@ jobs:
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=HEAD~1; fi
           nix run .#changed-coverage -- "$BASE"
           cat build/automation/changed.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Authenticate this fork with SonarQube Cloud
-        if: >-
-          github.repository == 'jmf-pobox/sorcery' &&
-          (github.event_name == 'push' ||
-           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
-        id: sonar-auth
-        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
-        with:
-          sonar-region: us
-          project-key: jmf-pobox_sorcery
-          export-env: false
-      - name: Check the SonarQube Cloud quality gate
-        if: steps.sonar-auth.outcome == 'success'
-        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
-        env:
-          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
-          SONAR_REGION: us
-        with:
-          args: >-
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.qualitygate.timeout=600
       - name: Check visual references
         run: nix run .#compare -- build/nix/coverage
       - name: Reject invalid expeditions before play
@@ -121,6 +100,27 @@ jobs:
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Replay an exploration checkpoint in a fresh process
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
+      - name: Authenticate this fork with SonarQube Cloud
+        if: >-
+          github.repository == 'jmf-pobox/sorcery' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        id: sonar-auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          sonar-region: us
+          project-key: jmf-pobox_sorcery
+          export-env: false
+      - name: Check the SonarQube Cloud quality gate
+        if: steps.sonar-auth.outcome == 'success'
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
+          SONAR_REGION: us
+        with:
+          args: >-
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
