@@ -134,4 +134,14 @@ def test_inventory_and_slots() -> None:
         base.derive("bad", characters={"Mira": {"inventory": [], "add_items": []}})
     with pytest.raises(ValueError, match="Duplicate"):
         base.derive("bad", characters={"Clara": {"divine": {2: 0, "2": 1}}})
-    assert load_scenario(Path("scenarios/werdna-approach.json")).placement.depth == -9
+    approach = load_scenario(Path("scenarios/werdna-approach.json"))
+    assert approach.placement.depth == -9
+    assert approach.changes["Gareth.inventory.5"] == [
+        None,
+        {"type": "RING_OF_HEALING", "known": True, "equipped": False},
+    ]
+    assert "Gareth.inventory" not in approach.changes
+    with pytest.raises(ValueError, match="poison"):
+        base.derive(
+            "invalid", characters={"Mira": {"status": "DEAD", "hp": 0, "poison": 2}}
+        )

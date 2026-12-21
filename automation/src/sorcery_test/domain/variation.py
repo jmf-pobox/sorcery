@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
+from itertools import zip_longest
 from typing import Any, Literal, Self, final
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -67,6 +68,12 @@ class _Changes(BaseModel):
         for book in ("arcane", "divine"):
             self._set_points(hero[book], fields.pop(book, {}))
         hero.update(fields)
+        self._check_health(hero)
+
+    @staticmethod
+    def _check_health(hero: dict[str, Any]) -> None:
+        if hero["status"] == "DEAD" and hero.get("poison", 0):
+            raise ValueError("A dead hero cannot start with poison")
         if hero["hp"] > hero["max_hp"] or (hero["hp"] == 0) != (
             hero["status"] == "DEAD"
         ):
@@ -81,8 +88,8 @@ def _differences(
         old = before.get(key, 0 if key == "poison" else None)
         if old == value:
             continue
-        if key in ("divine", "arcane") and isinstance(old, list):
-            for level, (left, right) in enumerate(zip(old, value, strict=True), 1):
+        if isinstance(old, list) and isinstance(value, list):
+            for level, (left, right) in enumerate(zip_longest(old, value), 1):
                 if left != right:
                     changes[f"{prefix}.{key}.{level}"] = [left, right]
         else:
