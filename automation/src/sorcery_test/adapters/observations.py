@@ -40,17 +40,24 @@ class Observations:
 
     def read(self, game: GameProcess, tag: str, offset: int = 0) -> dict[str, Any]:
         """Wait for a complete report emitted after the corresponding input."""
-        prefix = tag.encode() + b" "
-        deadline = game.now() + 8
+        # Instrumented startup includes asset loading and the splash screen.
+        deadline = game.now() + (30 if tag == "HANDOFF" else 8)
         while game.now() < deadline:
             game.screen()
-            with self.log.open("rb") as stream:
-                stream.seek(offset)
-                for line in stream:
-                    if line.startswith(prefix) and line.endswith(b"\n"):
-                        return self._decode(tag, line.removeprefix(prefix))
+            payload = self._payload(tag, offset)
+            if payload is not None:
+                return self._decode(tag, payload)
             game.pause(0.05)
         raise JourneyError(f"Missing {tag} on {game.screen()} after {self._action}")
+
+    def _payload(self, tag: str, offset: int) -> bytes | None:
+        prefix = tag.encode() + b" "
+        with self.log.open("rb") as stream:
+            stream.seek(offset)
+            for line in stream:
+                if line.startswith(prefix) and line.endswith(b"\n"):
+                    return line.removeprefix(prefix)
+        return None
 
     def _decode(self, tag: str, payload: bytes) -> dict[str, Any]:
         data = json.loads(payload)
