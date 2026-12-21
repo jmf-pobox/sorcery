@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from typing import Self, final
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.process import isolated_game
 from sorcery_test.domain.session import JourneyError
+from sorcery_test.domain.variation import Placement, Scenario
 
 
 @final
@@ -30,7 +32,9 @@ class ScenarioSession:
     _out: Path
     _scenario: bytes
 
-    def __new__(cls, out: Path, source: Path) -> Self:
+    _variation: Scenario | None
+
+    def __new__(cls, out: Path, source: Path | Scenario) -> Self:
         """Read the scenario before allocating a display or starting a process.
 
         Raises:
@@ -38,7 +42,10 @@ class ScenarioSession:
         """
         self = super().__new__(cls)
         self._out = out.resolve()
-        self._scenario = cls._read(source)
+        self._variation = source if isinstance(source, Scenario) else None
+        self._scenario = (
+            source.roster if isinstance(source, Scenario) else cls._read(source)
+        )
         return self
 
     @classmethod
@@ -63,6 +70,25 @@ class ScenarioSession:
         if unknown := sorted(document.keys() - {"version", "party"}):
             raise JourneyError(f"Unsupported scenario field: {unknown[0]}")
 
+    @staticmethod
+    def place(root: Path, square: Placement) -> None:
+        """Set the starting square in the disposable copy of config.ini."""
+        config = root / "cfg/config.ini"
+        text = config.read_text()
+        direction = ("NORTH", "EAST", "SOUTH", "WEST").index(square.facing)
+        for key, value in (
+            ("depth", square.depth),
+            ("x", square.x),
+            ("y", square.y),
+            ("dir", direction),
+        ):
+            text, count = re.subn(
+                rf"(?m)^quick_start_{key}\s*=.*$", f"quick_start_{key} = {value}", text
+            )
+            if count != 1:
+                raise JourneyError(f"Expected one quick_start_{key} setting")
+        config.write_text(text)
+
     @contextmanager
     def prepare(self, *, automated: bool) -> Iterator[PreparedGame]:
         """Keep the session alive for one launch and clean up on every exit.
@@ -72,6 +98,11 @@ class ScenarioSession:
         """
         with isolated_game(self._out) as root:
             (root / "scenario.json").write_bytes(self._scenario)
+            if self._variation:
+                self.place(root, self._variation.placement)
+                (root / "effects.json").write_text(
+                    self._variation.effects.model_dump_json()
+                )
             # Keep application preferences and caches local. Leave HOME and display
             # credentials intact for a human using the desktop session.
             paths = {

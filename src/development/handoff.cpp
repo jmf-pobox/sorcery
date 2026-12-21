@@ -98,6 +98,8 @@ namespace {
 		result["alignment"] = std::string{enum_name(hero.get_alignment())};
 		result["level"] = hero.get_level();
 		result["status"] = std::string{enum_name(hero.get_status())};
+		if (hero.is_poisoned())
+			result["poison"] = hero.get_poisoned_rate();
 		result["hp"] = hero.get_current_hp();
 		result["max_hp"] = hero.get_max_hp();
 		result["gold"] = hero.get_gold();

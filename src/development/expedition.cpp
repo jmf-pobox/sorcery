@@ -6,6 +6,7 @@
 #include "development/scenarioparty.hpp"
 #include "game/game.hpp"
 #include "resources/levelstore.hpp"
+#include "types/state.hpp"
 #include "types/world/level.hpp"
 #include "types/world/tile.hpp"
 #include <charconv>
@@ -18,6 +19,24 @@
 
 namespace Sorcery::Development {
 namespace {
+	struct Effects {
+			int light{};
+			bool maporfic{};
+			bool latumapic{};
+	};
+
+	auto read_effects() -> Effects {
+		if (!std::filesystem::exists("effects.json"))
+			return {};
+		std::ifstream input{"effects.json"};
+		Json::Value data;
+		if (!input || !(input >> data) || !data.isObject() || data.size() != 3 || !data["maporfic"].isBool() ||
+			!data["latumapic"].isBool() || !data["light_turns"].isInt() ||
+			data["light_turns"].type() == Json::realValue || data["light_turns"].asInt() < 0)
+			throw InvalidExpedition{"Invalid starting spell effects"};
+		return {data["light_turns"].asInt(), data["maporfic"].asBool(), data["latumapic"].asBool()};
+	}
+
 	auto setting(const Context &ctx, std::string_view name) -> int {
 		const auto text{ctx.get_config("Debug", name)};
 		int number{};
@@ -60,11 +79,19 @@ auto start_expedition(Context &ctx, const std::function<void()> &start_empty_gam
 	if (!input || !(input >> scenario))
 		throw std::runtime_error{"Cannot read expedition"};
 	validate_location(ctx);
+	const auto effects{read_effects()};
 	prepare_scenario_party(ctx, *ctx.game, scenario, start_empty_game);
 	ctx.game->save_game();
 	Handoff::set_version(scenario["version"].asUInt());
-	if (std::getenv("SORCERY_RESUME_CHECKPOINT"))
+	if (std::getenv("SORCERY_RESUME_CHECKPOINT")) {
 		ExplorationCheckpoint::restore(ctx);
+	} else {
+		// Entering the maze clears the last expedition's spells. Apply this party's spells afterwards.
+		ctx.game->enter_maze();
+		ctx.game->state->set_lit(effects.light);
+		ctx.game->state->set_maporfic(effects.maporfic);
+		ctx.game->state->set_latumapic(effects.latumapic);
+	}
 	return true;
 } catch (const std::exception &error) {
 	throw InvalidExpedition{error.what()};

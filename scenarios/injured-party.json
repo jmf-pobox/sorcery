@@ -1,0 +1,8 @@
+{
+  "extends": "../tests/fixtures/experienced-six.json",
+  "characters": {
+    "Gareth": {"hp": 3},
+    "Mira": {"poison": 2},
+    "Clara": {"status": "DEAD", "hp": 0}
+  }
+}

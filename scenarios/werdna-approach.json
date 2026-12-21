@@ -1,0 +1,7 @@
+{
+  "extends": "../tests/fixtures/experienced-six.json",
+  "placement": {"depth": -9, "x": 8, "y": 1, "facing": "NORTH"},
+  "characters": {
+    "Gareth": {"add_items": [{"type": "RING_OF_HEALING", "known": true, "equipped": false}]}
+  }
+}

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sorcery_test.adapters.expedition import _checkpoint_environment, play_level_seven
+from sorcery_test.adapters.expedition import _checkpoint_environment, play_scenario
 from sorcery_test.domain.config import Command, Settings
 
 
@@ -41,4 +41,4 @@ def test_resume_arguments(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Unexpected arguments"):
         settings.validate_command(Command.LEVEL_SEVEN, ("resume", "file"))
     with pytest.raises(ValueError, match="level-seven resume"):
-        play_level_seven(tmp_path, ("file",))
+        play_scenario(tmp_path, Command.LEVEL_SEVEN, ("file",))

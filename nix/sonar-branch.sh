@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Only the Sonar name changes. Leave the old short-branch analysis available.
+# A PR must target the same branch name that Sonar uses for Alpha 3 history.
 set -euo pipefail
-[[ $TARGET == integration/alpha-3 ]] || exit 0
 analysis=branch-integration-alpha-3
+[[ $TARGET == integration/alpha-3 || $TARGET == "$analysis" ]] || exit 0
 revision=$(git rev-parse HEAD)
 case "$GITHUB_EVENT_NAME" in
   pull_request)
-    # The scanner also resolves its comparison branch in the runner's Git checkout.
+    if [[ $TARGET != "$analysis" ]]; then
+      echo "Use $analysis as the Alpha 3 PR target so Sonar compares the right history." >&2
+      exit 1
+    fi
+    for ref in integration/alpha-3 "$analysis"; do
+      if [[ $(git rev-parse "refs/remotes/origin/$ref") != "$BASE" ]]; then
+        echo "Alpha 3 review and integration branches must both point to $BASE." >&2
+        exit 1
+      fi
+    done
     [[ $PR_NUMBER =~ ^[0-9]+$ ]]
     git check-ref-format "refs/heads/$GITHUB_HEAD_REF"
     git merge-base --is-ancestor "$BASE" HEAD
-    git update-ref "refs/remotes/origin/$analysis" "$BASE" ''
     printf '%s ' "-Dsonar.pullrequest.key=$PR_NUMBER" \
       "-Dsonar.pullrequest.branch=$GITHUB_HEAD_REF" "-Dsonar.pullrequest.base=$analysis"
     ;;

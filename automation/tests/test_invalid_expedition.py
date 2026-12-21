@@ -32,6 +32,9 @@ from sorcery_test.adapters.scenario import ScenarioSession
         ("item", "party[0].inventory[0]"),
         ("equipment", "party[5].inventory[0]"),
         ("points", "party[3].divine[1]"),
+        ("effects", "Invalid starting spell effects"),
+        ("dead", "hp"),
+        ("poison", "poison"),
     ],
 )
 def test_invalid_expedition(case: str, message: str, tmp_path: Path) -> None:
@@ -72,6 +75,14 @@ def test_invalid_expedition(case: str, message: str, tmp_path: Path) -> None:
                 party[5]["inventory"][0]["type"] = "PLATE_MAIL"
             case "points":
                 party[3]["divine"][1] = 10
+            case "effects":
+                (root / "effects.json").write_text(
+                    '{"light_turns":-1,"maporfic":true,"latumapic":false}'
+                )
+            case "dead":
+                party[3]["status"] = "DEAD"
+            case "poison":
+                party[1]["poison"] = -2
         for field, value in placement.items():
             raw = "10oops" if case == "number" and field == "x" else str(value)
             text, count = re.subn(

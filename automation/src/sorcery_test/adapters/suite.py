@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sorcery_test.adapters import checks, reports, visual
-from sorcery_test.adapters.expedition import play_level_seven, run_game
+from sorcery_test.adapters.expedition import play_scenario, run_game
 from sorcery_test.adapters.native import CMake, output
 from sorcery_test.application.native import Native
 from sorcery_test.application.suite import Suite
@@ -68,8 +68,8 @@ def build_game(config: Settings) -> Path:
 
 def execute(config: Settings, target: Command, args: tuple[str, ...]) -> None:
     """Run one operation using its dedicated build directory."""
-    if target == Command.LEVEL_SEVEN:
-        play_level_seven(build_game(config), args)
+    if target in (Command.LEVEL_SEVEN, Command.SCENARIO):
+        play_scenario(build_game(config), target, args)
     elif target in LABELS or target in (
         Command.BUILD,
         Command.TEST,

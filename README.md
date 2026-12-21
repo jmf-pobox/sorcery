@@ -212,9 +212,37 @@ Run these commands from the Git checkout with Git LFS artwork installed. Nix sup
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.
 - `nix run .#changed-coverage -- origin/integration/alpha-3` runs the Python and native coverage suites on a clean Linux checkout. It compares the committed changes with the merge base. Read `build/automation/changed.md` for missed lines and `changed.json` for counts and commit IDs. Only executable lines reported by GCC or coverage.py count. A diff without measured lines has no percentage.
 
+### Start a scenario
+
+`nix run .#scenario -- injured-party` starts six heroes on B7. Gareth has 3 HP, Mira is poisoned and Clara is dead. Press F6 in the maze to save. Run `nix run .#scenario -- injured-party resume` with the same build and scenario to continue. Each resolved scenario has its own checkpoint, separate from `level-seven` and ordinary saves.
+
+Use `last-calfo` for a priest with one fewer level-two spell point, `werdna-approach` for a Ring of Healing at the B9 chute, or `return-to-town` for three active spell effects near the B1 stairs. `nix run .#scenario -- last-calfo resolve` prints only the changed values and the path to a complete JSON snapshot without opening a window. Pass that path in place of a name to replay it even if the original changes.
+
+JSON variations use `extends` relative to the file that declares it. See `scenarios/` for examples. You can also create a standalone snapshot with Python in the Nix development shell:
+
+```python
+from pathlib import Path
+from sorcery_test.adapters.variations import load_scenario
+from sorcery_test.domain.variation import Effects, Placement
+
+party = load_scenario(Path("tests/fixtures/experienced-six.json"))
+trial = party.derive(
+    "wounded-party",
+    characters={"Gareth": {"hp": 3}, "Clara": {"divine": {2: 0}}},
+    placement=Placement(depth=-9, x=8, y=1, facing="NORTH"),
+    effects=Effects(light_turns=17, maporfic=True),
+)
+print(trial.changes)
+Path("build/trial.json").write_text(trial.resolve())
+```
+
+Use `inventory` to replace a pack or `add_items` to append items. Spell levels run from 1 to 7. `HELD` and `OK` require positive HP, `DEAD` requires zero HP, and at least one hero must be active. The game validates class, equipment, spell limits and map terrain at launch.
+
 ### Before submitting changes upstream
 
-Open a PR from a branch in `jmf-pobox/sorcery` to `integration/alpha-3` first. The Linux job publishes changed-line coverage in its summary and uploads both coverage reports. GitHub Actions authenticates to the US SonarQube Cloud project with a short-lived identity. Keep secretless analysis enabled and automatic analysis disabled on this project.
+Develop from `origin/integration/alpha-3`. Open the fork PR against `branch-integration-alpha-3`, the Git branch matching Sonar’s long-lived Alpha 3 history. Both branches must point to the same commit before review. After merging, fast-forward `integration/alpha-3` to the reviewed merge commit and verify its Sonar scan before reviewing the next change. Keep `master` on Alpha 2.
+
+The Linux job publishes changed-line coverage in its summary and uploads both coverage reports. GitHub Actions authenticates to the US SonarQube Cloud project with a short-lived identity. Keep secretless analysis enabled and automatic analysis disabled on this project.
 
 From the reviewed branch, run `bash nix/preflight.sh FORK_PR_NUMBER` with GitHub CLI, jq and curl installed. The check requires a passing Linux run, coverage step and Sonar quality gate for the current commit. Review the linked findings before preparing the upstream PR. A changed commit needs a new check. This command does not publish anything or change the upstream repository.
 

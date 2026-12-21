@@ -22,7 +22,6 @@
 
 #include "core/application.hpp"
 #ifdef SORCERY_DEVELOPMENT
-#include "development/checkpoint.hpp"
 #include "development/expedition.hpp"
 #include "development/handoff.hpp"
 #endif
@@ -545,7 +544,8 @@ auto Sorcery::Application::_flow_from_startup_plan(const StartupPlan &plan) -> A
 auto Sorcery::Application::_run_maze(const int mode) -> AppFlow {
 
 #ifdef SORCERY_DEVELOPMENT
-	if (!ExplorationCheckpoint::resuming())
+	// A prepared start has already entered the maze or restored its checkpoint.
+	if (mode != EXPEDITION_GOTO || !std::getenv("SORCERY_EXPEDITION"))
 #endif
 		ctx.game->enter_maze();
 
