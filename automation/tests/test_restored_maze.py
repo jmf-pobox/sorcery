@@ -79,6 +79,29 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
         def key(name: str) -> None:
             run(["xdotool", "key", name], env=env, timeout=10)
 
+        def close(game: GameProcess) -> None:
+            # Let GCC flush the game's execution counters on a normal SDL shutdown.
+            session = Session(game)
+            if game.screen() == "COMBAT":
+                for _ in range(16):
+                    if game.screen() != "COMBAT":
+                        break
+                    key("r")
+                    key("l")
+                    game.pause(0.5)
+                session.expect("ENGINE")
+            for names, screen in (
+                ("Escape", "ENGINE:dialog"),
+                ("Down Down Down Return", "CASTLE"),
+                ("Escape", "CASTLE:dialog"),
+                ("Return", "MAINMENU"),
+                ("Escape", "MAINMENU:dialog"),
+            ):
+                run(["xdotool", "key", "--delay", "160", *names.split()], env=env)
+                session.expect(screen)
+            key("Return")
+            game.finish()
+
         path = root / "checkpoints/exploration.bin"
         captured: dict[str, Any] = {}
         encounter: dict[str, Any] = {}
@@ -134,6 +157,7 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                 else:
                     assert initial == captured
                 if depth == -7:
+                    close(game)
                     continue
                 key("Up")
                 if depth == -8:
@@ -156,3 +180,4 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                     if not resume:
                         # Keep the B9 checkpoint for the second process.
                         path.write_bytes(departure)
+                close(game)

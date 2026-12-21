@@ -17,10 +17,12 @@ rm -f build/automation/changed.{json,md} "$out/reports/sonar.xml"
 sorcery-dev automation
 uv run --frozen --no-build --no-sync coverage lcov -o build/automation/coverage.info
 sorcery-dev coverage
+SORCERY_TEST_BUILD="$out" uv run --frozen --no-build --no-sync pytest -q -m live \
+  automation/tests/test_restored_maze.py --junitxml=build/automation/restored-maze.xml
 # Sonar's generic importer expects XML; retain the original LCOV for diff-cover.
 gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches \
   --exclude-unreachable-branches --merge-mode-functions merge-use-line-min \
-  --sonarqube "$out/reports/sonar.xml" "$out"
+  --lcov "$out/reports/coverage.info" --sonarqube "$out/reports/sonar.xml" "$out"
 [[ -s "$out/compile_commands.json" ]]
 grep -q '<lineToCover ' "$out/reports/sonar.xml"
 check_tree
