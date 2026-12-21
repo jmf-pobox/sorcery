@@ -86,13 +86,15 @@ def _differences(
     changes = {}
     for key, value in after.items():
         old = before.get(key, 0 if key == "poison" else None)
-        if old == value:
-            continue
         if isinstance(old, list) and isinstance(value, list):
-            for level, (left, right) in enumerate(zip_longest(old, value), 1):
-                if left != right:
-                    changes[f"{prefix}.{key}.{level}"] = [left, right]
-        else:
+            changes.update(
+                {
+                    f"{prefix}.{key}.{slot}": [left, right]
+                    for slot, (left, right) in enumerate(zip_longest(old, value), 1)
+                    if left != right
+                }
+            )
+        elif old != value:
             changes[f"{prefix}.{key}"] = [old, value]
     return changes
 
@@ -115,12 +117,12 @@ class Scenario:
 
     def resolve(self) -> str:
         """Return a self-contained document with no parent references."""
-        data = dict(
-            name=self.name,
-            roster=_document.validate_json(self.roster),
-            placement=self.placement.model_dump(),
-            effects=self.effects.model_dump(),
-        )
+        data = {
+            "name": self.name,
+            "roster": _document.validate_json(self.roster),
+            "placement": self.placement.model_dump(),
+            "effects": self.effects.model_dump(),
+        }
         return _document.dump_json(data, indent=2).decode() + "\n"
 
     def derive(
