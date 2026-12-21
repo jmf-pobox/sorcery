@@ -33,7 +33,6 @@
 namespace Sorcery {
 
 class Level {
-		friend class ExplorationCheckpoint;
 
 	public:
 		// Constructors
@@ -51,6 +50,9 @@ class Level {
 		// Serialisation
 		template <class Archive> auto serialize(Archive &archive) -> void {
 			archive(_type, _dungeon, _depth, _bottom_left, _size, _tiles);
+			// Rebuild room numbers from the saved tiles in the same order as when loading the map.
+			if constexpr (Archive::is_loading::value)
+				_identify_rooms();
 		}
 
 		// Public Members
@@ -123,5 +125,4 @@ class Level {
 		auto _add_event_mappings() -> void;
 		auto _identify_rooms() -> void;
 };
-
 }

@@ -14,7 +14,6 @@
 #include "types/world/level.hpp"
 #include <SDL_events.h>
 #include <SDL_stdinc.h>
-#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -46,7 +45,7 @@ namespace {
 #else
 		const std::string seed{"native"};
 #endif
-		return std::string{"SORCERY-EXPLORATION-1 "} + build + " " + seed + "\n";
+		return std::string{"SORCERY-EXPLORATION-2 "} + build + " " + seed + "\n";
 	}
 
 	auto write_checkpoint(const std::string &payload) -> void {
@@ -119,12 +118,8 @@ auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> vo
 	std::ostringstream bytes;
 	cereal::BinaryOutputArchive archive(bytes);
 	// Keep the new session's save ID and key. Restoring the old key prevents leaving through camp.
-	archive(ctx.game->characters, ctx.game->state, ctx.game->_events, controller, state.seeded_room_encounters(),
-			random.str(), controller.get_monochrome(), controller.get_gamepad_ui_focus());
-	// The player archive omits the unidentified display name and passive healing rate.
-	for (const auto &[id, hero] : ctx.game->characters)
-		for (const auto &item : hero.inventory.items())
-			archive(item._uname, item._regeneration);
+	archive(ctx.game->characters, ctx.game->state, ctx.game->_events, controller, random.str(),
+			controller.get_monochrome(), controller.get_gamepad_ui_focus());
 	write_checkpoint(bytes.str());
 	ctx.ui->show_notice(ctx.get_string("CHECKPOINT_SAVED"));
 	Handoff::captured(*ctx.game);
@@ -136,27 +131,13 @@ auto ExplorationCheckpoint::capture(Context &ctx, bool transition_pending) -> vo
 auto ExplorationCheckpoint::restore(Context &ctx) -> void {
 	std::istringstream bytes{read_checkpoint()};
 	cereal::BinaryInputArchive archive(bytes);
-	std::vector<std::size_t> occupied;
 	std::string random;
 	bool monochrome{}, gamepad{};
-	archive(ctx.game->characters, ctx.game->state, ctx.game->_events, *ctx.controller, occupied, random, monochrome,
-			gamepad);
-	for (auto &[id, hero] : ctx.game->characters)
-		for (auto &item : hero.inventory.items())
-			archive(item._uname, item._regeneration);
-	if (!ctx.game->state || !ctx.game->state->level || !exploration_screen(*ctx.controller) ||
-		bytes.peek() != std::char_traits<char>::eof())
+	archive(ctx.game->characters, ctx.game->state, ctx.game->_events, *ctx.controller, random, monochrome, gamepad);
+	if (!ctx.game->state || !ctx.game->state->level || !ctx.game->state->room_encounters_seeded() ||
+		!exploration_screen(*ctx.controller) || bytes.peek() != std::char_traits<char>::eof())
 		throw std::runtime_error{"Invalid exploration checkpoint"};
 	ctx.game->post_construct(ctx);
-	auto &state{*ctx.game->state};
-	// Rebuild indexes from the captured tiles so opened doors and other changes survive.
-	state.level->_identify_rooms();
-	if (std::ranges::any_of(occupied, [&](auto id) {
-			return id >= state.level->room_count();
-		}))
-		throw std::runtime_error{"Invalid checkpoint room"};
-	state._seeded_room_ids = std::move(occupied);
-	state._room_encounters_seeded = true;
 	std::istringstream generators{random};
 	if (!(generators >> ctx.random->_random >> Dice::_random))
 		throw std::runtime_error{"Invalid checkpoint random state"};
