@@ -66,17 +66,10 @@ def play_scenario(out: Path, target: Command, args: tuple[str, ...]) -> None:
         return
     if len(args) not in (1, 2) or args[1:] not in ((), ("resolve",), ("resume",)):
         raise ValueError("Expected scenario NAME_OR_FILE [resolve|resume]")
-    scenario = load_scenario(_source(args[0]))
+    scenario = load_scenario(args[0])
     directory = _retain(out, scenario)
     if args[1:] != ("resolve",):
         _play(out, args[1:], scenario, directory)
-
-
-def _source(name: str) -> Path:
-    source = Path(name)
-    if not source.suffix and source.name == name:
-        source = Path("scenarios") / f"{source.name}.json"
-    return source
 
 
 def _retain(out: Path, scenario: Scenario) -> Path:

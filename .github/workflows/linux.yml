@@ -159,6 +159,8 @@ jobs:
           path: |
             build/automation/
             build/nix/level-seven/
+            build/nix/actions/
+            build/nix/coverage/actions/
             build/nix/checkpoints/**/*.log
             build/nix/checkpoints/**/*.png
             build/nix/coverage/*.xml

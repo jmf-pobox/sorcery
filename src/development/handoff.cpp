@@ -199,6 +199,14 @@ static auto snapshot(const Game &game) -> Json::Value {
 	return result;
 }
 
+auto inspected(const Game &game, unsigned int id) -> void {
+	if (!enabled())
+		return;
+	auto report{member(id, game.characters.at(id))};
+	report["slot"] = game.state->get_char_slot(id).value_or(0);
+	emit("INSPECTION", report);
+}
+
 auto room_encounter(std::size_t room, const Encounter &encounter) -> void {
 	if (!enabled())
 		return;
