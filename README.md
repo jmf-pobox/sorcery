@@ -210,6 +210,15 @@ Run these commands from the Git checkout with Git LFS artwork installed. Nix sup
 - `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
 - On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `tests/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.
+- `nix run .#changed-coverage -- origin/integration/alpha-3` runs the Python and native coverage suites on a clean Linux checkout. It compares the committed changes with the merge base. Read `build/automation/changed.md` for missed lines and `changed.json` for counts and commit IDs. Only executable lines reported by GCC or coverage.py count. A diff without measured lines has no percentage.
+
+### Before submitting changes upstream
+
+Open a PR from a branch in `jmf-pobox/sorcery` to `integration/alpha-3` first. The Linux job publishes changed-line coverage in its summary and uploads both coverage reports. GitHub Actions authenticates to the US SonarQube Cloud project with a short-lived identity. Keep secretless analysis enabled and automatic analysis disabled on this project.
+
+From the reviewed branch, run `bash nix/preflight.sh FORK_PR_NUMBER` with GitHub CLI, jq and curl installed. The check requires a passing Linux run, coverage step and Sonar quality gate for the current commit. Review the linked findings before preparing the upstream PR. A changed commit needs a new check. This command does not publish anything or change the upstream repository.
+
+### Running and replaying tests
 
 The Python package is in `automation/src/sorcery_test/`. `cli.py` starts the command adapter; application code describes journeys and native operations. Domain code defines expectations. Adapters call CMake, CTest, Xvfb, xdotool and ImageMagick. Run `nix develop -c uv run --frozen pytest -m live` after a build to exercise the real game from pytest.
 
