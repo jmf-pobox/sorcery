@@ -5,6 +5,11 @@ on:
   push:
     branches: [master, integration/alpha-3]
   workflow_dispatch:
+    inputs:
+      analyze_integration:
+        description: Analyze the current integration/alpha-3 commit on its long-lived Sonar branch
+        type: boolean
+        default: false
   schedule:
     - cron: '17 4 * * *'
 
@@ -17,6 +22,7 @@ concurrency:
 
 jobs:
   release:
+    if: ${{ !inputs.analyze_integration }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -51,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.analyze_integration && 'integration/alpha-3' || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           lfs: true
           persist-credentials: false
@@ -107,11 +113,26 @@ jobs:
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Replay an exploration checkpoint in a fresh process
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
-      - name: Authenticate this fork with SonarQube Cloud
+      - name: Select the Sonar comparison for the checked-out revision
         if: >-
           github.repository == 'jmf-pobox/sorcery' &&
-          (github.event_name == 'push' ||
+          (github.event_name == 'push' || inputs.analyze_integration ||
            (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        id: sonar-target
+        env:
+          TARGET: ${{ inputs.analyze_integration && 'integration/alpha-3' || github.base_ref || github.ref_name }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          # A manual first scan may check out a revision that predates this workflow.
+          script=nix/sonar-branch.sh
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            git show "$GITHUB_SHA:$script" > "$RUNNER_TEMP/sonar-branch.sh"
+            script="$RUNNER_TEMP/sonar-branch.sh"
+          fi
+          flags=$(bash "$script")
+          echo "args=$flags" >> "$GITHUB_OUTPUT"
+      - name: Authenticate this fork with SonarQube Cloud
+        if: steps.sonar-target.outcome == 'success'
         id: sonar-auth
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
         with:
@@ -126,6 +147,7 @@ jobs:
           SONAR_REGION: us
         with:
           args: >-
+            ${{ steps.sonar-target.outputs.args }}
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=600
       - name: Upload evidence
@@ -150,7 +172,7 @@ jobs:
             build/nix/coverage/movement/
 
   reliability:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.analyze_integration)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
