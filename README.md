@@ -238,6 +238,30 @@ Path("build/trial.json").write_text(trial.resolve())
 
 Use `inventory` to replace a pack or `add_items` to append items. Spell levels run from 1 to 7. `HELD` and `OK` require positive HP, `DEAD` requires zero HP, and at least one hero must be active. The game validates class, equipment, spell limits and map terrain at launch.
 
+### Write a gameplay test
+
+On Linux, run `nix run .#build`, then `nix develop -c uv run --frozen pytest -m live -q automation/tests/test_player_actions.py`. The tests launch a disposable copy on private Xvfb. Run `nix run .#scenario -- injured-party` to play the same starting situation yourself.
+
+```python
+from sorcery_test.adapters.play import start
+
+with start("injured-party") as game:
+    game.expect_position(10, 7)
+    game.turn_right()
+    game.expect_facing("SOUTH")
+    game.walk_forward()
+    game.expect_moved(False)  # A wall blocks this step.
+    game.turn_left()
+    game.walk_forward()
+    game.expect_position(11, 7)
+    game.inspect_member(1)
+    game.expect_member("Gareth", hp=3)
+    game.expect_inventory("PLATE_MAIL", "LONG_SWORD_PLUS_1", "LARGE_SHIELD", "POTION_OF_DIOS")
+    game.close_inspection()
+```
+
+`start` also accepts a scenario object or a JSON path. Actions send ordinary keys and party-panel clicks. Assertions read the game's reports after each action. For raw navigation, use `game.press_key("m")` and `game.expect_screen("AUTOMAP")`. The first failure records the action, field, expected and observed values, revision, seed and interactive launch command in `game.evidence / "failure.json"`. The same directory retains the resolved scenario, log, inputs and available screenshots.
+
 ### Before submitting changes upstream
 
 Develop from `origin/integration/alpha-3`. Open the fork PR against `branch-integration-alpha-3`, the Git branch matching Sonar’s long-lived Alpha 3 history. Both branches must point to the same commit before review. After merging, fast-forward `integration/alpha-3` to the reviewed merge commit and verify its Sonar scan before reviewing the next change. Keep `master` on Alpha 2.

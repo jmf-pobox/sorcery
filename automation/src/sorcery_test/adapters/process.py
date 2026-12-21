@@ -54,6 +54,12 @@ class GameProcess:
         """Allow the game to run for the requested interval."""
         time.sleep(seconds)
 
+    def stop(self) -> None:
+        """Ask the owned game to quit through SDL and wait for the normal exit."""
+        if self._child.poll() is None:
+            self._child.terminate()
+        self.finish()
+
     def finish(self) -> None:
         """Wait for normal exit, raising JourneyError for a failed shutdown."""
         status = self._child.wait(timeout=20)

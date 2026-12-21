@@ -31,6 +31,11 @@ def _roster(roster: object) -> bytes:
     if type(roster["version"]) is not int or roster["version"] != 1:
         raise ValueError("Unsupported roster version")
     party = roster["party"]
+    _check_party(party)
+    return json.dumps(roster).encode()
+
+
+def _check_party(party: object) -> None:
     if (
         not isinstance(party, list)
         or len(party) != 6
@@ -39,7 +44,6 @@ def _roster(roster: object) -> bytes:
         )
     ):
         raise ValueError("Expected six named heroes")
-    return json.dumps(roster).encode()
 
 
 def _base(data: dict[str, Any], name: str) -> Scenario:
@@ -83,8 +87,16 @@ def _resolve(path: Path, seen: set[Path]) -> Scenario:
     )
 
 
-def load_scenario(path: Path) -> Scenario:
-    """Load a scenario, raising ValueError on conflicting or cyclic definitions."""
+def _source_path(source: str | Path) -> Path:
+    path = Path(source)
+    if isinstance(source, str) and path.name == source and not path.suffix:
+        return Path("scenarios") / f"{source}.json"
+    return path
+
+
+def load_scenario(source: str | Path) -> Scenario:
+    """Load a named or file-based scenario, rejecting conflicts and cycles."""
+    path = _source_path(source)
     try:
         return _resolve(path, set())
     except (KeyError, TypeError, AttributeError, IndexError) as error:

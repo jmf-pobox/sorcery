@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from sorcery_test.adapters.display import private_display
+from sorcery_test.adapters.play import start
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.tools import run
 from sorcery_test.application.session import Session
@@ -139,6 +140,36 @@ def _wait(log: Path, child: subprocess.Popen[bytes], prefix: str) -> str:
                 return line.removeprefix(prefix)
         time.sleep(0.05)
     pytest.fail(log.read_text(errors="replace")[-1500:])
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Requires private Xvfb")
+def test_manual_start_matches_script(tmp_path: Path) -> None:
+    """Launch the interactive command on private Xvfb without sending any keys."""
+    with start("injured-party", seed=12345) as game:
+        scripted = game.initial
+        game.turn_left()
+        game.expect_facing("NORTH")
+    log = game.evidence / "manual.log"
+    with private_display(tmp_path) as env, log.open("wb") as output:
+        env.update(SORCERY_TEST_SEED="12345", SORCERY_HANDOFF="1")
+        child = subprocess.Popen(
+            ["nix", "run", ".#scenario", "--", str(game.evidence / "resolved.json")],
+            env=os.environ | env,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            manual = json.loads(_wait(log, child, "HANDOFF "))
+            assert GameProcess(child, log).screen() == "ENGINE"
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+            child.wait(timeout=10)
+    for state in (scripted, manual):
+        assert state.pop("elapsed_ms") > 0
+    assert manual == scripted
 
 
 @pytest.mark.live
