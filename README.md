@@ -240,7 +240,9 @@ Use `inventory` to replace a pack or `add_items` to append items. Spell levels r
 
 ### Before submitting changes upstream
 
-Open a PR from a branch in `jmf-pobox/sorcery` to `integration/alpha-3` first. The Linux job publishes changed-line coverage in its summary and uploads both coverage reports. GitHub Actions authenticates to the US SonarQube Cloud project with a short-lived identity. Keep secretless analysis enabled and automatic analysis disabled on this project.
+Develop from `origin/integration/alpha-3`. Open the fork PR against `branch-integration-alpha-3`, the Git branch matching Sonar’s long-lived Alpha 3 history. Both branches must point to the same commit before review. After merging, fast-forward `integration/alpha-3` to the reviewed merge commit and verify its Sonar scan before reviewing the next change. Keep `master` on Alpha 2.
+
+The Linux job publishes changed-line coverage in its summary and uploads both coverage reports. GitHub Actions authenticates to the US SonarQube Cloud project with a short-lived identity. Keep secretless analysis enabled and automatic analysis disabled on this project.
 
 From the reviewed branch, run `bash nix/preflight.sh FORK_PR_NUMBER` with GitHub CLI, jq and curl installed. The check requires a passing Linux run, coverage step and Sonar quality gate for the current commit. Review the linked findings before preparing the upstream PR. A changed commit needs a new check. This command does not publish anything or change the upstream repository.
 

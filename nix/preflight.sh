@@ -12,8 +12,11 @@ if [[ -n $(git status --porcelain) ]]; then
   exit 1
 fi
 pr=$(gh pr view "$1" --repo "$repo" --json headRefOid,baseRefName,baseRefOid,isCrossRepository)
-if ! jq -e --arg head "$head" '.headRefOid == $head and .baseRefName == "integration/alpha-3" and (.isCrossRepository | not)' <<< "$pr" >/dev/null; then
-  echo "Fork PR #$1 must target integration/alpha-3 and match local HEAD ($head)." >&2
+target=branch-integration-alpha-3
+integration=$(gh api "repos/$repo/branches/integration%2Falpha-3" --jq .commit.sha)
+if ! jq -e --arg head "$head" --arg target "$target" --arg integration "$integration" '
+  .headRefOid == $head and .baseRefName == $target and .baseRefOid == $integration and (.isCrossRepository | not)' <<< "$pr" >/dev/null; then
+  echo "Fork PR #$1 must target $target at $integration and match local HEAD ($head)." >&2
   exit 1
 fi
 title="PR $1 at $(jq -er .baseRefOid <<< "$pr")"
@@ -26,8 +29,8 @@ if [[ -z $run ]] || ! gh run view "$run" --repo "$repo" --json headSha,displayTi
   exit 1
 fi
 curl -fsS --max-time 30 'https://sonarqube.us/api/project_pull_requests/list?project=jmf-pobox_sorcery' |
-  jq -e --arg head "$head" --arg pr "$1" '
-    .pullRequests[] | select(.key == $pr and .commit.sha == $head and .status.qualityGateStatus == "OK") |
+  jq -e --arg head "$head" --arg pr "$1" --arg target "$target" '
+    .pullRequests[] | select(.key == $pr and .commit.sha == $head and .target == $target and .status.qualityGateStatus == "OK") |
     {commit: .commit.sha, status: .status}' || {
       echo "Sonar has no passing analysis for fork PR #$1 at $head." >&2
       exit 1

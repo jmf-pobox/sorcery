@@ -42,7 +42,9 @@ def test_sonar_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert f"-Dsonar.scm.revision={head}" in flags
         assert "-Dsonar.projectVersion=0.3.0" in flags
         assert "sonar.pullrequest" not in flags
-    flags = route("pull_request", "integration/alpha-3")
+    git("update-ref", "refs/remotes/origin/branch-integration-alpha-3", base)
+    git("update-ref", "refs/remotes/origin/integration/alpha-3", base)
+    flags = route("pull_request", "branch-integration-alpha-3")
     assert "-Dsonar.pullrequest.base=branch-integration-alpha-3" in flags
     assert "-Dsonar.pullrequest.key=47" in flags
     assert "-Dsonar.pullrequest.branch=fix/stairs+coverage" in flags
@@ -51,3 +53,8 @@ def test_sonar_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert git("rev-parse", "HEAD") == head
     assert route("push", "master") == ""
     assert route("pull_request", "master") == ""
+    with pytest.raises(subprocess.CalledProcessError):
+        route("pull_request", "integration/alpha-3")
+    git("update-ref", "refs/remotes/origin/integration/alpha-3", head)
+    with pytest.raises(subprocess.CalledProcessError):
+        route("pull_request", "branch-integration-alpha-3")
