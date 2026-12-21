@@ -1,0 +1,134 @@
+"""Exercise validation and first-divergence handling without a real display."""
+
+import json
+import subprocess
+import sys
+from contextlib import nullcontext
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from sorcery_test.adapters import journey
+from sorcery_test.adapters.controls import Controls
+from sorcery_test.adapters.process import GameProcess
+from sorcery_test.adapters.recording import digest
+from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
+from sorcery_test.domain.session import JourneyError
+
+
+def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("SORCERY_TEST_BUILD", str(tmp_path))
+    monkeypatch.delenv("SORCERY_RESUME_CHECKPOINT", raising=False)
+    binary = tmp_path / "sorcery"
+    binary.write_bytes(b"test executable")
+    child = Mock(spec=GameProcess, pid=15)
+    child.now.return_value = 0
+    log = tmp_path / "log"
+    inputs: list[str] = []
+    actual = {"seed": 42, "revision": "example", "turn": 2}
+
+    def prepare(*, automated: bool) -> object:
+        root = tmp_path / f"stage{len(list(tmp_path.glob('stage*')))}"
+        root.mkdir()
+        (root / "sorcery").write_bytes(binary.read_bytes())
+        return nullcontext(PreparedGame(root, {}))
+
+    def launch(root: Path, path: Path, env: dict[str, str], *args: str) -> object:
+        nonlocal log
+        log = path
+        log.write_text("HANDOFF " + json.dumps(actual | {"elapsed_ms": 1}) + "\n")
+        archive = root / "checkpoints/exploration.bin"
+        if "SORCERY_RESUME_CHECKPOINT" in env:
+            assert archive.is_file()
+        else:
+            archive.write_bytes(
+                f"SORCERY-EXPLORATION-2 {digest(binary)} 42\nabc".encode()
+            )
+        return nullcontext(child)
+
+    def send(self: Controls, *args: str) -> None:
+        key = args[-1]
+        inputs.append(key)
+        with log.open("a") as stream:
+            if key == "F6":
+                stream.write("CAPTURE " + json.dumps(actual) + "\n")
+            else:
+                stream.write('ENCOUNTER_ROLL 1\nMOVEMENT {"action":"right"}\n')
+
+    monkeypatch.setattr(ScenarioSession, "prepare", Mock(side_effect=prepare))
+    monkeypatch.setattr(journey, "launch", launch)
+    monkeypatch.setattr(
+        Controls, "connect", staticmethod(lambda c, e, r: Controls(c, e, "1", r))
+    )
+    monkeypatch.setattr(Controls, "_send", send)
+    monkeypatch.setattr(Controls, "screen", Mock())
+    monkeypatch.setattr(Controls, "capture", Mock())
+    manual = Mock()
+    monkeypatch.setattr(subprocess, "run", manual)
+    actions = ("turn_right", "turn_right")
+    with pytest.raises(ValueError, match="actions"):
+        journey.record("injured-party", (*actions, "unknown"))
+    assert not inputs
+    folder = journey.record("injured-party", actions, approach=("turn_right",), seed=42)
+    assert inputs == ["Right", "F6", "Right", "Right", "F6"]
+    inputs.clear()
+    journey.play(folder)
+    manual.assert_called_once()
+    assert manual.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "1"
+    assert not inputs
+    result = journey.replay(folder)
+    assert (result / "result.json").is_file()
+    assert inputs == ["Right", "Right", "F6"]
+    inputs.clear()
+    with pytest.raises(ValueError, match="actions"):
+        journey.replay(folder, actions[:-1])
+    binary.write_bytes(b"other")
+    with pytest.raises(ValueError, match="build"):
+        journey.replay(folder)
+    binary.write_bytes(b"test executable")
+    checkpoint = folder / "exploration.bin"
+    saved = checkpoint.read_bytes()
+    checkpoint.write_bytes(saved + b"other")
+    with pytest.raises(ValueError, match="checkpoint"):
+        journey.replay(folder)
+    checkpoint.write_bytes(saved)
+    actual["turn"] = 3
+    with pytest.raises(AssertionError, match="checkpoint state"):
+        journey.replay(folder)
+    actual["turn"] = 2
+    result_file = folder / "result.json"
+    data = json.loads(result_file.read_bytes())
+    data["steps"][0]["rolls"] = [2]
+    result_file.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Changed result"):
+        journey.replay(folder)
+    assert not inputs
+    result_file.with_suffix(".sha256").write_text(json.dumps(digest(result_file)))
+    with pytest.raises(AssertionError, match="turn 1"):
+        journey.replay(folder)
+    assert inputs == ["Right"]
+    report = json.loads((log.parent / "failure.json").read_bytes())
+    assert report["field"] == "turn 1"
+    assert str(folder) in report["launch"]
+    assert report["observed"]["rolls"] == [1]
+    assert report["expected"]["rolls"] == [2]
+    (folder / "resolved.json").write_text("{}")
+    with pytest.raises(ValueError, match="scenario"):
+        journey.replay(folder)
+
+
+def test_capture_errors(tmp_path: Path) -> None:
+    log = tmp_path / "log"
+    child = Mock(spec=GameProcess)
+    child.now.return_value = 0
+    log.write_text("CHECKPOINT_REJECTED Capture requires a stable exploration turn\n")
+    assert not journey._captured(log, 0, child, 1)
+    log.write_text("CHECKPOINT_REJECTED write failed\n")
+    with pytest.raises(JourneyError, match="write failed"):
+        journey._captured(log, 0, child, 1)
+    log.write_text("CAPTURE {")
+    child.now.side_effect = [0, 2]
+    with pytest.raises(JourneyError, match="Missing checkpoint"):
+        journey._captured(log, 0, child, 1)

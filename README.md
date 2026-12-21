@@ -262,6 +262,28 @@ with start("injured-party") as game:
 
 `start` also accepts a scenario object or a JSON path. Actions send ordinary keys and party-panel clicks. Assertions read the game's reports after each action. For raw navigation, use `game.press_key("m")` and `game.expect_screen("AUTOMAP")`. The first failure records the action, field, expected and observed values, revision, seed and interactive launch command in `game.evidence / "failure.json"`. The same directory retains the resolved scenario, log, inputs and available screenshots.
 
+### Replay a journey from a checkpoint
+
+On Linux, run `nix run .#build`, then `nix develop -c uv run --frozen python`:
+
+```python
+from sorcery_test.adapters.journey import record, replay, play
+
+route = ("turn_around", "walk_forward", "turn_left", "walk_forward")
+folder = record("injured-party", route, approach=("walk_forward",))
+print(folder)
+print(replay(folder, route))
+play(folder)  # Interactive: take control at the saved turn.
+```
+
+The approach walks to (11, 7) on B7. The driver presses F6 there and records the next four turns. Use `turn_left`, `turn_right`, `turn_around`, `walk_forward` and `walk_backward` on a route that stays in exploration. The approach and route must each end at a turn where F6 is available.
+
+`replay(folder)` uses the stored route. Pass a tuple as the second argument to require an exact action sequence before launch. A fresh process must match the captured state before the first move. Each turn compares movement and encounter rolls. A final F6 compares the resulting game state.
+
+Only use trusted local recordings with the same executable. Rebuilding can invalidate them. Keep the whole directory under `build/nix/journeys/`. Its checksums detect accidental edits. The interactive launcher uses a disposable copy, so pressing F6 during manual play leaves the recording intact.
+
+After a mismatch, open the evidence directory printed with the exception. `failure.json` gives the first difference and the command to play from the checkpoint. `actions.jsonl` lists the inputs sent before the driver stopped.
+
 ### Before submitting changes upstream
 
 Develop from `origin/integration/alpha-3`. Open the fork PR against `branch-integration-alpha-3`, the Git branch matching Sonar’s long-lived Alpha 3 history. Both branches must point to the same commit before review. After merging, fast-forward `integration/alpha-3` to the reviewed merge commit and verify its Sonar scan before reviewing the next change. Keep `master` on Alpha 2.

@@ -23,6 +23,7 @@ class Observations:
     _revision: str = "unknown"
     _index: int = 0
     _action: str = "start"
+    reproduction: str = ""
 
     @property
     def log(self) -> Path:
@@ -96,7 +97,8 @@ class Observations:
             "log": str(self.log),
             "actions": str(self.directory / "actions.jsonl"),
             "snapshot": str(self.directory / "resolved.json"),
-            "launch": f"SORCERY_TEST_SEED={self.seed} nix run .#scenario -- "
+            "launch": self.reproduction
+            or f"SORCERY_TEST_SEED={self.seed} nix run .#scenario -- "
             + shlex.quote(str(self.directory / "resolved.json")),
             "screenshot": str(self.directory / "failure.png"),
         }
