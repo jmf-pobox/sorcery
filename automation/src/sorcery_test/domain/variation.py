@@ -1,0 +1,149 @@
+"""Derive a complete expedition without sharing mutable party data."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Literal, Self, final
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Placement(BaseModel):
+    """Describe a starting square using the game's negative floor numbers."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    depth: int = Field(default=-7, ge=-10, le=-1)
+    x: int = Field(default=10, ge=0, le=19)
+    y: int = Field(default=7, ge=0, le=19)
+    facing: Literal["NORTH", "EAST", "SOUTH", "WEST"] = "EAST"
+
+
+class Effects(BaseModel):
+    """Describe active party spells at the first controllable turn."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    light_turns: int = Field(default=0, ge=0, le=2147483647)
+    maporfic: bool = False
+    latumapic: bool = False
+
+
+class _Item(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    type: str
+    known: bool
+    equipped: bool
+
+
+class _Changes(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    hp: int = Field(default=0, ge=0)
+    gold: int = Field(default=0, ge=0)
+    poison: int = Field(default=0, ge=0, le=2147483647)
+    status: Literal["OK", "HELD", "DEAD"] = "OK"
+    divine: dict[str | int, int] = Field(default_factory=dict)
+    arcane: dict[str | int, int] = Field(default_factory=dict)
+    inventory: list[_Item] = Field(default_factory=list)
+    add_items: list[_Item] = Field(default_factory=list)
+
+    def apply(self, hero: dict[str, Any]) -> None:
+        """Apply only named fields to a private copy, using one-based spell levels."""
+        fields = self.model_dump(exclude_unset=True)
+        if "inventory" in fields and "add_items" in fields:
+            raise ValueError("Choose inventory or add_items")
+        hero["inventory"].extend(fields.pop("add_items", []))
+        for book in ("arcane", "divine"):
+            slots = fields.pop(book, {})
+            if len(set(map(str, slots))) != len(slots):
+                raise ValueError("Duplicate spell level")
+            for level, points in slots.items():
+                if str(level) not in tuple("1234567") or points < 0:
+                    raise ValueError(f"Invalid {book} level or count: {level}")
+                hero[book][int(level) - 1] = points
+        hero.update(fields)
+        if hero["hp"] > hero["max_hp"] or (hero["hp"] == 0) != (
+            hero["status"] == "DEAD"
+        ):
+            raise ValueError(f"Inconsistent HP and status for {hero['name']}")
+
+
+def _differences(
+    before: dict[str, Any], after: dict[str, Any], prefix: str
+) -> dict[str, Any]:
+    changes = {}
+    for key, value in after.items():
+        old = before.get(key, 0 if key == "poison" else None)
+        if old == value:
+            continue
+        if key in ("divine", "arcane") and isinstance(old, list):
+            for level, (left, right) in enumerate(zip(old, value, strict=True), 1):
+                if left != right:
+                    changes[f"{prefix}.{key}.{level}"] = [left, right]
+        else:
+            changes[f"{prefix}.{key}"] = [old, value]
+    return changes
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Scenario:
+    """Keep the v1 roster separate from placement and active party spells."""
+
+    name: str
+    roster: bytes
+    placement: Placement = Placement()
+    effects: Effects = Effects()
+    _changes: str = "{}"
+
+    @property
+    def changes(self) -> dict[str, Any]:
+        """Return only the differences from the immediate parent."""
+        result: dict[str, Any] = json.loads(self._changes)
+        return result
+
+    def resolve(self) -> str:
+        """Return a self-contained document with no parent references."""
+        return (
+            json.dumps(
+                dict(
+                    name=self.name,
+                    roster=json.loads(self.roster),
+                    placement=self.placement.model_dump(),
+                    effects=self.effects.model_dump(),
+                ),
+                sort_keys=True,
+                indent=2,
+            )
+            + "\n"
+        )
+
+    def derive(
+        self,
+        name: str,
+        *,
+        characters: Mapping[str, Mapping[str, object]] | None = None,
+        placement: Placement | None = None,
+        effects: Effects | None = None,
+    ) -> Self:
+        """Replace selected hero fields, placement or active spells."""
+        data = json.loads(self.roster)
+        changes = {}
+        for who, patch in (characters or {}).items():
+            matches = [row for row in data["party"] if row["name"] == who]
+            if len(matches) != 1:
+                raise ValueError(f"Unknown or ambiguous character: {who}")
+            old = json.loads(json.dumps(matches[0]))
+            _Changes.model_validate(patch).apply(matches[0])
+            changes.update(_differences(old, matches[0], who))
+        square = placement or self.placement
+        spells = effects or self.effects
+        changes.update(
+            _differences(self.placement.model_dump(), square.model_dump(), "placement")
+        )
+        changes.update(
+            _differences(self.effects.model_dump(), spells.model_dump(), "effects")
+        )
+        return type(self)(
+            name, json.dumps(data).encode(), square, spells, json.dumps(changes)
+        )
