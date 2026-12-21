@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager, suppress
+from contextlib import ExitStack, contextmanager, suppress
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Self, final
@@ -82,9 +82,8 @@ class Game:
 
     def press_key(self, name: str) -> None:
         """Send a raw navigation key and invalidate earlier observations."""
-        self._controls.key(f"press_key({name})", name)
+        self._state = self._controls.raw(name)
         self._hero = {}
-        self._state = {}
 
     def expect_screen(self, name: str) -> None:
         """Wait for a screen named by the native frame trace."""
@@ -138,25 +137,30 @@ def start(source: str | Path | Scenario, *, seed: int = 12345) -> Iterator[Game]
     directory = Path(tempfile.mkdtemp(dir=runs))
     (directory / "resolved.json").write_text(scenario.resolve())
     reports = Observations(directory, scenario.name, seed)
-    with ScenarioSession(out, scenario).prepare(automated=True) as prepared:
-        root, env = prepared.root, prepared.environment
-        env.update(
-            SORCERY_HANDOFF="1",
-            SORCERY_TEST_SEED=str(seed),
-            SORCERY_EXPEDITION=str(root),
-        )
-        with launch(root, reports.log, env, "--start-engine", "--go-to") as child:
-            controls = None
-            try:
-                initial = reports.read(child, "HANDOFF")
-                controls = Controls.connect(child, env, reports)
-                controls.capture("start")
-                yield Game(controls, initial)
-                controls.finish()
-            except Exception as error:
-                reports.failure("execution", "successful action", str(error))
-                error.add_note(f"Scenario {scenario.name}; evidence: {directory}")
-                if controls:
-                    with suppress(OSError, JourneyError, subprocess.SubprocessError):
-                        controls.capture("failure")
-                raise
+    with ExitStack() as resources:
+        controls = None
+        try:
+            prepared = resources.enter_context(
+                ScenarioSession(out, scenario).prepare(automated=True)
+            )
+            root, env = prepared.root, prepared.environment
+            env.update(
+                SORCERY_HANDOFF="1",
+                SORCERY_TEST_SEED=str(seed),
+                SORCERY_EXPEDITION=str(root),
+            )
+            child = resources.enter_context(
+                launch(root, reports.log, env, "--start-engine", "--go-to")
+            )
+            initial = reports.read(child, "HANDOFF")
+            controls = Controls.connect(child, env, reports)
+            controls.capture("start")
+            yield Game(controls, initial)
+            controls.finish()
+        except Exception as error:
+            reports.failure("execution", "successful action", str(error))
+            error.add_note(f"Scenario {scenario.name}; evidence: {directory}")
+            if controls:
+                with suppress(OSError, JourneyError, subprocess.SubprocessError):
+                    controls.capture("failure")
+            raise

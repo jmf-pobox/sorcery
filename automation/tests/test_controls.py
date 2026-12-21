@@ -93,14 +93,26 @@ def test_controls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     send.side_effect = answer
     assert driver.move("walk_forward", "Up", "forward")["x"] == 11
+    assert driver.raw("Up")["x"] == 11
+    assert driver.raw("m") == {}
     assert driver.inspect(2)["name"] == "Mira"
-    process.screen.return_value = "AUTOMAP"
+
+
+def test_shutdown_outside_maze(tmp_path: Path) -> None:
+    child = Mock(pid=123)
+    child.poll.return_value = None
+    child.wait.return_value = 0
+    log = tmp_path / "game.log"
+    log.write_text("FRAME AUTOMAP\n")
+    driver = Controls(
+        GameProcess(child, log), {}, "12", Observations(tmp_path, "map", 12)
+    )
     driver.finish()
-    process.finish.assert_not_called()
-    process.screen.return_value = "ENGINE"
-    monkeypatch.setattr(Controls, "screen", Mock())
+    child.terminate.assert_called_once()
+    child.wait.assert_called_once_with(timeout=20)
+    child.poll.return_value = 0
     driver.finish()
-    process.finish.assert_called_once()
+    child.terminate.assert_called_once()
 
 
 def test_actions(tmp_path: Path) -> None:
@@ -138,7 +150,7 @@ def test_actions(tmp_path: Path) -> None:
         game.expect_member("Gareth", bad=0)
     game.close_inspection()
     game.press_key("m")
-    driver.key.assert_called_with("press_key(m)", "m")
+    driver.raw.assert_called_with("m")
     game.expect_screen("AUTOMAP")
     driver.screen.assert_called_with("AUTOMAP")
     with pytest.raises(AssertionError, match="inventory"):
@@ -184,3 +196,13 @@ def test_play_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not (game.evidence / "failure.json").exists()
     assert (other.evidence / "failure.json").is_file()
     prepare.assert_called_with(automated=True)
+
+
+def test_staging_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("SORCERY_TEST_BUILD", str(tmp_path))
+    with pytest.raises(FileNotFoundError), play.start("injured-party"):
+        pytest.fail("Expected a missing build")
+    report = json.loads(next(tmp_path.glob("actions/*/failure.json")).read_text())
+    assert report["action"] == "start"
+    assert "sorcery" in report["observed"]

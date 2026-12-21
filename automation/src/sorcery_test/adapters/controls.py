@@ -118,21 +118,28 @@ class Controls:
         self.capture(f"inspect-{slot}")
         return result
 
+    def raw(self, name: str) -> dict[str, Any]:
+        """Drain a raw movement before another key can claim its report."""
+        action = f"press_key({name})"
+        movements = {
+            "Right": "right",
+            "d": "right",
+            "r": "right",
+            "Left": "left",
+            "a": "left",
+            "l": "left",
+            "x": "around",
+            "Up": "forward",
+            "w": "forward",
+            "f": "forward",
+            "Down": "backward",
+            "z": "backward",
+        }
+        if self._game.screen() == "ENGINE" and name in movements:
+            return self.move(action, name, movements[name])
+        self.key(action, name)
+        return {}
+
     def finish(self) -> None:
-        """Exit a settled maze through the menus so GCC writes coverage data."""
-        if self._game.screen() == "INSPECT":
-            self._send("key", "Escape")
-            self.screen("ENGINE")
-        if self._game.screen() != "ENGINE":
-            return
-        for keys, screen in (
-            ("Escape", "ENGINE:dialog"),
-            ("Down Down Down Return", "CASTLE"),
-            ("Escape", "CASTLE:dialog"),
-            ("Return", "MAINMENU"),
-            ("Escape", "MAINMENU:dialog"),
-        ):
-            self._send("key", "--delay", "160", *keys.split())
-            self.screen(screen)
-        self._send("key", "Return")
-        self._game.finish()
+        """Request shutdown without additional game actions or save writes."""
+        self._game.stop()

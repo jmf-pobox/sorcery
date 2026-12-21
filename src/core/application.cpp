@@ -60,6 +60,9 @@
 #include "types/meta.hpp"
 #include "types/scopedtimer.hpp"
 #include "types/state.hpp" // for State
+#ifdef SORCERY_GUI_PROBES
+#include <SDL_events.h>
+#endif
 #include <algorithm>	   // for __contains_fn, __transform_fn
 #include <array>
 #include <cctype>  // for tolower
@@ -669,6 +672,14 @@ auto Sorcery::Application::update() -> void {
 
 	if (signal_shutdown_requested()) {
 		ctx.controller->set_flag("want_abort_game");
+#ifdef SORCERY_GUI_PROBES
+		// End an isolated test on the main thread, even when a menu owns input.
+		if (std::getenv("SORCERY_TEST_SESSION")) {
+			SDL_Event quit{.type = SDL_QUIT};
+			if (SDL_PushEvent(&quit) == 1)
+				_signal_shutdown_requested.store(false, std::memory_order_relaxed);
+		}
+#endif
 	}
 
 	ctx.audio->update();

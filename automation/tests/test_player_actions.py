@@ -56,6 +56,16 @@ def test_party_and_raw_navigation() -> None:
         game.close_inspection()
 
 
+def test_raw_and_named_turns() -> None:
+    with start("injured-party") as game:
+        game.press_key("Right")
+        game.expect_facing("SOUTH")
+        game.turn_right()
+        game.expect_facing("WEST")
+        game.press_key("m")
+        game.expect_screen("AUTOMAP")
+
+
 def test_inspect_all_six() -> None:
     scenario = load_scenario(Path("tests/fixtures/experienced-six.json"))
     party = json.loads(scenario.roster)["party"]
