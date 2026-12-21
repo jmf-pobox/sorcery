@@ -131,7 +131,8 @@ TEST_CASE_METHOD(Scratch, "Reject a version-one character without overwriting it
 	const auto legacy{std::string{R"({"character":{"version":1,"id":)"} + std::to_string(hero) + R"(,"game_id":)" +
 					  std::to_string(id) + R"(,"name":"Ada","status":"OK","created":0,"data":"mage"}})"};
 	std::ofstream{path, std::ios::binary} << legacy;
-	REQUIRE_THROWS_AS(store.get_character(id, hero), std::runtime_error);
+	REQUIRE_THROWS_WITH(store.get_character(id, hero),
+						"Unsupported character save version 1 in file: " + path.string());
 	REQUIRE_THROWS_AS(store.update_character(id, hero, "Ada", "changed"), std::runtime_error);
 	std::ifstream input{path, std::ios::binary};
 	const std::string bytes{std::istreambuf_iterator<char>{input}, {}};

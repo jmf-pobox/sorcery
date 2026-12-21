@@ -135,6 +135,19 @@ auto check_persistence_matrix(Context &ctx, Game &game) -> void {
 		round_trip<cereal::XMLOutputArchive, cereal::XMLInputArchive>(state, xml);
 		check_map(state, binary);
 		check_map(state, xml);
+		if (depth == -9) {
+			// Simulate an older stair transition leaving B9 room IDs on six-room B8.
+			auto smaller{ctx.resources->levels->get(-8).value()};
+			binary.level->set(&smaller);
+			State invalid;
+			bool rejected{false};
+			try {
+				round_trip<cereal::BinaryOutputArchive, cereal::BinaryInputArchive>(binary, invalid);
+			} catch (const cereal::Exception &error) {
+				rejected = std::string_view{error.what()}.contains("Invalid saved room encounters");
+			}
+			require(rejected, "Invalid room numbers must be reported as a corrupt archive");
+		}
 	}
 }
 }

@@ -177,10 +177,8 @@ def test_incompatible_save_headers(tmp_path: Path) -> None:
             session.expect("ENGINE")
             quick = saves / "states/save_state.b64"
             data = quick.read_bytes()
-            assert (
-                data[:8] == b"SORCERY\0"
-                and int.from_bytes(data[8:12], sys.byteorder) == 2
-            )
+            assert data[:8] == b"SORCERY\0"
+            assert int.from_bytes(data[8:12], sys.byteorder) == 2
             quick.write_bytes(data[:8] + (1).to_bytes(4, sys.byteorder) + data[12:])
             before = contents()
             run(["xdotool", "key", "F10"], env=env)

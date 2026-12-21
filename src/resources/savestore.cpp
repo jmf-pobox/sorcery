@@ -30,6 +30,7 @@
 #include <chrono>					  // for system_clock, duration, seconds
 #include <cstdint>					  // for int64_t, uint32_t
 #include <filesystem>				  // for path, filesystem_error, direct...
+#include <format>
 #include <fstream>					  // for basic_ofstream, basic_ifstream
 #include <stdexcept>				  // for runtime_error, invalid_argument
 #include <string>					  // for basic_string, allocator, opera...
@@ -818,8 +819,8 @@ auto Sorcery::SaveStore::get_character(const unsigned int game_id, const unsigne
 		return {};
 
 	if (character.version != CHARACTER_SAVE_VERSION)
-		throw std::runtime_error{"Unsupported character save version " + std::to_string(character.version) +
-								 " in file: " + character_file.string()};
+		throw cereal::Exception{std::format("Unsupported character save version {} in file: {}", character.version,
+											character_file.string())};
 
 	return character.data;
 }
