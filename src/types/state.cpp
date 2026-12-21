@@ -21,6 +21,7 @@
 // the resulting work.
 
 #include "types/state.hpp"
+#include "cereal/details/helpers.hpp"
 #include "common/enum.hpp"	// for MessageType, Direction
 #include "core/context.hpp" // for Context
 #include "core/random.hpp"
@@ -622,7 +623,7 @@ auto Sorcery::State::_validate_room_encounters() const -> void {
 		return;
 	if (!_room_encounters_seeded || !level || _seeded_room_ids.back() >= level->room_count() ||
 		std::ranges::adjacent_find(_seeded_room_ids, std::greater_equal<>{}) != _seeded_room_ids.end())
-		throw std::runtime_error{"Invalid saved room encounters"};
+		throw cereal::Exception{"Invalid saved room encounters"};
 }
 
 auto Sorcery::State::clear_room_encounters() -> void {

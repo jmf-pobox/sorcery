@@ -204,7 +204,7 @@ auto room_encounter(std::size_t room, const Encounter &encounter) -> void {
 	result["room"] = static_cast<Json::UInt64>(room);
 	for (const auto &group : encounter.groups()) {
 		Json::Value entry;
-		entry["type"] = static_cast<int>(group.type_id());
+		entry["type"] = std::to_underlying(group.type_id());
 		for (const auto &monster : group.monsters())
 			entry["hp"].append(monster.get_current_hp());
 		result["groups"].append(entry);

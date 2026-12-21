@@ -42,7 +42,7 @@ def _snapshot(game: GameProcess, log: Path, tag: str, count: int = 1) -> dict[st
     pytest.fail(f"Missing {tag} on {game.screen()}; see {log}")
 
 
-@pytest.mark.parametrize("depth,y", [(-7, 7), (-8, 2), (-9, 1)])
+@pytest.mark.parametrize("depth,y", [(-1, 1), (-7, 7), (-8, 2), (-9, 1)])
 @pytest.mark.parametrize("quickload", [False, True])
 def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> None:
     """Compare the full reported state, then actually enter the room or chute."""
@@ -60,8 +60,9 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
         )
         config = root / "cfg/config.ini"
         text = config.read_text()
-        x = 11 if depth == -7 else 8
-        for field, value in (("depth", depth), ("x", x), ("y", y), ("dir", 0)):
+        x = {-1: 0, -7: 11, -8: 8, -9: 8}[depth]
+        direction = 2 if depth == -1 else 0
+        for field, value in (("depth", depth), ("x", x), ("y", y), ("dir", direction)):
             text, count = re.subn(
                 rf"(?m)^quick_start_{field}\s*=.*$",
                 f"quick_start_{field} = {value}",
@@ -90,9 +91,24 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                     key("l")
                     game.pause(0.5)
                 session.expect("ENGINE")
+            if game.screen() == "ENGINE":
+                key("Escape")
+                session.expect("ENGINE:dialog")
+                run(
+                    [
+                        "xdotool",
+                        "key",
+                        "--delay",
+                        "160",
+                        "Down",
+                        "Down",
+                        "Down",
+                        "Return",
+                    ],
+                    env=env,
+                )
+                session.expect("CASTLE")
             for names, screen in (
-                ("Escape", "ENGINE:dialog"),
-                ("Down Down Down Return", "CASTLE"),
                 ("Escape", "CASTLE:dialog"),
                 ("Return", "MAINMENU"),
                 ("Escape", "MAINMENU:dialog"),
@@ -120,6 +136,9 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                         "--name",
                         "^Sorcery$",
                         "windowfocus",
+                        "mousemove",
+                        "0",
+                        "0",
                     ],
                     env=env,
                     timeout=10,
@@ -148,7 +167,9 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                         assert moved["turn"] == initial["turn"] + 1
                         # The B8 stair landing is a spinner and can point north again.
                         if depth != -7:
-                            assert moved["facing"] == "EAST"
+                            assert moved["facing"] == (
+                                "WEST" if depth == -1 else "EAST"
+                            )
                         key("F10")
                         session.expect("ENGINE")
                     key("F6")
@@ -160,7 +181,30 @@ def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> N
                     close(game)
                     continue
                 key("Up")
-                if depth == -8:
+                if depth == -1:
+                    session.expect("ENGINE:dialog")
+                    # Select Yes explicitly when neither button has focus.
+                    run(
+                        [
+                            "xdotool",
+                            "getwindowfocus",
+                            "mousemove",
+                            "--window",
+                            "%1",
+                            "435",
+                            "318",
+                            "sleep",
+                            "0.25",
+                            "click",
+                            "1",
+                            "mousemove",
+                            "0",
+                            "0",
+                        ],
+                        env=env,
+                    )
+                    session.expect("CASTLE")
+                elif depth == -8:
                     session.expect("COMBAT")
                     observed = _snapshot(game, log, "ROOM_ENCOUNTER")
                     assert observed["room"] in captured["occupied"]
