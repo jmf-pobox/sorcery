@@ -335,7 +335,9 @@ def test_checkpoint() -> None:
     payload = path.read_bytes()
     header, rest = payload.split(b"\n", 1)
     version, build, seed = header.split()
+    assert version == b"SORCERY-EXPLORATION-2"
     for invalid in (
+        b" ".join((b"SORCERY-EXPLORATION-1", build, seed)) + b"\n" + rest,
         b"OLD" + payload[3:],
         b" ".join((version, b"wrong-build", seed)) + b"\n" + rest,
         payload[:-10],

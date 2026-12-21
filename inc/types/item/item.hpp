@@ -32,7 +32,6 @@ namespace Sorcery { class ItemType; }
 namespace Sorcery {
 
 class Item {
-		friend class ExplorationCheckpoint;
 
 	public:
 		// Constructors
@@ -54,7 +53,8 @@ class Item {
 
 		// Serialisation
 		template <class Archive> auto serialize(Archive &archive) -> void {
-			archive(_type, _category, _known, _equipped, _cursed, _marked, _usable, _name, _id, _s_id);
+			archive(_type, _category, _known, _equipped, _cursed, _marked, _usable, _name, _id, _s_id, _uname,
+					_regeneration);
 		}
 
 		// Public Methods
@@ -92,5 +92,4 @@ class Item {
 		std::uint64_t _id{0};
 		static inline std::uint64_t _s_id{0};
 };
-
 }

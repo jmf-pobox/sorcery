@@ -34,6 +34,7 @@
 #include <iterator>				   // for distance, end
 #include <numeric>
 #include <print>	   // for println
+#include <stdexcept>
 #include <string_view> // for literals
 #include <utility>	   // for to_underlying
 #include <vector>	   // for erase
@@ -246,10 +247,13 @@ auto Sorcery::State::get_player_prev_depth() const -> int {
 /// @return
 auto Sorcery::State::_restart_expedition() -> void {
 
+	// Ensure that everything is reset properly for a new expedition
 	_playing_facing = Enums::Map::Direction::NORTH;
 	_player_pos = Coordinate{0, 0};
 	_player_depth = -1;
 	_light_turns = 0;
+	_latumapic = false;
+	_maporfic = false;
 
 	clear_room_encounters();
 }
@@ -338,6 +342,8 @@ auto Sorcery::State::check_character_in_party(unsigned int char_id) -> bool {
 /// @return
 auto Sorcery::State::set_current_level(Level *other) -> void {
 
+	if (_room_encounters_seeded && level->depth() != other->depth())
+		clear_room_encounters();
 	level->set(other);
 }
 
@@ -608,6 +614,15 @@ auto Sorcery::State::seed_room_encounters(Random &random) -> void {
 	std::ranges::sort(_seeded_room_ids);
 
 	_room_encounters_seeded = true;
+}
+
+auto Sorcery::State::_validate_room_encounters() const -> void {
+	// An empty list is valid after the party has cleared the last occupied room.
+	if (_seeded_room_ids.empty())
+		return;
+	if (!_room_encounters_seeded || !level || _seeded_room_ids.back() >= level->room_count() ||
+		std::ranges::adjacent_find(_seeded_room_ids, std::greater_equal<>{}) != _seeded_room_ids.end())
+		throw std::runtime_error{"Invalid saved room encounters"};
 }
 
 auto Sorcery::State::clear_room_encounters() -> void {
