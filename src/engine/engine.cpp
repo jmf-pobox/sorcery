@@ -800,6 +800,10 @@ auto Sorcery::Engine::_go_back_to_town() -> int {
 		character.set_poisoned_rate(0);
 	}
 
+	_ctx.game->state->set_latumapic(false);
+	_ctx.game->state->set_maporfic(false);
+	_ctx.game->state->set_lit(0);
+
 	_ctx.controller->set_busy(true);
 	_ctx.game->save_game();
 	_ctx.controller->set_busy(false);
@@ -815,12 +819,7 @@ auto Sorcery::Engine::_go_down_a_level() -> void {
 
 		// Floors are negative
 		if (to_level < 0) {
-			Level level{_ctx.resources->levels->get(to_level).value()};
-			_ctx.game->state->set_current_level(&level);
-			_ctx.game->state->set_player_pos(destination.to_loc);
-			_ctx.game->state->set_player_prev_depth(_ctx.game->state->get_depth());
-			_ctx.game->state->set_depth(to_level);
-			_set_tile_explored(_ctx.game->state->get_player_pos());
+			_go_to_location(to_level, destination.to_loc, _ctx.game->state->get_player_facing());
 
 			_ctx.controller->unset_flag("want_take_stairs_down");
 		}
@@ -835,14 +834,8 @@ auto Sorcery::Engine::_go_up_a_level() -> void {
 		auto to_level{destination.to_level};
 
 		// Floors are negative
-		if (to_level < 0) {
-			Level level{_ctx.resources->levels->get(to_level).value()};
-			_ctx.game->state->set_current_level(&level);
-			_ctx.game->state->set_player_pos(destination.to_loc);
-			_ctx.game->state->set_player_prev_depth(_ctx.game->state->get_depth());
-			_ctx.game->state->set_depth(to_level);
-			_set_tile_explored(_ctx.game->state->get_player_pos());
-		}
+		if (to_level < 0)
+			_go_to_location(to_level, destination.to_loc, _ctx.game->state->get_player_facing());
 	}
 }
 
@@ -1503,6 +1496,10 @@ auto Sorcery::Engine::_start_combat(const EncounterOrigin origin, const std::opt
 	EncounterGenerator generator{*_ctx.resources->monsters, *_ctx.resources->encounters};
 	CombatRequest request{
 		.encounter = generator.generate_for_depth(_ctx.game->state->get_depth()), .origin = origin, .room_id = room_id};
+#ifdef SORCERY_DEVELOPMENT
+	if (room_id.has_value())
+		Handoff::room_encounter(*room_id, request.encounter);
+#endif
 
 	const auto take_selection = [this](const std::string_view name) -> std::optional<int> {
 		if (!_ctx.controller->has_selected(name))

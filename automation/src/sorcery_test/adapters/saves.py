@@ -15,7 +15,7 @@ def character(root: Path, identifier: int) -> ET.Element:
         "character"
     ]
     hero = ET.fromstring(record["data"]).find("value0")
-    if record["version"] != 1 or record["id"] != identifier or hero is None:
+    if record["version"] != 2 or record["id"] != identifier or hero is None:
         raise JourneyError(f"Unexpected character record {identifier}")
     return hero
 
