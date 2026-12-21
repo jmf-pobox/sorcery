@@ -55,6 +55,13 @@ jobs:
           fetch-depth: 0
           lfs: true
           persist-credentials: false
+      - name: Require the tested PR head to include the target branch
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git merge-base --is-ancestor "$BASE" HEAD; then
+            echo '::error::Update the PR branch with its current base so the scanner and tests run on the combined code.'
+            exit 1
+          fi
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Install the locked test tools
         run: nix develop -c uv sync --frozen

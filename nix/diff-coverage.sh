@@ -4,8 +4,8 @@ set -euo pipefail
 out=build/automation
 native=build/nix/coverage/reports/coverage.info
 rm -f "$out/changed.json" "$out/changed.md"
-test -s "$native"
-test -s "$out/coverage.info"
+[[ -s "$native" ]]
+[[ -s "$out/coverage.info" ]]
 ref=$(git rev-parse --verify --end-of-options "${1:-origin/integration/alpha-3}^{commit}")
 head=$(git rev-parse HEAD)
 base=$(git merge-base "$ref" "$head")

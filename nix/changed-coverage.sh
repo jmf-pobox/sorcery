@@ -15,13 +15,13 @@ check_tree
 out=build/nix/coverage
 rm -f build/automation/changed.{json,md} "$out/reports/sonar.xml"
 sorcery-dev automation
-uv run --frozen coverage lcov -o build/automation/coverage.info
+uv run --frozen --no-build --no-sync coverage lcov -o build/automation/coverage.info
 sorcery-dev coverage
 # Sonar's generic importer expects XML; retain the original LCOV for diff-cover.
 gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches \
   --exclude-unreachable-branches --merge-mode-functions merge-use-line-min \
   --sonarqube "$out/reports/sonar.xml" "$out"
-test -s "$out/compile_commands.json"
+[[ -s "$out/compile_commands.json" ]]
 grep -q '<lineToCover ' "$out/reports/sonar.xml"
 check_tree
-uv run --frozen bash nix/diff-coverage.sh "$base"
+uv run --frozen --no-build --no-sync bash nix/diff-coverage.sh "$base"
