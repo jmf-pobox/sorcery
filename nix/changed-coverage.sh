@@ -18,7 +18,8 @@ sorcery-dev automation
 uv run --frozen --no-build --no-sync coverage lcov -o build/automation/coverage.info
 sorcery-dev coverage
 SORCERY_TEST_BUILD="$out" uv run --frozen --no-build --no-sync pytest -q -m live \
-  automation/tests/test_restored_maze.py --junitxml=build/automation/restored-maze.xml
+  automation/tests/test_restored_maze.py automation/tests/test_live_variations.py \
+  --junitxml=build/automation/restored-maze.xml
 # Sonar's generic importer expects XML; retain the original LCOV for diff-cover.
 gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches \
   --exclude-unreachable-branches --merge-mode-functions merge-use-line-min \
