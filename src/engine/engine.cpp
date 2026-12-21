@@ -800,6 +800,10 @@ auto Sorcery::Engine::_go_back_to_town() -> int {
 		character.set_poisoned_rate(0);
 	}
 
+	_ctx.game->state->set_latumapic(false);
+	_ctx.game->state->set_maporfic(false);
+	_ctx.game->state->set_lit(0);
+
 	_ctx.controller->set_busy(true);
 	_ctx.game->save_game();
 	_ctx.controller->set_busy(false);
