@@ -44,6 +44,8 @@ def test_changed_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["base"] == git("rev-parse", "HEAD~1")
     assert report["head"] == git("rev-parse", "HEAD")
     subprocess.run(["bash", SCRIPT, "HEAD"], check=True, timeout=30)
+    assert "No lines with coverage information" in (out / "changed.md").read_text()
+    assert "100%" not in (out / "changed.md").read_text()
     assert (
         json.loads((out / "changed.json").read_text())["total_percent_covered"] is None
     )

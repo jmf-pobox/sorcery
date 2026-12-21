@@ -1,4 +1,5 @@
 name: Sorcery Linux
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} at {1}', github.event.number, github.event.pull_request.base.sha) || github.ref_name }}
 on:
   pull_request:
   push:

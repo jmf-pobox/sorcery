@@ -11,15 +11,17 @@ if [[ -n $(git status --porcelain) ]]; then
   echo 'Commit or set aside local edits before verifying the tested revision.' >&2
   exit 1
 fi
-pr=$(gh pr view "$1" --repo "$repo" --json headRefOid,baseRefName,isCrossRepository)
+pr=$(gh pr view "$1" --repo "$repo" --json headRefOid,baseRefName,baseRefOid,isCrossRepository)
 if ! jq -e --arg head "$head" '.headRefOid == $head and .baseRefName == "integration/alpha-3" and (.isCrossRepository | not)' <<< "$pr" >/dev/null; then
   echo "Fork PR #$1 must target integration/alpha-3 and match local HEAD ($head)." >&2
   exit 1
 fi
+title="PR $1 at $(jq -er .baseRefOid <<< "$pr")"
 run=$(gh run list --repo "$repo" --workflow linux.yml --event pull_request \
-  --commit "$head" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-if [[ -z $run ]] || ! gh run view "$run" --repo "$repo" --json headSha,conclusion,jobs |
-    jq -e --arg head "$head" -f "$(dirname "$0")/verify-preflight.jq" >/dev/null; then
+  --commit "$head" --json databaseId,displayTitle |
+  jq -r --arg title "$title" 'map(select(.displayTitle == $title))[0].databaseId // empty')
+if [[ -z $run ]] || ! gh run view "$run" --repo "$repo" --json headSha,displayTitle,conclusion,jobs |
+    jq -e --arg head "$head" --arg title "$title" -f "$(dirname "$0")/verify-preflight.jq" >/dev/null; then
   echo "No passing Linux run with changed-line coverage and a Sonar CI gate for $head." >&2
   exit 1
 fi

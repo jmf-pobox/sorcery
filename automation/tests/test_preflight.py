@@ -10,15 +10,17 @@ CHECK = Path(__file__).resolve().parents[2] / "nix/verify-preflight.jq"
 
 
 @pytest.mark.parametrize(
-    ("sha", "gate", "result"),
+    ("sha", "title", "gate", "result"),
     [
-        ("head", "success", 0),
-        ("old", "success", 1),
-        ("head", "skipped", 1),
-        ("head", "failure", 1),
+        ("head", "PR 1 at base", "success", 0),
+        ("head", "PR 2 at base", "success", 1),
+        ("head", "PR 1 at old", "success", 1),
+        ("old", "PR 1 at base", "success", 1),
+        ("head", "PR 1 at base", "skipped", 1),
+        ("head", "PR 1 at base", "failure", 1),
     ],
 )
-def test_preflight(sha: str, gate: str, result: int) -> None:
+def test_preflight(sha: str, title: str, gate: str, result: int) -> None:
     steps = [
         {
             "name": "Measure Python and C++ coverage against the merge base",
@@ -28,11 +30,23 @@ def test_preflight(sha: str, gate: str, result: int) -> None:
     ]
     run = {
         "headSha": sha,
+        "displayTitle": title,
         "conclusion": "success",
         "jobs": [{"name": "test", "steps": steps}],
     }
     checked = subprocess.run(
-        ["jq", "-e", "--arg", "head", "head", "-f", CHECK],
+        [
+            "jq",
+            "-e",
+            "--arg",
+            "head",
+            "head",
+            "--arg",
+            "title",
+            "PR 1 at base",
+            "-f",
+            CHECK,
+        ],
         input=json.dumps(run),
         text=True,
         capture_output=True,
