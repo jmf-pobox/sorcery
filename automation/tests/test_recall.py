@@ -21,17 +21,25 @@ def test_recall_description() -> None:
     text = strings["SPELL_LOKTOFEIT_DESC"].lower()
     assert "forget" in text
     assert "keep" in text
-    assert "gold" in text and "equipment" in text
+    assert "gold" in text
+    assert "equipment" in text
+    assert "amulet" in text
 
 
 @pytest.mark.live
 @pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
 @pytest.mark.parametrize(("seed", "returned"), [(42, True), (1, False)])
-def test_recall_cost(tmp_path: Path, seed: int, returned: bool) -> None:
+@pytest.mark.parametrize("amulet", [False, True])
+def test_recall_cost(tmp_path: Path, seed: int, returned: bool, amulet: bool) -> None:
     data = json.loads(Path("tests/fixtures/experienced-six.json").read_bytes())
     data["party"][3].update(
         level=12, known_spells=["LOKTOFEIT"], divine=[0, 0, 0, 0, 0, 1, 0]
     )
+    if amulet:
+        data["party"][0]["inventory"].append(
+            {"type": "AMULET_OF_WERDNA", "known": True, "equipped": False}
+        )
+    victory = amulet and returned
     path = tmp_path / "recall.json"
     path.write_text(json.dumps(data))
     scenario = load_scenario(path)
@@ -72,6 +80,9 @@ def test_recall_cost(tmp_path: Path, seed: int, returned: bool) -> None:
             )
             controls.screen("INSPECT:dialog")
             controls.key("recall", "Return")
+            if victory:
+                controls.screen("VICTORY")
+                controls.key("continue", "Escape")
             if returned:
                 controls.screen("CASTLE")
             else:
@@ -98,8 +109,12 @@ def test_recall_cost(tmp_path: Path, seed: int, returned: bool) -> None:
             for slot, hero in enumerate(initial, 1):
                 actual = controls.inspect(slot)
                 assert actual["name"] == hero["name"]
-                assert actual["gold"] == hero["gold"]
-                assert actual["inventory"] == hero["inventory"]
+                assert actual["gold"] == hero["gold"] + (50000 if victory else 0)
+                pack = hero["inventory"]
+                if victory and slot == 1:
+                    assert pack[-1]["type"] == "AMULET_OF_WERDNA"
+                    pack = pack[:-1]
+                assert actual["inventory"] == pack
                 if slot == 4:
                     assert actual["known_spells"] == []
                     assert actual["divine"][5] == 0
