@@ -2,12 +2,14 @@
 #include "types/character/character.hpp"
 #include "types/character/create.hpp"
 #include "types/dice.hpp"
+#include "types/item/itemtype.hpp"
 #include "types/state.hpp"
 #include "types/world/level.hpp"
 #include "types/world/tile.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <limits>
 #include <random>
 
 using namespace Sorcery;
@@ -102,6 +104,16 @@ TEST_CASE("A purchase and refund restore the original balance", "[character][spe
 	REQUIRE(hero.get_gold() == 0);
 	hero.grant_gold(80);
 	REQUIRE(hero.get_gold() == 80);
+}
+
+TEST_CASE("Combined item drains cannot wrap into healing", "[inventory][specification]") {
+	Inventory pack;
+	ItemType item{};
+	item.set_regen(std::numeric_limits<int>::min());
+	REQUIRE(pack.add_type(item, true));
+	item.set_regen(-3);
+	REQUIRE(pack.add_type(item, true));
+	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::min());
 }
 
 TEST_CASE("Discarding from a full pack opens one slot and preserves order", "[inventory][specification]") {

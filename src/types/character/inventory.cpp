@@ -25,6 +25,7 @@
 #include <algorithm>	  // for __any_of_fn, any_of, find_if
 #include <format>		  // for format
 #include <functional>	  // for invoke
+#include <limits>
 #include <ostream>		  // for basic_ostream, endl
 #include <ranges>		  // for __find_if_fn
 #include <string>		  // for basic_string, char_traits, operator<<, string
@@ -395,7 +396,7 @@ auto Sorcery::Inventory::get_regeneration() const -> int {
 
 	// Only the strongest healing item helps, but a Ring of Death still drains HP.
 	auto healing{0};
-	auto drain{0};
+	long long drain{0};
 	for (const auto &item : _items) {
 		const auto adjustment{item.get_regen()};
 		if (adjustment < 0)
@@ -403,7 +404,7 @@ auto Sorcery::Inventory::get_regeneration() const -> int {
 		else
 			healing = std::max(healing, adjustment);
 	}
-	return healing + drain;
+	return static_cast<int>(std::max<long long>(healing + drain, std::numeric_limits<int>::min()));
 }
 
 namespace Sorcery {
