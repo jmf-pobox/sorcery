@@ -118,12 +118,21 @@ namespace {
 		const auto disabled = [&] {
 			return controller.menus->item_disabled("spell_menu", 0, std::to_underlying(MILWA));
 		};
-		caster.set_status(HELD);
-		game.spellcasting().begin({.spell = MILWA, .caster_id = priest, .target_id = {}});
-		require(magic.priest_current_spellpoints().at(1) == before, "HELD priest spent a point casting MILWA");
-		require(game.state->get_lit_turns() == light, "HELD priest replaced the party's light");
-		require(disabled(), "MILWA enabled for a HELD priest");
-		require(!controller.menus->item_disabled("spell_menu", 1, -1), "Cannot leave the spell menu");
+		for (const auto status : {HELD, DEAD, STONED, ASHES, LOST, ASLEEP, SILENCED}) {
+			// Clear the previous condition before applying a less severe one.
+			caster.set_status(OK);
+			caster.set_status(status);
+			require(caster.get_status() == status, "Failed to set the caster's condition");
+			game.spellcasting().begin({.spell = MILWA, .caster_id = priest, .target_id = {}});
+			require(magic.priest_current_spellpoints().at(1) == before,
+					"Incapacitated priest spent a point casting MILWA");
+			require(game.state->get_lit_turns() == light, "Incapacitated priest replaced the party's light");
+			require(disabled(), "MILWA enabled for an incapacitated priest");
+			require(!controller.menus->item_disabled("spell_menu", 1, -1), "Cannot leave the spell menu");
+		}
+		caster.set_status(OK);
+		caster.set_status(AFRAID);
+		require(!disabled(), "Fear alone blocked casting");
 		caster.set_status(OK);
 		require(!disabled(), "MILWA disabled after paralysis ended");
 		controller.menus->handle_dynamic("spell_menu", {"MILWA", "Return"}, std::to_underlying(MILWA), 0);

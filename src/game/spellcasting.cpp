@@ -54,7 +54,7 @@ auto Sorcery::SpellCasting::begin(const Magic::CastRequest &request) -> Magic::C
 		return {.request = request, .requirement = Magic::CastRequirement::NONE};
 
 	const auto field{request.context == Enums::Magic::CastContext::FIELD};
-	if (field && caster_it->second.get_status() == Enums::Character::Status::HELD)
+	if (field && !caster_it->second.magic().can_cast_in_camp())
 		return {.request = request, .requirement = Magic::CastRequirement::NONE};
 
 	const auto spell{_ctx.resources->spells->get(request.spell)};

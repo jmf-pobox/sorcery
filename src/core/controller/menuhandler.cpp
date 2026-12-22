@@ -1173,7 +1173,7 @@ auto Sorcery::ControllerMenuHandler::item_disabled(std::string_view component, i
 			if (spell_it == who.magic().get_spells().end())
 				return false;
 
-			if (who.get_status() == Enums::Character::Status::HELD)
+			if (!who.magic().can_cast_in_camp())
 				return true;
 
 			const auto &spell{*spell_it};
