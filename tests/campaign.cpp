@@ -1,6 +1,7 @@
 #include "core/context.hpp"
 #include "core/controller/inputmode.hpp"
 #include "core/help.hpp"
+#include "core/random.hpp"
 #include "core/resources.hpp"
 #include "game/cheat.hpp"
 #include "game/game.hpp"
@@ -57,6 +58,52 @@ namespace {
 		for (auto id : party)
 			require(game.characters.at(id).inventory.is_full(), "Party member did not receive a full pack");
 		require(!game.give_party_item(KEY_OF_GOLD), "Inserted an item into a full party");
+	}
+
+	auto check_healing(Context &ctx, Game &game, unsigned int priest, unsigned int target) -> void {
+		using enum Enums::Character::Status;
+		using enum Enums::Magic::SpellID;
+		auto &patient{game.characters.at(target)};
+		auto &spells{game.spellcasting()};
+		auto magic{game.characters.at(priest).magic()};
+		const auto maximum{patient.get_max_hp()};
+		patient[Enums::Character::Ability::MAX_HP] = 50;
+		Random reference;
+		for (const auto spell : {DIOS, DIAL, DIALMA}) {
+			const auto dice{spell == DIOS ? 1 : (spell == DIAL ? 2 : 3)};
+			for (auto seed{0u}; seed < 8; ++seed) {
+				ctx.random->seed(seed);
+				reference.seed(seed);
+				auto expected{1};
+				for (auto roll{0}; roll < dice; ++roll)
+					expected += static_cast<int>(reference.get(Enums::System::Random::D8));
+				magic.replenish_spells();
+				patient.set_current_hp(1);
+				spells.begin({.spell = spell, .caster_id = priest, .target_id = {}});
+				spells.select_party_target(target);
+				spells.cancel();
+				require(patient.get_current_hp() == expected, "Healing did not roll each d8 independently");
+			}
+		}
+		for (const auto status : {DEAD, ASHES, LOST}) {
+			for (const auto spell : {DIOS, DIAL, DIALMA}) {
+				patient.set_current_hp(0);
+				patient.set_status(status);
+				magic.replenish_spells();
+				const auto before{magic.priest_current_spellpoints()};
+				spells.begin({.spell = spell, .caster_id = priest, .target_id = {}});
+				require(spells.select_party_target(target), "Invalid target closed the spell menu");
+				require(patient.get_current_hp() == 0 && patient.get_status() == status, "Healed a dead hero");
+				require(magic.priest_current_spellpoints() == before, "Invalid healing target cost a spell point");
+				patient.set_status(OK);
+				patient.set_current_hp(1);
+				spells.select_party_target(target);
+				require(patient.get_current_hp() > 1, "Could not retry healing on a living target");
+				spells.cancel();
+			}
+		}
+		patient[Enums::Character::Ability::MAX_HP] = maximum;
+		patient.set_current_hp(maximum);
 	}
 
 	auto field_magic(Game &game, unsigned int priest, unsigned int target) -> void {
@@ -215,6 +262,7 @@ auto check_campaign(Context &ctx, Game &game) -> void {
 	action(game, "Kill party");
 	require(game.characters.at(party.front()).get_cure_cost() == 250 * 21, "Unexpected resurrection cost");
 	action(game, "Heal party to full");
+	check_healing(ctx, game, party.at(3), party.front());
 	field_magic(game, party.at(3), party.front());
 	teleport(game, party.back());
 	game.save_game();

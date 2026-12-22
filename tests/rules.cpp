@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <limits>
 #include <random>
 
 using namespace Sorcery;
@@ -86,6 +87,8 @@ TEST_CASE("Healing caps at maximum HP and excess damage kills", "[character][spe
 	Sorcery::Character hero{};
 	hero[MAX_HP] = 12;
 	hero[CURRENT_HP] = 7;
+	hero.heal(std::numeric_limits<unsigned int>::max());
+	REQUIRE(hero.get_current_hp() == 12);
 	hero.heal(50);
 	REQUIRE(hero.get_current_hp() == 12);
 	REQUIRE(hero.damage(11));
