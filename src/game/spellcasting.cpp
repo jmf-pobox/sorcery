@@ -181,68 +181,35 @@ auto Sorcery::SpellCasting::_resolve(Magic::CastRequest request) -> bool {
 
 	switch (spell.id) {
 
-	case DIOS: {
-
-		auto *target{get_target()};
-		if (!target)
-			return false;
-
-		if (!spend())
-			return false;
-
-		const auto before{target->get_current_hp()};
-		const auto healing{_ctx.random->get(Enums::System::Random::D8)};
-
-		target->heal(healing);
-
-		const auto healed{target->get_current_hp() - before};
-
-		DEBUG_LOGF("DIOS: caster={} target={} healed={} remaining={}", request.caster_id, *request.target_id, healed,
-				   caster.magic().priest_current_spellpoints().at(spell.level));
-
-		return can_continue();
-	}
-
-	case DIAL: {
-
-		auto *target{get_target()};
-		if (!target)
-			return false;
-
-		if (!spend())
-			return false;
-
-		const auto before{target->get_current_hp()};
-		const auto healing{_ctx.random->get(Enums::System::Random::D8) * 2};
-
-		target->heal(healing);
-
-		const auto healed{target->get_current_hp() - before};
-
-		DEBUG_LOGF("DIAL: caster={} target={} healed={} remaining={}", request.caster_id, *request.target_id, healed,
-				   caster.magic().priest_current_spellpoints().at(spell.level));
-
-		return can_continue();
-	}
-
+	case DIOS:
+	case DIAL:
 	case DIALMA: {
 
 		auto *target{get_target()};
 		if (!target)
 			return false;
 
+		// Ordinary healing cannot raise the dead. Leave the target menu open as MADI does.
+		using enum Enums::Character::Status;
+		const auto status{target->get_status()};
+		if (status == DEAD || status == ASHES || status == LOST)
+			return true;
+
 		if (!spend())
 			return false;
 
 		const auto before{target->get_current_hp()};
-		const auto healing{_ctx.random->get(Enums::System::Random::D8) * 3};
-
+		auto healing{_ctx.random->get(Enums::System::Random::D8)};
+		if (spell.id != DIOS)
+			healing += _ctx.random->get(Enums::System::Random::D8);
+		if (spell.id == DIALMA)
+			healing += _ctx.random->get(Enums::System::Random::D8);
 		target->heal(healing);
 
 		const auto healed{target->get_current_hp() - before};
 
-		DEBUG_LOGF("DIALMA: caster={} target={} healed={} remaining={}", request.caster_id, *request.target_id, healed,
-				   caster.magic().priest_current_spellpoints().at(spell.level));
+		DEBUG_LOGF("{}: caster={} target={} healed={} remaining={}", spell.name, request.caster_id, *request.target_id,
+				   healed, caster.magic().priest_current_spellpoints().at(spell.level));
 
 		return can_continue();
 	}
