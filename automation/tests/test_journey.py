@@ -6,11 +6,14 @@ import shutil
 import signal
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from generated_starts import Case
 
+from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.journey import record, replay
 from sorcery_test.adapters.observations import Observations
@@ -18,6 +21,98 @@ from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.tools import run as run_tool
 from sorcery_test.domain.variation import Effects
+
+
+@contextmanager
+def _player(
+    folder: Path, evidence: Path, *args: str
+) -> Iterator[tuple[GameProcess, Controls, Path]]:
+    evidence.mkdir()
+    state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    reports = Observations(evidence, "manual", state["seed"])
+    with private_display(evidence) as env, reports.log.open("wb") as log:
+        child = subprocess.Popen(
+            [sys.executable, "-m", "sorcery_test.adapters.journey", str(folder), *args],
+            env=os.environ | env | {"SORCERY_HANDOFF": "1"},
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            wrapper = GameProcess(child, reports.log)
+            reports.read(wrapper, "HANDOFF")
+            window = (
+                run_tool(
+                    ["xdotool", "search", "--onlyvisible", "--name", "^Sorcery$"],
+                    env=env,
+                    capture=True,
+                    timeout=5,
+                )
+                .decode()
+                .strip()
+            )
+            assert window.isdigit()
+            pid = int(
+                run_tool(
+                    ["xdotool", "getwindowpid", window],
+                    env=env,
+                    capture=True,
+                    timeout=5,
+                )
+            )
+            assert os.getpgid(pid) == child.pid
+            root = Path(f"/proc/{pid}/cwd").resolve()
+            run_tool(["xdotool", "windowfocus", window], env=env, timeout=5)
+            yield wrapper, Controls(wrapper, env, window, reports), root
+            os.kill(pid, signal.SIGTERM)
+            assert child.wait(timeout=25) == 0
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+            child.wait(timeout=10)
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+def test_interactive_progress(tmp_path: Path) -> None:
+    folder = record("injured-party", ("turn_right",))
+    original = (folder / "exploration.bin").read_bytes()
+    saved = folder / "progress/exploration.bin"
+    assert not saved.exists()
+    with _player(folder, tmp_path / "play") as (game, controls, root):
+        controls.move("walk_forward", "Up", "forward")
+        offset = controls.key("checkpoint", "F6")
+        captured = controls.reports.read(game, "CAPTURE", offset)
+        assert captured["x"] == 11
+        assert captured["turn"] == 1
+        assert saved.is_file(), "F6 confirmed but no persistent checkpoint exists"
+        good = saved.read_bytes()
+        assert good != original
+        controls.move("turn_right", "Right", "right")
+        # Make the next atomic save fail without touching the good checkpoint.
+        staging = saved.parent / f"pending-{root.name}"
+        staging.mkdir()
+        offset = controls.key("checkpoint", "F6")
+        deadline = game.now() + 8
+        while b"CHECKPOINT_REJECTED" not in controls.reports.log.read_bytes()[offset:]:
+            if game.now() >= deadline:
+                pytest.fail("No rejection after forcing a checkpoint write failure")
+            game.pause(0.05)
+        controls.capture("write-failed")
+        assert saved.read_bytes() == good
+        staging.rmdir()
+    assert not root.exists()
+    with _player(folder, tmp_path / "resume", "resume") as (game, controls, _):
+        resumed = json.loads((controls.reports.directory / "initial.json").read_bytes())
+        resumed.pop("elapsed_ms")
+        assert resumed == captured
+    with _player(folder, tmp_path / "original") as (_, controls, _):
+        fresh = json.loads((controls.reports.directory / "initial.json").read_bytes())
+        fresh.pop("elapsed_ms")
+        assert fresh == json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    replay(folder)
+    assert (folder / "exploration.bin").read_bytes() == original
+    assert saved.read_bytes() == good
 
 
 @pytest.mark.live
@@ -129,20 +224,9 @@ def test_checkpoint_journey(tmp_path: Path) -> None:
 
 def _interactive(folder: Path, tmp_path: Path) -> None:
     state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
-    reports = Observations(tmp_path, "interactive", state["seed"])
-    with private_display(tmp_path) as env, reports.log.open("wb") as log:
-        child = subprocess.Popen(
-            [sys.executable, "-m", "sorcery_test.adapters.journey", str(folder)],
-            env=os.environ | env | {"SORCERY_HANDOFF": "1"},
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
+    with _player(folder, tmp_path / "interactive") as (_, controls, _):
+        observed = json.loads(
+            (controls.reports.directory / "initial.json").read_bytes()
         )
-        try:
-            observed = reports.read(GameProcess(child, reports.log), "HANDOFF")
-            assert observed.pop("elapsed_ms") > 0
-            assert observed == state
-        finally:
-            if child.poll() is None:
-                os.killpg(child.pid, signal.SIGKILL)
-            child.wait(timeout=10)
+        assert observed.pop("elapsed_ms") > 0
+        assert observed == state

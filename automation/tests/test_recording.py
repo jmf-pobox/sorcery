@@ -87,7 +87,26 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     inputs.clear()
     journey.play(folder)
     manual.assert_called_once()
+    assert manual.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "original"
+    stage = manual.call_args.kwargs["cwd"]
+    assert (stage / "checkpoints").samefile(folder / "progress")
+    assert (stage / "recording/exploration.bin").read_bytes() == (
+        folder / "exploration.bin"
+    ).read_bytes()
+    with pytest.raises(ValueError, match="No saved progress"):
+        journey.play(folder, resume=True)
+    manual.assert_called_once()
+    saved = folder / "progress/exploration.bin"
+    saved.symlink_to(folder / "exploration.bin")
+    with pytest.raises(ValueError, match="symbolic link"):
+        journey.play(folder, resume=True)
+    saved.unlink()
+    saved.write_bytes(b"progress")
+    journey.play(folder, resume=True)
     assert manual.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "1"
+    assert (
+        manual.call_args.kwargs["cwd"] / "checkpoints/exploration.bin"
+    ).read_bytes() == b"progress"
     assert not inputs
     result = journey.replay(folder)
     assert (result / "result.json").is_file()
@@ -96,15 +115,18 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError, match="actions"):
         journey.replay(folder, actions[:-1])
     binary.write_bytes(b"other")
+    with pytest.raises(ValueError, match="Different Sorcery build"):
+        journey.play(folder, resume=True)
+    assert saved.read_bytes() == b"progress"
     with pytest.raises(ValueError, match="build"):
         journey.replay(folder)
     binary.write_bytes(b"test executable")
     checkpoint = folder / "exploration.bin"
-    saved = checkpoint.read_bytes()
-    checkpoint.write_bytes(saved + b"other")
+    original = checkpoint.read_bytes()
+    checkpoint.write_bytes(original + b"other")
     with pytest.raises(ValueError, match="checkpoint"):
         journey.replay(folder)
-    checkpoint.write_bytes(saved)
+    checkpoint.write_bytes(original)
     actual["turn"] = 3
     with pytest.raises(AssertionError, match="checkpoint state"):
         journey.replay(folder)

@@ -21,6 +21,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace Sorcery {
 namespace {
@@ -72,12 +73,17 @@ namespace {
 	}
 
 	auto read_checkpoint() -> std::string {
-		if (!std::filesystem::is_regular_file(file))
+		// An interactive replay can start from its immutable recording. F6 still
+		// writes to the player's progress directory, even on the first launch.
+		const auto *mode{std::getenv("SORCERY_RESUME_CHECKPOINT")};
+		const auto source{
+			mode && std::string_view{mode} == "original" ? std::filesystem::path{"recording/exploration.bin"} : file};
+		if (!std::filesystem::is_regular_file(source))
 			throw std::runtime_error{"No exploration checkpoint; press F6 in the maze first"};
-		const auto size{std::filesystem::file_size(file)};
+		const auto size{std::filesystem::file_size(source)};
 		if (size > limit + 256u)
 			throw std::runtime_error{"Invalid checkpoint size"};
-		std::ifstream input{file, std::ios::binary};
+		std::ifstream input{source, std::ios::binary};
 		std::string bytes(size, '\0');
 		if (!input.read(bytes.data(), static_cast<std::streamsize>(size)))
 			throw std::runtime_error{"Cannot read checkpoint"};

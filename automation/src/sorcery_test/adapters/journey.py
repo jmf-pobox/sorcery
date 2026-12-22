@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import shlex
 import shutil
@@ -12,6 +13,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, final
+
+from typer import echo
 
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import CombatStartedError, Observations
@@ -276,15 +279,34 @@ def replay(directory: Path, actions: tuple[str, ...] | None = None) -> Path:
     )
 
 
-def play(directory: Path) -> None:
-    """Resume a local recording for interactive play without sending input."""
+def _progress(directory: Path, resume: bool) -> Path:
+    progress = directory / "progress"
+    saved = progress / "exploration.bin"
+    if progress.is_symlink() or saved.is_symlink():
+        raise ValueError("Replay progress cannot be a symbolic link")
+    if resume and not saved.is_file():
+        raise ValueError(
+            "No saved progress for this recording; press F6 in the maze first"
+        )
+    progress.mkdir(exist_ok=True)
+    return progress
+
+
+def play(directory: Path, *, resume: bool = False) -> None:
+    """Play the recorded turn or resume the last interactive F6 save."""
     source = Recording(directory.resolve())
     data = source.check(None)
     scenario = load_scenario(source.directory / "resolved.json")
     with ScenarioSession(_output(), scenario).prepare(automated=False) as prepared:
         env = _environment(prepared, data["state"]["seed"])
         source.restore(prepared.root, data)
-        env["SORCERY_RESUME_CHECKPOINT"] = "1"
+        progress = _progress(source.directory, resume)
+        checkpoints = prepared.root / "checkpoints"
+        checkpoints.rename(prepared.root / "recording")
+        checkpoints.symlink_to(progress, target_is_directory=True)
+        env["SORCERY_RESUME_CHECKPOINT"] = "1" if resume else "original"
+        echo(f"F6 saves progress in {progress}.")
+        echo(f"Resume with: {_command(source.directory)} resume")
         subprocess.run(
             [prepared.root / "sorcery", "--start-engine", "--go-to"],
             cwd=prepared.root,
@@ -294,4 +316,11 @@ def play(directory: Path) -> None:
 
 
 if __name__ == "__main__":
-    play(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description="Play a trusted local journey")
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("mode", nargs="?", choices=["resume"])
+    args = parser.parse_args()
+    try:
+        play(args.directory, resume=args.mode == "resume")
+    except (OSError, ValueError, JourneyError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))
