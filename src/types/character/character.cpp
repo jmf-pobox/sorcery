@@ -705,10 +705,8 @@ auto Sorcery::Character::_damage(const unsigned int adjustment) -> bool {
 auto Sorcery::Character::_heal(const unsigned int adjustment) -> void {
 
 	using enum Enums::Character::Ability;
-	_abilities[CURRENT_HP] = _abilities[CURRENT_HP] + adjustment;
-
-	if (_abilities[CURRENT_HP] > _abilities[MAX_HP])
-		_abilities[CURRENT_HP] = _abilities[MAX_HP];
+	const long long current{_abilities[CURRENT_HP]};
+	_abilities[CURRENT_HP] = static_cast<int>(std::min<long long>(current + adjustment, _abilities[MAX_HP]));
 }
 
 auto Sorcery::Character::get_cur_xp() const -> int {
