@@ -83,7 +83,7 @@
           root = ./.;
           fileset = lib.fileset.unions [
             ./CMakeLists.txt ./Dependencies.cmake ./cmake ./inc ./src ./tests ./automation/src
-            ./cfg ./dat ./doc ./gfx ./sav ./sfx ./vfx
+            ./scenarios/parties ./cfg ./dat ./doc ./gfx ./sav ./sfx ./vfx
           ];
         };
         cmakeBuildType = "Debug";

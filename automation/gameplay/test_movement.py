@@ -107,7 +107,7 @@ def test_movement(depth: int, x: int, y: int, wall: str, initial: str) -> None:
         tempfile.mkdtemp(prefix=f"level{-depth}-{x}-{y}-{initial}-", dir=runs)
     )
     log = evidence / "game.log"
-    scenario = ScenarioSession(build, Path("tests/fixtures/experienced-six.json"))
+    scenario = ScenarioSession(build, Path("scenarios/parties/experienced-six.json"))
     with scenario.prepare(automated=True) as prepared:
         root, env = prepared.root, prepared.environment
         env.update(

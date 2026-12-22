@@ -1,5 +1,7 @@
 # Sorcery
 
+**Start Anywhere** · [Play a scenario](#start-a-scenario) · [Browse scenarios](scenarios/) · [Read a gameplay test](automation/gameplay/test_player_actions.py) · [Find the framework and DSL](automation/README.md)
+
 Sorcery is an open-source remake/remaster of the classic CRPG **Wizardry: Proving Grounds of the Mad Overlord** by Dave Moore. Sorcery source code is released under the [`GNU GPLv2`](doc/LICENSE.md).
 
 The project is under active development and is built using **C++26, Dear ImGui, SDL2 and OpenGL**. Sorcery is or will be available on **Debian/Ubuntu Linux** and **64-bit Windows**; it also has experimental **MacOS** support.
@@ -206,9 +208,9 @@ Run these commands from the Git checkout with Git LFS artwork installed. Nix sup
 - `nix run .#properties` uses Hypothesis to generate inventory and party edits, pool and divide gold, and repeat saves and reloads. Each example drives the native test executable with disposable saves. To repeat a run after building, use `nix develop -c uv run --frozen pytest -m properties --hypothesis-seed=817294`. Keep the smallest failing example as a regression test.
 - `nix run .#architecture` runs the five OO Ratchet regression checks and writes their reports plus `goal.json` under `build/automation/`. Both CI workflows run this check, directly or through `quality`.
 - `nix run .#goal` lists every gap against the six zero-gap targets. The goal report enforces layer boundaries and advises on the other targets. The five regression checks remain independent. Both commands compare against the merge base with `origin/integration/alpha-3` by default. Fetch full history and pass `-- <base-ref>` to select another comparison.
-- `nix run .#test` builds and runs all 17 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
+- `nix run .#test` builds and runs all 19 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
 - `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
-- On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `tests/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
+- On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `automation/gameplay/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.
 - `nix run .#changed-coverage -- origin/integration/alpha-3` runs the Python and native coverage suites on a clean Linux checkout. It compares the committed changes with the merge base. Read `build/automation/changed.md` for missed lines and `changed.json` for counts and commit IDs. Only executable lines reported by GCC or coverage.py count. A diff without measured lines has no percentage.
 
@@ -222,10 +224,9 @@ JSON variations use `extends` relative to the file that declares it. See `scenar
 
 ```python
 from pathlib import Path
-from sorcery_test.adapters.variations import load_scenario
-from sorcery_test.domain.variation import Effects, Placement
+from sorcery_test.dsl import Effects, Placement, load_scenario
 
-party = load_scenario(Path("tests/fixtures/experienced-six.json"))
+party = load_scenario(Path("scenarios/parties/experienced-six.json"))
 trial = party.derive(
     "wounded-party",
     characters={"Gareth": {"hp": 3}, "Clara": {"divine": {2: 0}}},
@@ -240,10 +241,10 @@ Use `inventory` to replace a pack or `add_items` to append items. Spell levels r
 
 ### Write a gameplay test
 
-On Linux, run `nix run .#build`, then `nix develop -c uv run --frozen pytest -m live -q automation/tests/test_player_actions.py`. The tests launch a disposable copy on private Xvfb. Run `nix run .#scenario -- injured-party` to play the same starting situation yourself.
+On Linux, run `nix run .#build`, then `nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py`. The tests launch a disposable copy on private Xvfb. Run `nix run .#scenario -- injured-party` to play the same starting situation yourself.
 
 ```python
-from sorcery_test.adapters.play import start
+from sorcery_test.dsl import start
 
 with start("injured-party") as game:
     game.expect_position(10, 7)
@@ -267,10 +268,19 @@ with start("injured-party") as game:
 On Linux, build with `nix run .#build`, then run:
 
 ```sh
-nix develop -c uv run --frozen pytest -m live -q automation/tests/test_generated_starts.py
+nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_generated_starts.py
 ```
 
-The tests generate six heroes with varying HP, gold and held status. They start on known walkable squares on B1, B7 or B9 and turn in both directions. The seed controls the variations and the game. Use `Case.generate(seed).scenario()` in a test alongside `test_generated_starts.py` to repeat a case.
+The tests generate six heroes with varying HP, gold and held status. They start on known walkable squares on B1, B7 or B9 and turn in both directions. To repeat a case from the repository root, pass the same seed to the generator and the game:
+
+```python
+from sorcery_test.dsl import start
+from sorcery_test.generators import Case
+
+case = Case.generate(32)
+with start(case.scenario(), seed=case.seed) as game:
+    game.expect_position(case.square.x, case.square.y)
+```
 
 The inspection demonstration deliberately expects Gareth's original 58 HP. With seed 2468 he has 36. `minimize(case, check)` resets the starting position and removes groups of changes, then individual changes. It stops when no further deletion reproduces the same failed expectation. The six required heroes remain. Invalid inputs and launch errors stop the test.
 
@@ -324,7 +334,7 @@ From the reviewed branch, run `bash nix/preflight.sh FORK_PR_NUMBER` with GitHub
 
 ### Running and replaying tests
 
-The Python package is in `automation/src/sorcery_test/`. `cli.py` starts the command adapter; application code describes journeys and native operations. Domain code defines expectations. Adapters call CMake, CTest, Xvfb, xdotool and ImageMagick. Run `nix develop -c uv run --frozen pytest -m live` after a build to exercise the real game from pytest.
+See the [Start Anywhere directory guide](automation/README.md). Run `nix develop -c uv run --frozen pytest -m live` after a build to exercise the real game. The original low-level input sequence is in [gameplay.replay](automation/gameplay/gameplay.replay).
 
 Set `SORCERY_TEST_SEED` to a decimal unsigned 32-bit integer (default `12345`), `SORCERY_STRESS_RUNS` to a positive count (default `10`), or `CMAKE_BUILD_PARALLEL_LEVEL` to limit build jobs. Each interactive run copies configuration and starts with empty saves. Only `play` opens your normal game.
 

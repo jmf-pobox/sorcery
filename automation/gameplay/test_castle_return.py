@@ -12,7 +12,7 @@ from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import launch
 from sorcery_test.adapters.scenario import ScenarioSession
-from sorcery_test.adapters.variations import load_scenario
+from sorcery_test.dsl import load_scenario
 
 
 @pytest.mark.live

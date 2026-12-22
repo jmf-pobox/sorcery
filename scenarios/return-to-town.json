@@ -1,5 +1,5 @@
 {
-  "extends": "../tests/fixtures/experienced-six.json",
+  "extends": "parties/experienced-six.json",
   "placement": {"depth": -1, "x": 0, "y": 1, "facing": "SOUTH"},
   "effects": {"light_turns": 17, "maporfic": true, "latumapic": true}
 }

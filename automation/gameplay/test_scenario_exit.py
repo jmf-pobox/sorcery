@@ -19,7 +19,7 @@ from sorcery_test.application.session import Session
 @pytest.mark.skipif(sys.platform != "linux", reason="Requires private Xvfb")
 def test_new_game_after_expedition(tmp_path: Path) -> None:
     build = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
-    session = ScenarioSession(build, Path("tests/fixtures/experienced-six.json"))
+    session = ScenarioSession(build, Path("scenarios/parties/experienced-six.json"))
     log = tmp_path / "two-games.log"
     with session.prepare(automated=True) as prepared:
         root = prepared.root

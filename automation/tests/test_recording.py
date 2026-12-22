@@ -16,8 +16,8 @@ from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import Recording, digest
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
+from sorcery_test.dsl import load_scenario
 
 
 def test_interactive_command(

@@ -35,7 +35,7 @@ def region(out: Path, name: str, geometry: str) -> None:
     if run(["magick", "identify", "-format", "%wx%h", image], capture=True) != size:
         raise JourneyError(f"Unexpected {name} dimensions (expected {size.decode()})")
     actual = out / "visual" / image.name
-    reference = Path("tests/visual") / image.name
+    reference = Path("automation/gameplay/visual") / image.name
     run(
         [
             "magick",

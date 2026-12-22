@@ -94,15 +94,15 @@ jobs:
       - name: Reject invalid expeditions before play
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_invalid_expedition.py --junitxml=build/automation/validation.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_invalid_expedition.py --junitxml=build/automation/validation.xml
       - name: Check dungeon movement and the rendered compass
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_movement.py --junitxml=build/automation/movement.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_movement.py --junitxml=build/automation/movement.xml
       - name: Check live revision and scenario labels across games
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_handoff.py automation/tests/test_scenario_exit.py automation/tests/test_startup_routes.py
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_handoff.py automation/gameplay/test_scenario_exit.py automation/gameplay/test_startup_routes.py
       - name: Generate party, inventory, gold and save scenarios
         env:
           SORCERY_TEST_BUILD: build/nix/coverage
@@ -110,13 +110,13 @@ jobs:
       - name: Build the interactive executable before timing launches
         run: nix run .#build
       - name: Generate playable parties and shrink an inspection mismatch
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_generated_starts.py --junitxml=build/automation/generated.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_generated_starts.py --junitxml=build/automation/generated.xml
       - name: Verify the cost of Recall on success and failure after reloading
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_recall.py --junitxml=build/automation/recall.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_recall.py --junitxml=build/automation/recall.xml
       - name: Compare disposable level-seven expeditions
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Replay an exploration checkpoint in a fresh process
-        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
       - name: Select the Sonar comparison for the checked-out revision
         if: >-
           github.repository == 'jmf-pobox/sorcery' &&

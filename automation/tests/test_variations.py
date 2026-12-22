@@ -8,11 +8,11 @@ from unittest.mock import Mock
 import pytest
 
 from sorcery_test.adapters import expedition
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.config import Command
 from sorcery_test.domain.variation import Effects, Placement
+from sorcery_test.dsl import load_scenario
 
-SOURCE = Path("tests/fixtures/experienced-six.json")
+SOURCE = Path("scenarios/parties/experienced-six.json")
 
 
 def test_derive(tmp_path: Path) -> None:

@@ -49,7 +49,7 @@ add_dependencies(sorcery_save_tests sorcery)
 add_test(NAME saved_game_runtime_restoration
     COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(saved_game_runtime_restoration PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
-configure_file(fixtures/experienced-six.json experienced-six.json COPYONLY)
+configure_file(../scenarios/parties/experienced-six.json experienced-six.json COPYONLY)
 add_test(NAME prepared_party COMMAND sorcery_save_tests "${CMAKE_CURRENT_BINARY_DIR}" prepared-party)
 set_tests_properties(prepared_party PROPERTIES LABELS "integration;persistence"
     ENVIRONMENT "SDL_AUDIODRIVER=dummy;SORCERY_TEST_SESSION=1;SORCERY_TEST_SEED=12345")
