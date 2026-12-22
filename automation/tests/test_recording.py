@@ -127,7 +127,7 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["expected"]["rolls"] == [2]
     inputs.clear()
     combat = True
-    manual.side_effect = [Mock(stdout=b"0.4"), Mock(stdout=b"1"), Mock(stdout=b"1")]
+    manual.side_effect = [Mock(stdout=b"254"), Mock(stdout=b"255"), Mock(stdout=b"255")]
     child.pause.reset_mock()
     child.now.side_effect = iter(range(100))
     fight = journey.record("injured-party", actions, seed=42)
@@ -142,7 +142,7 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     inputs.clear()
     manual.side_effect = None
-    manual.return_value = Mock(stdout=b"0.3")
+    manual.return_value = Mock(stdout=b"0")
     with pytest.raises(JourneyError, match="combat panel"):
         journey.replay(fight)
     assert inputs == ["Right"]

@@ -36,7 +36,8 @@ def test_combat_stops_exploration(tmp_path: Path) -> None:
     )
     saved = (folder / "exploration.bin").read_bytes()
     state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
-    assert state["turn"] == 3 and state["facing"] == "SOUTH"
+    assert state["turn"] == 3
+    assert state["facing"] == "SOUTH"
     with pytest.raises(ValueError, match="actions"):
         replay(folder, ("turn_left", "turn_right"))
     repeated = replay(folder, route)
@@ -50,7 +51,7 @@ def test_combat_stops_exploration(tmp_path: Path) -> None:
         ]
         assert result["final"] == {"screen": "COMBAT", "unplayed": ["walk_forward"]}
         # The encounter panel's white border is dimmed during fade-in.
-        assert _brightness(run / "combat.png") == 1.0
+        assert _brightness(run / "combat.png") == 255
         assert not (run / "failure.json").exists()
         sent = [
             json.loads(line)["action"]
@@ -65,8 +66,8 @@ def test_combat_stops_exploration(tmp_path: Path) -> None:
     _interactive(folder, tmp_path)
 
 
-def _brightness(image: Path) -> float:
-    return float(
+def _brightness(image: Path) -> int:
+    return int(
         run_tool(
             [
                 "magick",
@@ -75,7 +76,7 @@ def _brightness(image: Path) -> float:
                 "740x12+144+16",
                 "+repage",
                 "-format",
-                "%[fx:maxima]",
+                "%[fx:round(255*maxima)]",
                 "info:",
             ],
             capture=True,

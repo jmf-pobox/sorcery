@@ -186,13 +186,13 @@ def _capture_combat(controls: Controls, child: GameProcess) -> None:
                 "740x12+144+16",
                 "+repage",
                 "-format",
-                "%[fx:maxima]",
+                "%[fx:round(255*maxima)]",
                 "info:",
             ],
             capture=True,
             timeout=5,
         )
-        if float(peak) == 1.0:
+        if int(peak) == 255:
             return
         child.pause(0.05)
     raise JourneyError("Timed out waiting for the combat panel to finish fading in")
