@@ -262,6 +262,20 @@ with start("injured-party") as game:
 
 `start` also accepts a scenario object or a JSON path. Actions send ordinary keys and party-panel clicks. Assertions read the game's reports after each action. For raw navigation, use `game.press_key("m")` and `game.expect_screen("AUTOMAP")`. The first failure records the action, field, expected and observed values, revision, seed and interactive launch command in `game.evidence / "failure.json"`. The same directory retains the resolved scenario, log, inputs and available screenshots.
 
+### Generate and shrink playable scenarios
+
+On Linux, build with `nix run .#build`, then run:
+
+```sh
+nix develop -c uv run --frozen pytest -m live -q automation/tests/test_generated_starts.py
+```
+
+The tests generate six heroes with varying HP, gold and held status. They start on known walkable squares on B1, B7 or B9 and turn in both directions. The seed controls the variations and the game. Use `Case.generate(seed).scenario()` in a test alongside `test_generated_starts.py` to repeat a case.
+
+The inspection demonstration deliberately expects Gareth's original 58 HP. With seed 2468 he has 36. `minimize(case, check)` resets the starting position and removes groups of changes, then individual changes. It stops when no further deletion reproduces the same failed expectation. The six required heroes remain. Invalid inputs and launch errors stop the test.
+
+Find `shrink.json` under `build/nix/actions/`. It lists the runs that reproduced the mismatch and the remaining changes. The same directory contains `resolved.json`, a screenshot and `failure.json`. Run the `launch` command in `failure.json` to play the reduced example.
+
 ### Replay a journey from a checkpoint
 
 On Linux, run `nix run .#build`, then `nix develop -c uv run --frozen python`:
