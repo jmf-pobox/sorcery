@@ -171,6 +171,18 @@ TEST_CASE("Movement remembers the previous square and light expires", "[expediti
 	}
 }
 
+TEST_CASE("Light lasts for the remaining exploration turns", "[expedition][specification]") {
+	const auto [elapsed, remaining] = GENERATE(table<unsigned int, int>(
+		{{0, 5}, {1, 4}, {3, 2}, {5, 0}, {6, 0}, {std::numeric_limits<unsigned int>::max(), 0}}));
+	CAPTURE(elapsed);
+	State state{nullptr};
+	state.set_lit(5);
+	state.pass_turn(elapsed);
+	CHECK(state.get_turns() == elapsed);
+	CHECK(state.get_lit_turns() == remaining);
+	CHECK(state.get_lit() == (remaining > 0));
+}
+
 TEST_CASE("Editing a map edge changes movement only in that direction", "[expedition][specification]") {
 	using enum Enums::Map::Direction;
 	using enum Enums::Tile::Edge;
