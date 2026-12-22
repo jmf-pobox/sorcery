@@ -32,6 +32,7 @@
 #include <cstdlib>				   // for abs
 #include <format>				   // for format
 #include <functional>			   // for invoke
+#include <limits>
 #include <memory>				   // for unique_ptr
 #include <string>				   // for basic_string, string, char_traits
 #include <utility>				   // for to_underlying
@@ -416,7 +417,9 @@ auto Sorcery::Character::apply_regeneration_and_poison() -> bool {
 	if (adjustment == 0)
 		return false;
 
-	const auto hp{std::clamp(get_current_hp() + adjustment, 0, get_max_hp())};
+	// Add before narrowing so healing a hero at maximum HP cannot wrap into damage.
+	const long long current{get_current_hp()};
+	const auto hp{static_cast<int>(std::clamp<long long>(current + adjustment, 0, get_max_hp()))};
 
 	set_current_hp(hp);
 
@@ -472,8 +475,12 @@ auto Sorcery::Character::get_hp_adjustment() const -> int {
 
 	using enum Enums::Character::Ability;
 
-	return inventory.get_regeneration() + _abilities.at(HP_GAIN_PER_TURN) - _abilities.at(HP_LOSS_PER_TURN) -
-		   _abilities.at(POISON_STRENGTH);
+	// Ring drain can push the largest permitted poison dose below the range of int.
+	const long long regeneration{inventory.get_regeneration()};
+	const auto adjustment{regeneration + _abilities.at(HP_GAIN_PER_TURN) - _abilities.at(HP_LOSS_PER_TURN) -
+						  _abilities.at(POISON_STRENGTH)};
+	return static_cast<int>(
+		std::clamp<long long>(adjustment, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
 }
 
 auto Sorcery::Character::get_hp_adjustment_symbol() const -> char {

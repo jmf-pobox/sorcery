@@ -2,6 +2,7 @@
 #include "types/character/character.hpp"
 #include "types/character/create.hpp"
 #include "types/dice.hpp"
+#include "types/item/itemtype.hpp"
 #include "types/state.hpp"
 #include "types/world/level.hpp"
 #include "types/world/tile.hpp"
@@ -107,6 +108,16 @@ TEST_CASE("A purchase and refund restore the original balance", "[character][spe
 	REQUIRE(hero.get_gold() == 80);
 }
 
+TEST_CASE("Combined item drains cannot wrap into healing", "[inventory][specification]") {
+	Inventory pack;
+	ItemType item{};
+	item.set_regen(std::numeric_limits<int>::min());
+	REQUIRE(pack.add_type(item, true));
+	item.set_regen(-3);
+	REQUIRE(pack.add_type(item, true));
+	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::min());
+}
+
 TEST_CASE("Discarding from a full pack opens one slot and preserves order", "[inventory][specification]") {
 	Inventory pack;
 	REQUIRE(pack.is_empty());
@@ -160,6 +171,18 @@ TEST_CASE("Movement remembers the previous square and light expires", "[expediti
 		state.pass_turn(1);
 		REQUIRE(state.get_lit_turns() == turns);
 	}
+}
+
+TEST_CASE("Light lasts for the remaining exploration turns", "[expedition][specification]") {
+	const auto [elapsed, remaining] = GENERATE(table<unsigned int, int>(
+		{{0, 5}, {1, 4}, {3, 2}, {5, 0}, {6, 0}, {std::numeric_limits<unsigned int>::max(), 0}}));
+	CAPTURE(elapsed);
+	State state{nullptr};
+	state.set_lit(5);
+	state.pass_turn(elapsed);
+	CHECK(state.get_turns() == elapsed);
+	CHECK(state.get_lit_turns() == remaining);
+	CHECK(state.get_lit() == (remaining > 0));
 }
 
 TEST_CASE("Editing a map edge changes movement only in that direction", "[expedition][specification]") {
