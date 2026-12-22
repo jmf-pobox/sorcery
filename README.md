@@ -294,6 +294,8 @@ The approach walks to (11, 7) on B7. The driver presses F6 there and records the
 
 `replay(folder)` uses the stored route. Pass a tuple as the second argument to require an exact action sequence before launch. A fresh process must match the captured state before the first move. Each turn compares movement and encounter rolls. A final F6 compares the resulting game state.
 
+If a recorded move starts combat, the driver stops before the next input. `result.json` identifies the triggering action, encounter rolls, `COMBAT` screen and any unplayed actions. `combat.png` shows the encounter. Replay restores the original exploration checkpoint and checks the same transition in a new process. It never presses F6 in combat.
+
 Only use trusted local recordings with the same executable. Rebuilding can invalidate them. Keep the whole directory under `build/nix/journeys/`. Its checksums detect accidental edits. The interactive launcher uses a disposable copy, so pressing F6 during manual play leaves the recording intact.
 
 After a mismatch, open the evidence directory printed with the exception. `failure.json` gives the first difference and the command to play from the checkpoint. `actions.jsonl` lists the inputs sent before the driver stopped.

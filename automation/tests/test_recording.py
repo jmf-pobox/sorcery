@@ -48,12 +48,16 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             )
         return nullcontext(child)
 
+    combat = False
+
     def send(self: Controls, *args: str) -> None:
         key = args[-1]
         inputs.append(key)
         with log.open("a") as stream:
             if key == "F6":
                 stream.write("CAPTURE " + json.dumps(actual) + "\n")
+            elif combat:
+                stream.write("ENCOUNTER_ROLL 7\nFRAME COMBAT\nENCOUNTER_ROLL 999\n")
             else:
                 stream.write('ENCOUNTER_ROLL 1\nMOVEMENT {"action":"right"}\n')
 
@@ -64,7 +68,14 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(Controls, "_send", send)
     monkeypatch.setattr(Controls, "screen", Mock())
-    monkeypatch.setattr(Controls, "capture", Mock())
+
+    frames = []
+
+    def capture(self: Controls, name: str) -> None:
+        if name == "combat":
+            frames.append(name)
+
+    monkeypatch.setattr(Controls, "capture", capture)
     manual = Mock()
     monkeypatch.setattr(subprocess, "run", manual)
     actions = ("turn_right", "turn_right")
@@ -114,6 +125,41 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert str(folder) in report["launch"]
     assert report["observed"]["rolls"] == [1]
     assert report["expected"]["rolls"] == [2]
+    inputs.clear()
+    combat = True
+    manual.side_effect = [Mock(stdout=b"254"), Mock(stdout=b"255"), Mock(stdout=b"255")]
+    child.pause.reset_mock()
+    child.now.side_effect = iter(range(100))
+    fight = journey.record("injured-party", actions, seed=42)
+    assert frames == ["combat", "combat"]
+    assert inputs == ["F6", "Right"]
+    inputs.clear()
+    replayed = journey.replay(fight)
+    assert len(frames) == 3
+    assert inputs == ["Right"]
+    assert json.loads((replayed / "result.json").read_bytes())["steps"] == [
+        {"action": "turn_right", "screen": "COMBAT", "rolls": [7]}
+    ]
+    inputs.clear()
+    manual.side_effect = None
+    manual.return_value = Mock(stdout=b"0")
+    with pytest.raises(JourneyError, match="combat panel"):
+        journey.replay(fight)
+    assert inputs == ["Right"]
+    inputs.clear()
+    combat = False
+    with pytest.raises(AssertionError, match="turn 1"):
+        journey.replay(fight)
+    assert inputs == ["Right"]
+    fight_file = fight / "result.json"
+    invalid = json.loads(fight_file.read_bytes())
+    invalid["steps"][0].pop("screen")
+    fight_file.write_text(json.dumps(invalid))
+    fight_file.with_suffix(".sha256").write_text(json.dumps(digest(fight_file)))
+    inputs.clear()
+    with pytest.raises(ValueError, match="Invalid combat"):
+        journey.replay(fight)
+    assert not inputs
     (folder / "resolved.json").write_text("{}")
     with pytest.raises(ValueError, match="scenario"):
         journey.replay(folder)

@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any, final
 
 from sorcery_test.adapters.controls import Controls
-from sorcery_test.adapters.observations import Observations
+from sorcery_test.adapters.observations import CombatStartedError, Observations
 from sorcery_test.adapters.play import Game
 from sorcery_test.adapters.process import GameProcess, launch
 from sorcery_test.adapters.recording import MOVES, Recording, digest, validate
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
+from sorcery_test.adapters.tools import run
 from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
 from sorcery_test.domain.trace import Trace
@@ -66,9 +67,7 @@ class _Journey:
                 digest(self.source.directory / "checkpoint.json"),
                 expected["checkpoint"],
             )
-            reports.expect(
-                "actions", list(self.actions), [s["action"] for s in expected["steps"]]
-            )
+            reports.expect("actions", list(self.actions), _recorded_actions(expected))
             env["SORCERY_RESUME_CHECKPOINT"] = "1"
         elif "SORCERY_RESUME_CHECKPOINT" in os.environ:
             raise ValueError("Cannot record with inherited resume settings")
@@ -126,20 +125,25 @@ class _Journey:
         for index, name in enumerate(self.actions):
             controls.screen("ENGINE")
             offset = reports.log.stat().st_size
-            MOVES[name](game)
-            movement = reports.read(child, "MOVEMENT", offset)
-            with reports.log.open("rb") as stream:
-                stream.seek(offset)
-                rolls = [
-                    int(line.split()[1])
-                    for line in stream
-                    if line.startswith(b"ENCOUNTER_ROLL ")
-                ]
-            step = dict(action=name, movement=movement, rolls=rolls)
+            try:
+                MOVES[name](game)
+                movement = reports.read(child, "MOVEMENT", offset)
+                step: dict[str, object] = {"action": name, "movement": movement}
+            except CombatStartedError:
+                _capture_combat(controls, child)
+                step = {"action": name, "screen": "COMBAT"}
+            step["rolls"] = _rolls(reports.log, offset)
             if expected:
                 reports.expect(f"turn {index + 1}", expected["steps"][index], step)
             steps.append(step)
-        final = self._capture(controls, child)
+            if step.get("screen") == "COMBAT":
+                final = {
+                    "screen": "COMBAT",
+                    "unplayed": list(self.actions[index + 1 :]),
+                }
+                break
+        else:
+            final = self._capture(controls, child)
         if expected:
             reports.expect("final state", expected["final"], final)
         checkpoint = digest((self.source or self.run).directory / "checkpoint.json")
@@ -164,6 +168,60 @@ class _Journey:
             reports.failure("journey", "successful replay", str(error))
             error.add_note(f"Evidence: {self.run.directory}; checkpoint: {folder}")
             raise
+
+
+def _capture_combat(controls: Controls, child: GameProcess) -> None:
+    # The first combat frame can still be fading in. The encounter panel has
+    # a white upper border in the private game's standard 1028 x 600 window.
+    image = controls.reports.directory / "combat.png"
+    deadline = child.now() + 8
+    while child.now() < deadline:
+        controls.screen("COMBAT")
+        controls.capture("combat")
+        peak = run(
+            [
+                "magick",
+                image,
+                "-crop",
+                "740x12+144+16",
+                "+repage",
+                "-format",
+                "%[fx:round(255*maxima)]",
+                "info:",
+            ],
+            capture=True,
+            timeout=5,
+        )
+        if int(peak) == 255:
+            return
+        child.pause(0.05)
+    raise JourneyError("Timed out waiting for the combat panel to finish fading in")
+
+
+def _rolls(log: Path, offset: int) -> list[int]:
+    rolls = []
+    with log.open("rb") as stream:
+        stream.seek(offset)
+        for line in stream:
+            if line.startswith((b"FRAME COMBAT\n", b"MOVEMENT ")):
+                break
+            if line.startswith(b"ENCOUNTER_ROLL "):
+                rolls.append(int(line.split()[1]))
+    return rolls
+
+
+def _recorded_actions(result: dict[str, Any]) -> list[str]:
+    steps = result["steps"]
+    actions = [step["action"] for step in steps]
+    final = result["final"]
+    combat = [i for i, step in enumerate(steps) if step.get("screen") == "COMBAT"]
+    if final.get("screen") == "COMBAT":
+        if combat != [len(steps) - 1] or not isinstance(final.get("unplayed"), list):
+            raise ValueError("Invalid combat transition in recorded steps")
+        actions.extend(final["unplayed"])
+    elif combat:
+        raise ValueError("Unexpected combat transition in recorded steps")
+    return actions
 
 
 def _command(folder: Path) -> str:
