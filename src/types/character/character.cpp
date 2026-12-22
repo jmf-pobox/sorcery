@@ -32,6 +32,7 @@
 #include <cstdlib>				   // for abs
 #include <format>				   // for format
 #include <functional>			   // for invoke
+#include <limits>
 #include <memory>				   // for unique_ptr
 #include <string>				   // for basic_string, string, char_traits
 #include <utility>				   // for to_underlying
@@ -472,8 +473,12 @@ auto Sorcery::Character::get_hp_adjustment() const -> int {
 
 	using enum Enums::Character::Ability;
 
-	return inventory.get_regeneration() + _abilities.at(HP_GAIN_PER_TURN) - _abilities.at(HP_LOSS_PER_TURN) -
-		   _abilities.at(POISON_STRENGTH);
+	// Ring drain can push the largest permitted poison dose below the range of int.
+	const long long regeneration{inventory.get_regeneration()};
+	const auto adjustment{regeneration + _abilities.at(HP_GAIN_PER_TURN) - _abilities.at(HP_LOSS_PER_TURN) -
+						  _abilities.at(POISON_STRENGTH)};
+	return static_cast<int>(
+		std::clamp<long long>(adjustment, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
 }
 
 auto Sorcery::Character::get_hp_adjustment_symbol() const -> char {
