@@ -16,6 +16,7 @@ from sorcery_test.adapters.journey import record, replay
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
+from sorcery_test.adapters.tools import run as run_tool
 from sorcery_test.domain.variation import Effects
 
 
@@ -48,7 +49,8 @@ def test_combat_stops_exploration(tmp_path: Path) -> None:
             {"action": "turn_left", "screen": "COMBAT", "rolls": [7]}
         ]
         assert result["final"] == {"screen": "COMBAT", "unplayed": ["walk_forward"]}
-        assert (run / "combat.png").stat().st_size > 0
+        # The encounter panel's white border is dimmed during fade-in.
+        assert _brightness(run / "combat.png") == 1.0
         assert not (run / "failure.json").exists()
         sent = [
             json.loads(line)["action"]
@@ -61,6 +63,25 @@ def test_combat_stops_exploration(tmp_path: Path) -> None:
         ) + ["turn_left"]
     assert len(pids) == 2
     _interactive(folder, tmp_path)
+
+
+def _brightness(image: Path) -> float:
+    return float(
+        run_tool(
+            [
+                "magick",
+                image,
+                "-crop",
+                "740x12+144+16",
+                "+repage",
+                "-format",
+                "%[fx:maxima]",
+                "info:",
+            ],
+            capture=True,
+            timeout=5,
+        )
+    )
 
 
 @pytest.mark.live

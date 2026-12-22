@@ -129,6 +129,10 @@ class _Journey:
                 movement = reports.read(child, "MOVEMENT", offset)
                 step: dict[str, object] = {"action": name, "movement": movement}
             except CombatStartedError:
+                # FRAME COMBAT is emitted on the first draw of the 500 ms
+                # QUICK_FADE. Stop input immediately, then let the panel appear.
+                child.pause(0.55)
+                controls.screen("COMBAT")
                 controls.capture("combat")
                 step = {"action": name, "screen": "COMBAT"}
             step["rolls"] = _rolls(reports.log, offset)

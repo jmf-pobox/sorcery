@@ -68,7 +68,14 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(Controls, "_send", send)
     monkeypatch.setattr(Controls, "screen", Mock())
-    monkeypatch.setattr(Controls, "capture", Mock())
+
+    def capture(self: Controls, name: str) -> None:
+        if name == "combat":
+            assert child.pause.called, "Captured combat during fade-in"
+            assert child.pause.call_args.args[0] >= 0.5
+            child.pause.reset_mock()
+
+    monkeypatch.setattr(Controls, "capture", capture)
     manual = Mock()
     monkeypatch.setattr(subprocess, "run", manual)
     actions = ("turn_right", "turn_right")
@@ -120,6 +127,7 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["expected"]["rolls"] == [2]
     inputs.clear()
     combat = True
+    child.pause.reset_mock()
     child.now.side_effect = iter(range(100))
     fight = journey.record("injured-party", actions, seed=42)
     assert inputs == ["F6", "Right"]
