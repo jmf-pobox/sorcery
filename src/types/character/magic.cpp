@@ -50,7 +50,7 @@ auto Sorcery::ConstCharacterMagic::can_cast(const Enums::Magic::SpellType spell_
 	return false;
 }
 
-auto Sorcery::ConstCharacterMagic::can_cast_in_camp() const -> bool {
+auto Sorcery::ConstCharacterMagic::status_allows_field_casting() const -> bool {
 	using enum Enums::Character::Status;
 	const auto status{_character->get_status()};
 	return status == OK || status == AFRAID;
