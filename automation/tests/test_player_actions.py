@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sorcery_test.adapters.play import start
-from sorcery_test.adapters.variations import load_scenario
+from sorcery_test.dsl import load_scenario, start
 
 pytestmark = [
     pytest.mark.live,

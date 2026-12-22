@@ -8,13 +8,14 @@ from unittest.mock import Mock
 
 import pytest
 
-from sorcery_test.adapters import controls, play
+from sorcery_test.adapters import controls
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import CombatStartedError, Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
 from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
+from sorcery_test.dsl import actions as play
 
 
 def test_only_fresh_combat_interrupts_movement(tmp_path: Path) -> None:

@@ -60,7 +60,7 @@ roots = ["automation/src/sorcery_test"]
 
 [tool.oo-ratchet.layers]
 entry = ["sorcery_test", "sorcery_test.cli"]
-adapters = ["sorcery_test.adapters", "sorcery_test.adapters.*"]
+adapters = ["sorcery_test.adapters", "sorcery_test.adapters.*", "sorcery_test.dsl", "sorcery_test.dsl.*"]
 application = ["sorcery_test.application", "sorcery_test.application.*"]
 domain = ["sorcery_test.domain", "sorcery_test.domain.*"]
 
