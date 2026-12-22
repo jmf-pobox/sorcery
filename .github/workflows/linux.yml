@@ -109,6 +109,8 @@ jobs:
         run: nix develop -c uv run --frozen pytest -m properties --junitxml=build/automation/properties.xml
       - name: Build the interactive executable before timing launches
         run: nix run .#build
+      - name: Generate playable parties and shrink an inspection mismatch
+        run: nix develop -c uv run --frozen pytest -m live automation/tests/test_generated_starts.py --junitxml=build/automation/generated.xml
       - name: Compare disposable level-seven expeditions
         run: nix develop -c uv run --frozen pytest -m live automation/tests/test_level_seven.py --junitxml=build/automation/repeat.xml
       - name: Replay an exploration checkpoint in a fresh process
