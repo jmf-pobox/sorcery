@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <json/reader.h>
+#include <limits>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -85,6 +86,40 @@ namespace {
 		check(RESISTANCE_VS_POISON_GAS_TRAP, "poison gas", {0, 4, 7, 0, 0, 0});
 		check(RESISTANCE_VS_MAGE_PRIEST_TRAP, "magic trap", {0, 0, 2, 0, 4, 7});
 		check(RESISTANCE_VS_SILENCE, "silence", {0, 0, 3, 0, 4, 7});
+	}
+
+	auto check_exploration_hp(Context &ctx, Game &game) -> void {
+		using enum Enums::Character::Status;
+		const auto &gareth{game.characters.at(1)};
+		const auto &mira{game.characters.at(2)};
+		auto &ansel{game.characters.at(5)};
+		const auto &rowan{game.characters.at(6)};
+		const auto before{mira.get_current_hp()};
+		ctx.random->seed(3);
+		game.pass_turn();
+		require(gareth.get_current_hp() == 3 && mira.get_current_hp() == before && ansel.get_current_hp() == 4,
+				"A turn in place changed HP");
+
+		// Mira's poison marks the first successful HP roll for the whole party.
+		for (auto step{0}; step < 64 && mira.get_current_hp() == before; ++step)
+			game.pass_turn(1, true);
+		require(mira.get_current_hp() == before - 2 && gareth.get_current_hp() == 4, "Expected poison and healing");
+		require(ansel.get_current_hp() == 1, "Ring of Death did not drain 3 HP");
+		require(rowan.get_current_hp() == 0 && rowan.get_status() == DEAD && !rowan.is_poisoned(),
+				"Ring of Death and poison should kill a hero with 4 HP and clear poison");
+
+		ansel.set_poisoned_rate(std::numeric_limits<int>::max());
+		require(ansel.apply_regeneration_and_poison() && ansel.get_current_hp() == 0 && ansel.get_status() == DEAD,
+				"Maximum poison and ring drain wrapped into healing");
+		ansel.inventory.add(gareth.inventory.items().back());
+		require(ansel.inventory.get_regeneration() == -2, "Healing should offset one point of ring drain");
+
+		auto full_health{gareth};
+		full_health[Enums::Character::Ability::MAX_HP] = std::numeric_limits<int>::max();
+		full_health.set_current_hp(full_health.get_max_hp());
+		require(full_health.apply_regeneration_and_poison() && full_health.get_status() == OK &&
+					full_health.get_current_hp() == full_health.get_max_hp(),
+				"Healing at maximum HP killed a healthy hero");
 	}
 
 	auto check_refresh(Character &hero) -> void {
@@ -236,6 +271,18 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	variant["party"][2]["status"] = "HELD";
 	variant["party"][3]["status"] = "DEAD";
 	variant["party"][3]["hp"] = 0;
+	Json::Value ring;
+	ring["type"] = "RING_OF_HEALING";
+	ring["known"] = true;
+	ring["equipped"] = false;
+	variant["party"][0]["inventory"].append(ring);
+	ring["type"] = "RING_OF_DEATH";
+	ring["equipped"] = true;
+	for (const auto slot : {4, 5}) {
+		variant["party"][slot]["inventory"].append(ring);
+		variant["party"][slot]["hp"] = 4;
+	}
+	variant["party"][5]["poison"] = 1;
 	prepare_scenario_party(ctx, game, variant);
 	require(game.characters.at(1).get_current_hp() == 3 && game.characters.at(2).get_poisoned_rate() == 2,
 			"Missing injury or poison");
@@ -243,5 +290,26 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 				game.characters.at(4).get_status() == Enums::Character::Status::DEAD &&
 				game.characters.at(4).get_current_hp() == 0,
 			"Missing starting conditions");
+	check_exploration_hp(ctx, game);
+
+	// Start with the original conditions again after the ring and poison checks.
+	game.wipe_data();
+	game.reset();
+	prepare_scenario_party(ctx, game, variant);
+
+	using enum Enums::Character::Location;
+	game.characters.at(5).set_status(Enums::Character::Status::STONED);
+	game.characters.at(6).set_status(Enums::Character::Status::ASHES);
+	game.state->set_party({3, 2, 4, 5, 1, 6});
+	game.return_party_to_town();
+	require(game.state->get_party_characters() == std::vector{2u, 1u}, "Wrong party after returning to town");
+	require(!game.characters.at(2).is_poisoned(), "Poison persisted after returning to town");
+	for (const auto id : {1u, 2u})
+		require(game.characters.at(id).get_location() == PARTY, "Healthy hero left the party");
+	for (const auto id : {3u, 4u, 5u, 6u}) {
+		const auto &patient{game.characters.at(id)};
+		require(patient.get_location() == TEMPLE, "Patient did not reach the temple");
+		require(!patient.coordinate && !patient.depth, "Patient kept a maze location");
+	}
 }
 }

@@ -1,0 +1,8 @@
+{
+  "extends": "return-to-town.json",
+  "characters": {
+    "Gareth": {"gold": 5000, "poison": 1},
+    "Mira": {"status": "HELD"},
+    "Pip": {"status": "DEAD", "hp": 0}
+  }
+}

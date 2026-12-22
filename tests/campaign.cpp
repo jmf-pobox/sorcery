@@ -1,5 +1,7 @@
 #include "core/context.hpp"
+#include "core/controller/controller.hpp"
 #include "core/controller/inputmode.hpp"
+#include "core/controller/menuhandler.hpp"
 #include "core/help.hpp"
 #include "core/resources.hpp"
 #include "game/cheat.hpp"
@@ -13,6 +15,7 @@
 #include "types/world/tile.hpp"
 #include <algorithm>
 #include <string_view>
+#include <utility>
 
 namespace Sorcery::Test {
 namespace {
@@ -98,6 +101,42 @@ namespace {
 		}
 		require(game.state->get_lit_turns() == 32000, "Long light did not replace short light");
 		require(game.state->get_latumapic() && game.state->get_maporifc(), "Missing field protection");
+	}
+
+	auto held_caster(Context &ctx, Game &game, unsigned int priest) -> void {
+		using enum Enums::Magic::SpellID;
+		using enum Enums::Character::Status;
+		Controller controller{ctx};
+		controller.set_game(&game);
+		controller.set_character(Enums::CharacterSlot::INSPECT, priest);
+		auto &caster = game.characters.at(priest);
+		auto magic = caster.magic();
+		magic.learn_spell(MILWA);
+		magic.replenish_spells();
+		const auto before = magic.priest_current_spellpoints().at(1);
+		const auto light = game.state->get_lit_turns();
+		const auto disabled = [&] {
+			return controller.menus->item_disabled("spell_menu", 0, std::to_underlying(MILWA));
+		};
+		for (const auto status : {HELD, DEAD, STONED, ASHES, LOST, ASLEEP, SILENCED}) {
+			// Clear the previous condition before applying a less severe one.
+			caster.set_status(OK);
+			caster.set_status(status);
+			require(caster.get_status() == status, "Failed to set the caster's condition");
+			game.spellcasting().begin({.spell = MILWA, .caster_id = priest, .target_id = {}});
+			require(magic.priest_current_spellpoints().at(1) == before,
+					"Incapacitated priest spent a point casting MILWA");
+			require(game.state->get_lit_turns() == light, "Incapacitated priest replaced the party's light");
+			require(disabled(), "MILWA enabled for an incapacitated priest");
+			require(!controller.menus->item_disabled("spell_menu", 1, -1), "Cannot leave the spell menu");
+		}
+		caster.set_status(OK);
+		caster.set_status(AFRAID);
+		require(!disabled(), "Fear alone blocked casting");
+		caster.set_status(OK);
+		require(!disabled(), "MILWA disabled after paralysis ended");
+		controller.menus->handle_dynamic("spell_menu", {"MILWA", "Return"}, std::to_underlying(MILWA), 0);
+		require(magic.priest_current_spellpoints().at(1) + 1 == before, "Recovered priest could not cast MILWA");
 	}
 
 	auto teleport(Game &game, unsigned int mage) -> void {
@@ -216,6 +255,7 @@ auto check_campaign(Context &ctx, Game &game) -> void {
 	require(game.characters.at(party.front()).get_cure_cost() == 250 * 21, "Unexpected resurrection cost");
 	action(game, "Heal party to full");
 	field_magic(game, party.at(3), party.front());
+	held_caster(ctx, game, party.at(3));
 	teleport(game, party.back());
 	game.save_game();
 	game.load_game();

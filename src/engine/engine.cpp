@@ -434,7 +434,9 @@ auto Sorcery::Engine::start(const int mode) -> int {
 			if (_ctx.controller->has_flag("want_return_to_town")) {
 				_ctx.controller->unset_flag("want_return_to_town");
 
-				return _go_back_to_town();
+				// The step onto the teleporter can kill the last hero through poison.
+				if (!_check_for_wipe())
+					return _go_back_to_town();
 			}
 
 			// Check for party wipe
@@ -794,11 +796,7 @@ auto Sorcery::Engine::_go_back_to_town() -> int {
 		_ctx.game->set_party_members_wiz_1_award(true);
 	}
 
-	// Cure poison for every character returning to town
-	for (const auto character_id : _ctx.game->state->get_party_characters()) {
-		auto &character{_ctx.game->characters.at(character_id)};
-		character.set_poisoned_rate(0);
-	}
+	_ctx.game->return_party_to_town();
 
 	_ctx.game->state->set_latumapic(false);
 	_ctx.game->state->set_maporfic(false);

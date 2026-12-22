@@ -507,7 +507,7 @@ auto Sorcery::ControllerMenuHandler::handle_dynamic(std::string_view component, 
 			using enum Magic::CastRequirement;
 
 		case NONE:
-			DEBUG_LOG("Spell can resolve immediately");
+			DEBUG_LOG("No further spell input required");
 			break;
 
 		case PARTY_MEMBER:
@@ -1172,6 +1172,9 @@ auto Sorcery::ControllerMenuHandler::item_disabled(std::string_view component, i
 			const auto spell_it{std::ranges::find(who.magic().get_spells(), *spell_id, &Spell::id)};
 			if (spell_it == who.magic().get_spells().end())
 				return false;
+
+			if (!who.magic().status_allows_field_casting())
+				return true;
 
 			const auto &spell{*spell_it};
 			const std::map<unsigned int, unsigned int> *spell_points{};

@@ -1,0 +1,11 @@
+{
+  "extends": "../tests/fixtures/experienced-six.json",
+  "characters": {
+    "Gareth": {"hp": 3, "add_items": [{"type": "RING_OF_HEALING", "known": true, "equipped": false}]},
+    "Mira": {"hp": 5, "poison": 2},
+    "Pip": {"hp": 1, "poison": 1, "add_items": [{"type": "RING_OF_HEALING", "known": true, "equipped": false}]},
+    "Clara": {"hp": 0, "status": "DEAD", "add_items": [{"type": "RING_OF_HEALING", "known": true, "equipped": false}]},
+    "Ansel": {"hp": 4, "add_items": [{"type": "RING_OF_DEATH", "known": true, "equipped": true}]},
+    "Rowan": {"hp": 4, "poison": 1, "add_items": [{"type": "RING_OF_DEATH", "known": true, "equipped": true}]}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "../tests/fixtures/experienced-six.json",
+  "placement": {"depth": -10, "x": 0, "y": 0, "facing": "EAST"},
+  "characters": {
+    "Gareth": {"hp": 1, "poison": 2},
+    "Mira": {"hp": 0, "status": "DEAD"},
+    "Pip": {"hp": 0, "status": "DEAD"},
+    "Clara": {"hp": 0, "status": "DEAD"},
+    "Ansel": {"hp": 0, "status": "DEAD"},
+    "Rowan": {"hp": 0, "status": "DEAD"}
+  }
+}
