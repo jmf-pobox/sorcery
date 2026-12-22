@@ -417,7 +417,9 @@ auto Sorcery::Character::apply_regeneration_and_poison() -> bool {
 	if (adjustment == 0)
 		return false;
 
-	const auto hp{std::clamp(get_current_hp() + adjustment, 0, get_max_hp())};
+	// Add before narrowing so healing a hero at maximum HP cannot wrap into damage.
+	const long long current{get_current_hp()};
+	const auto hp{static_cast<int>(std::clamp<long long>(current + adjustment, 0, get_max_hp()))};
 
 	set_current_hp(hp);
 

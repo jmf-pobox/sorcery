@@ -113,6 +113,13 @@ namespace {
 				"Maximum poison and ring drain wrapped into healing");
 		ansel.inventory.add(gareth.inventory.items().back());
 		require(ansel.inventory.get_regeneration() == -2, "Healing should offset one point of ring drain");
+
+		auto full_health{gareth};
+		full_health[Enums::Character::Ability::MAX_HP] = std::numeric_limits<int>::max();
+		full_health.set_current_hp(full_health.get_max_hp());
+		require(full_health.apply_regeneration_and_poison() && full_health.get_status() == OK &&
+					full_health.get_current_hp() == full_health.get_max_hp(),
+				"Healing at maximum HP killed a healthy hero");
 	}
 
 	auto check_refresh(Character &hero) -> void {
