@@ -19,6 +19,7 @@ from sorcery_test.adapters.play import Game
 from sorcery_test.adapters.process import GameProcess, launch
 from sorcery_test.adapters.recording import MOVES, Recording, digest, validate
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
+from sorcery_test.adapters.tools import run
 from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
 from sorcery_test.domain.trace import Trace
@@ -129,11 +130,7 @@ class _Journey:
                 movement = reports.read(child, "MOVEMENT", offset)
                 step: dict[str, object] = {"action": name, "movement": movement}
             except CombatStartedError:
-                # FRAME COMBAT is emitted on the first draw of the 500 ms
-                # QUICK_FADE. Stop input immediately, then let the panel appear.
-                child.pause(0.55)
-                controls.screen("COMBAT")
-                controls.capture("combat")
+                _capture_combat(controls, child)
                 step = {"action": name, "screen": "COMBAT"}
             step["rolls"] = _rolls(reports.log, offset)
             if expected:
@@ -171,6 +168,34 @@ class _Journey:
             reports.failure("journey", "successful replay", str(error))
             error.add_note(f"Evidence: {self.run.directory}; checkpoint: {folder}")
             raise
+
+
+def _capture_combat(controls: Controls, child: GameProcess) -> None:
+    # The first combat frame can still be fading in. The encounter panel has
+    # a white upper border in the private game's standard 1028 x 600 window.
+    image = controls.reports.directory / "combat.png"
+    deadline = child.now() + 8
+    while child.now() < deadline:
+        controls.screen("COMBAT")
+        controls.capture("combat")
+        peak = run(
+            [
+                "magick",
+                image,
+                "-crop",
+                "740x12+144+16",
+                "+repage",
+                "-format",
+                "%[fx:maxima]",
+                "info:",
+            ],
+            capture=True,
+            timeout=5,
+        )
+        if float(peak) == 1.0:
+            return
+        child.pause(0.05)
+    raise JourneyError("Timed out waiting for the combat panel to finish fading in")
 
 
 def _rolls(log: Path, offset: int) -> list[int]:

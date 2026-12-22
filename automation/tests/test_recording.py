@@ -69,11 +69,11 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Controls, "_send", send)
     monkeypatch.setattr(Controls, "screen", Mock())
 
+    frames = []
+
     def capture(self: Controls, name: str) -> None:
         if name == "combat":
-            assert child.pause.called, "Captured combat during fade-in"
-            assert child.pause.call_args.args[0] >= 0.5
-            child.pause.reset_mock()
+            frames.append(name)
 
     monkeypatch.setattr(Controls, "capture", capture)
     manual = Mock()
@@ -127,16 +127,25 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["expected"]["rolls"] == [2]
     inputs.clear()
     combat = True
+    manual.side_effect = [Mock(stdout=b"0.4"), Mock(stdout=b"1"), Mock(stdout=b"1")]
     child.pause.reset_mock()
     child.now.side_effect = iter(range(100))
     fight = journey.record("injured-party", actions, seed=42)
+    assert frames == ["combat", "combat"]
     assert inputs == ["F6", "Right"]
     inputs.clear()
     replayed = journey.replay(fight)
+    assert len(frames) == 3
     assert inputs == ["Right"]
     assert json.loads((replayed / "result.json").read_bytes())["steps"] == [
         {"action": "turn_right", "screen": "COMBAT", "rolls": [7]}
     ]
+    inputs.clear()
+    manual.side_effect = None
+    manual.return_value = Mock(stdout=b"0.3")
+    with pytest.raises(JourneyError, match="combat panel"):
+        journey.replay(fight)
+    assert inputs == ["Right"]
     inputs.clear()
     combat = False
     with pytest.raises(AssertionError, match="turn 1"):
