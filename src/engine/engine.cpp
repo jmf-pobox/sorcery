@@ -434,7 +434,9 @@ auto Sorcery::Engine::start(const int mode) -> int {
 			if (_ctx.controller->has_flag("want_return_to_town")) {
 				_ctx.controller->unset_flag("want_return_to_town");
 
-				return _go_back_to_town();
+				// The step onto the teleporter can kill the last hero through poison.
+				if (!_check_for_wipe())
+					return _go_back_to_town();
 			}
 
 			// Check for party wipe

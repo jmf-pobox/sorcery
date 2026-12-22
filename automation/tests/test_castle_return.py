@@ -13,6 +13,7 @@ from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import launch
 from sorcery_test.adapters.scenario import ScenarioSession
 from sorcery_test.adapters.variations import load_scenario
+from sorcery_test.domain.variation import Placement
 
 
 @pytest.mark.live
@@ -56,4 +57,36 @@ def test_temple_patients_leave_party(tmp_path: Path) -> None:
             assert locations["Gareth"] == "0"
             assert locations["Mira"] == "2"
             assert locations["Pip"] == "2"
+            controls.finish()
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+def test_last_hero_dies_on_castle_teleporter(tmp_path: Path) -> None:
+    scenario = load_scenario(Path("tests/fixtures/experienced-six.json")).derive(
+        "last-hero",
+        characters={
+            "Gareth": {"hp": 1, "poison": 2},
+            **{
+                name: {"status": "DEAD", "hp": 0}
+                for name in ("Mira", "Pip", "Clara", "Ansel", "Rowan")
+            },
+        },
+        placement=Placement(depth=-10, x=0, y=0, facing="EAST"),
+    )
+    out = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
+    reports = Observations(tmp_path, scenario.name, 13)
+    (tmp_path / "resolved.json").write_text(scenario.resolve())
+    with ScenarioSession(out, scenario).prepare(automated=True) as prepared:
+        root = prepared.root
+        env = prepared.environment | dict(
+            SORCERY_HANDOFF="1", SORCERY_TEST_SEED="13", SORCERY_EXPEDITION=str(root)
+        )
+        with launch(root, reports.log, env, "--start-engine", "--go-to") as child:
+            assert reports.read(child, "HANDOFF")["party"][0]["hp"] == 1
+            controls = Controls.connect(child, env, reports)
+            controls.move("walk_forward", "Up", "forward")
+            controls.screen("GRAVEYARD")
+            controls.key("continue", "Escape")
+            controls.screen("CASTLE")
             controls.finish()
