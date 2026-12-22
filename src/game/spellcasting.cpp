@@ -49,6 +49,14 @@ Sorcery::SpellCasting::~SpellCasting() = default;
 
 auto Sorcery::SpellCasting::begin(const Magic::CastRequest &request) -> Magic::CastPlan {
 
+	const auto caster_it{_game.characters.find(request.caster_id)};
+	if (caster_it == _game.characters.end())
+		return {.request = request, .requirement = Magic::CastRequirement::NONE};
+
+	const auto field{request.context == Enums::Magic::CastContext::FIELD};
+	if (field && caster_it->second.get_status() == Enums::Character::Status::HELD)
+		return {.request = request, .requirement = Magic::CastRequirement::NONE};
+
 	const auto spell{_ctx.resources->spells->get(request.spell)};
 
 	DEBUG_LOGF("Cast request: spell={} caster={} context={}", spell.name, request.caster_id,
@@ -68,11 +76,6 @@ auto Sorcery::SpellCasting::begin(const Magic::CastRequest &request) -> Magic::C
 		using enum Enums::Magic::SpellID;
 		using enum Magic::CastRequirement;
 		if (request.spell == MALOR) {
-
-			auto caster_it{_game.characters.find(request.caster_id)};
-
-			if (caster_it == _game.characters.end())
-				return {.request = request, .requirement = NONE};
 
 			auto &caster{caster_it->second};
 
