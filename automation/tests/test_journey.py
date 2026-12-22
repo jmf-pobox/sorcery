@@ -9,12 +9,58 @@ import sys
 from pathlib import Path
 
 import pytest
+from generated_starts import Case
 
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.journey import record, replay
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
+from sorcery_test.domain.variation import Effects
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+def test_combat_stops_exploration(tmp_path: Path) -> None:
+    scenario = (
+        Case.generate(32)
+        .scenario()
+        .derive("combat-32", effects=Effects(maporfic=True, latumapic=True))
+    )
+    source = tmp_path / "combat.json"
+    source.write_text(scenario.resolve())
+    route = ("turn_left", "walk_forward")
+    folder = record(
+        source, route, approach=("turn_right", "turn_left", "turn_around"), seed=32
+    )
+    saved = (folder / "exploration.bin").read_bytes()
+    state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    assert state["turn"] == 3 and state["facing"] == "SOUTH"
+    with pytest.raises(ValueError, match="actions"):
+        replay(folder, ("turn_left", "turn_right"))
+    repeated = replay(folder, route)
+    assert (folder / "exploration.bin").read_bytes() == saved
+    pids = set()
+    for run in (folder, repeated):
+        result = json.loads((run / "result.json").read_bytes())
+        pids.add(result["pid"])
+        assert result["steps"] == [
+            {"action": "turn_left", "screen": "COMBAT", "rolls": [7]}
+        ]
+        assert result["final"] == {"screen": "COMBAT", "unplayed": ["walk_forward"]}
+        assert (run / "combat.png").stat().st_size > 0
+        assert not (run / "failure.json").exists()
+        sent = [
+            json.loads(line)["action"]
+            for line in (run / "actions.jsonl").read_text().splitlines()
+        ]
+        assert sent == (
+            ["turn_right", "turn_left", "turn_around", "checkpoint"]
+            if run == folder
+            else []
+        ) + ["turn_left"]
+    assert len(pids) == 2
+    _interactive(folder, tmp_path)
 
 
 @pytest.mark.live

@@ -10,11 +10,31 @@ import pytest
 
 from sorcery_test.adapters import controls, play
 from sorcery_test.adapters.controls import Controls
-from sorcery_test.adapters.observations import Observations
+from sorcery_test.adapters.observations import CombatStartedError, Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
 from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
+
+
+def test_only_fresh_combat_interrupts_movement(tmp_path: Path) -> None:
+    reports = Observations(tmp_path, "encounter", 32)
+    reports.log.write_bytes(b"FRAME COMBAT\nFRAME ENGINE\n")
+    offset = reports.begin("turn_left", "key", "Left")
+    process = Mock(spec=GameProcess)
+    process.now.side_effect = [0, 0, 8]
+    with reports.log.open("ab") as log:
+        log.write(b"FRAME COMBAT")
+    with pytest.raises(JourneyError, match="Missing MOVEMENT"):
+        reports.read(process, "MOVEMENT", offset)
+    with reports.log.open("ab") as log:
+        log.write(b'\nMOVEMENT {"turn":4}\nINSPECTION {"slot":1}\n')
+    process.now.side_effect = [0, 0, 0, 0]
+    process.pause.reset_mock()
+    with pytest.raises(CombatStartedError, match="turn_left"):
+        reports.read(process, "MOVEMENT", offset)
+    process.pause.assert_not_called()
+    assert reports.read(process, "INSPECTION", offset) == {"slot": 1}
 
 
 def test_observations(tmp_path: Path) -> None:

@@ -12,6 +12,10 @@ from sorcery_test.adapters.process import GameProcess
 from sorcery_test.domain.session import JourneyError
 
 
+class CombatStartedError(JourneyError):
+    """The game displayed combat before completing the exploration action."""
+
+
 @final
 @dataclass(slots=True)
 class Observations:
@@ -52,15 +56,19 @@ class Observations:
         raise JourneyError(f"Missing {tag} on {game.screen()} after {self._action}")
 
     def _payload(self, tag: str, offset: int) -> bytes | None:
-        prefix = tag.encode() + b" "
+        # The engine emits MOVEMENT only after a fight ends. Accept the first
+        # complete event for this input, never a frame from an earlier action.
+        events = _events(tag)
         with self.log.open("rb") as stream:
             stream.seek(offset)
             for line in stream:
-                if line.startswith(prefix) and line.endswith(b"\n"):
-                    return line.removeprefix(prefix)
+                if line.startswith(events) and line.endswith(b"\n"):
+                    return line.removeprefix(events[0])
         return None
 
     def _decode(self, tag: str, payload: bytes) -> dict[str, Any]:
+        if payload == b"FRAME COMBAT\n":
+            raise CombatStartedError(f"Combat started after {self._action}")
         data = json.loads(payload)
         if not isinstance(data, dict):
             raise JourneyError(f"Invalid {tag} report")
@@ -103,3 +111,8 @@ class Observations:
             "screenshot": str(self.directory / "failure.png"),
         }
         path.write_text(json.dumps(report, indent=2, default=str) + "\n")
+
+
+def _events(tag: str) -> tuple[bytes, ...]:
+    prefix = tag.encode() + b" "
+    return (prefix, b"FRAME COMBAT\n") if tag == "MOVEMENT" else (prefix,)
