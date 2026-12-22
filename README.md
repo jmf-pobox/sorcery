@@ -296,7 +296,21 @@ The approach walks to (11, 7) on B7. The driver presses F6 there and records the
 
 If a recorded move starts combat, the driver stops before the next input. `result.json` identifies the triggering action, encounter rolls, `COMBAT` screen and any unplayed actions. `combat.png` shows the encounter. Replay restores the original exploration checkpoint and checks the same transition in a new process. It never presses F6 in combat.
 
-Only use trusted local recordings with the same executable. Rebuilding can invalidate them. Keep the whole directory under `build/nix/journeys/`. Its checksums detect accidental edits. The interactive launcher uses a disposable copy, so pressing F6 during manual play leaves the recording intact.
+### Save your progress during an interactive replay
+
+Press **F6** on a settled maze turn. Wait for **Checkpoint Saved!** before exiting. The launcher prints the resume command when it starts. Replace `FOLDER` below with the recording directory:
+
+```sh
+# Continue from your last F6 save
+nix develop -c uv run --frozen python -m sorcery_test.adapters.journey FOLDER resume
+
+# Play the original recorded turn again
+nix develop -c uv run --frozen python -m sorcery_test.adapters.journey FOLDER
+```
+
+In Python, use `play(folder, resume=True)` or `play(folder)` respectively. Both commands save to the same personal slot, `FOLDER/progress/exploration.bin`. Each successful F6 replaces that slot. Starting again without saving leaves it untouched. Automated replay uses a disposable copy and never updates your slot.
+
+Keep the entire recording directory, including `progress`, and the matching executable. Cleaning `build/` can delete recordings and rebuilding can invalidate them. Only open trusted local recordings. Their checksums detect accidental edits.
 
 After a mismatch, open the evidence directory printed with the exception. `failure.json` gives the first difference and the command to play from the checkpoint. `actions.jsonl` lists the inputs sent before the driver stopped.
 

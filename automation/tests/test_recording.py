@@ -1,6 +1,8 @@
 """Exercise validation and first-divergence handling without a real display."""
 
 import json
+import runpy
+import shlex
 import subprocess
 import sys
 from contextlib import nullcontext
@@ -12,9 +14,54 @@ import pytest
 from sorcery_test.adapters import journey
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.process import GameProcess
-from sorcery_test.adapters.recording import digest
+from sorcery_test.adapters.recording import Recording, digest
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
+from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
+
+
+def test_interactive_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "my recording"
+    folder.mkdir()
+    (folder / "resolved.json").write_text(load_scenario("injured-party").resolve())
+    binary = tmp_path / "sorcery"
+    binary.write_bytes(b"example executable")
+    build = digest(binary)
+    (folder / "exploration.bin").write_bytes(
+        f"SORCERY-EXPLORATION-2 {build} 42\noriginal".encode()
+    )
+    Recording(folder).bind(build, {"seed": 42}, ("turn_left",))
+    launch = Mock()
+    monkeypatch.setattr(subprocess, "run", launch)
+
+    def invoke(stage: str, *args: str) -> None:
+        root = tmp_path / stage
+        root.mkdir()
+        (root / "sorcery").write_bytes(binary.read_bytes())
+        prepared = nullcontext(PreparedGame(root, {}))
+        monkeypatch.setattr(ScenarioSession, "prepare", Mock(return_value=prepared))
+        monkeypatch.setattr(sys, "argv", [journey.__file__, str(folder), *args])
+        runpy.run_path(journey.__file__, run_name="__main__")
+
+    with pytest.raises(SystemExit) as missing:
+        invoke("missing", "resume")
+    assert missing.value.code == 2
+    assert "No saved progress" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as typo:
+        invoke("typo", "resuem")
+    assert typo.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+    launch.assert_not_called()
+    invoke("original")
+    assert launch.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "original"
+    command = capsys.readouterr().out.split("Resume with: ")[-1]
+    assert shlex.split(command)[-2:] == [str(folder), "resume"]
+    (folder / "progress/exploration.bin").write_bytes(b"saved")
+    invoke("continued", "resume")
+    assert launch.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "1"
+    assert launch.call_count == 2
 
 
 def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -87,7 +134,26 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     inputs.clear()
     journey.play(folder)
     manual.assert_called_once()
+    assert manual.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "original"
+    stage = manual.call_args.kwargs["cwd"]
+    assert (stage / "checkpoints").samefile(folder / "progress")
+    assert (stage / "recording/exploration.bin").read_bytes() == (
+        folder / "exploration.bin"
+    ).read_bytes()
+    with pytest.raises(ValueError, match="No saved progress"):
+        journey.play(folder, resume=True)
+    manual.assert_called_once()
+    saved = folder / "progress/exploration.bin"
+    saved.symlink_to(folder / "exploration.bin")
+    with pytest.raises(ValueError, match="symbolic link"):
+        journey.play(folder, resume=True)
+    saved.unlink()
+    saved.write_bytes(b"progress")
+    journey.play(folder, resume=True)
     assert manual.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "1"
+    assert (
+        manual.call_args.kwargs["cwd"] / "checkpoints/exploration.bin"
+    ).read_bytes() == b"progress"
     assert not inputs
     result = journey.replay(folder)
     assert (result / "result.json").is_file()
@@ -96,15 +162,18 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError, match="actions"):
         journey.replay(folder, actions[:-1])
     binary.write_bytes(b"other")
+    with pytest.raises(ValueError, match="Different Sorcery build"):
+        journey.play(folder, resume=True)
+    assert saved.read_bytes() == b"progress"
     with pytest.raises(ValueError, match="build"):
         journey.replay(folder)
     binary.write_bytes(b"test executable")
     checkpoint = folder / "exploration.bin"
-    saved = checkpoint.read_bytes()
-    checkpoint.write_bytes(saved + b"other")
+    original = checkpoint.read_bytes()
+    checkpoint.write_bytes(original + b"other")
     with pytest.raises(ValueError, match="checkpoint"):
         journey.replay(folder)
-    checkpoint.write_bytes(saved)
+    checkpoint.write_bytes(original)
     actual["turn"] = 3
     with pytest.raises(AssertionError, match="checkpoint state"):
         journey.replay(folder)
