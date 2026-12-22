@@ -2,6 +2,8 @@
 
 import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,7 @@ from sorcery_test.adapters.process import launch
 from sorcery_test.adapters.scenario import ScenarioSession
 from sorcery_test.adapters.tools import run
 from sorcery_test.adapters.variations import load_scenario
+from sorcery_test.domain.variation import Scenario
 
 pytestmark = [
     pytest.mark.live,
@@ -44,24 +47,59 @@ def test_field_spell(tmp_path: Path, status: str, remaining: int) -> None:
         "cast-milwa",
         characters={"Clara": {"status": status, "hp": 0 if status == "DEAD" else 42}},
     )
+    with _cast(tmp_path, scenario, 12345, status, "MILWA") as controls:
+        _close(controls)
+        assert controls.inspect(4)["divine"][0] == remaining
+
+
+def test_dios_skips_dead_target(tmp_path: Path) -> None:
+    scenario = load_scenario("temple-patient")
+    with _cast(tmp_path, scenario, 42, "OK", "DIOS") as controls:
+        controls.key("try_gareth", "Return")
+        controls.screen("INSPECT:dialog")
+        controls.key("next_patient", "Down")
+        controls.key("heal_mira", "Return")
+        _close(controls)
+        gareth = controls.inspect(1)
+        assert gareth["hp"] == 0
+        assert gareth["status"] == "DEAD"
+        _close(controls)
+        assert 2 <= controls.inspect(2)["hp"] <= 9
+        _close(controls)
+        assert controls.inspect(4)["divine"][0] == 5
+
+
+def _close(controls: Controls) -> None:
+    controls.key("close_inspection", "Escape")
+    controls.screen("ENGINE")
+
+
+@contextmanager
+def _cast(
+    tmp_path: Path, scenario: Scenario, seed: int, status: str, spell: str
+) -> Iterator[Controls]:
     out = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
-    reports = Observations(tmp_path, scenario.name, 12345)
+    reports = Observations(tmp_path, scenario.name, seed)
     (tmp_path / "resolved.json").write_text(scenario.resolve())
     with ScenarioSession(out, scenario).prepare(automated=True) as prepared:
         env = prepared.environment | dict(
             SORCERY_HANDOFF="1",
-            SORCERY_TEST_SEED="12345",
+            SORCERY_TEST_SEED=str(seed),
             SORCERY_EXPEDITION=str(prepared.root),
         )
         with launch(
             prepared.root, reports.log, env, "--start-engine", "--go-to"
         ) as child:
-            reports.read(child, "HANDOFF")
+            initial = reports.read(child, "HANDOFF")["party"]
+            if spell == "DIOS":
+                assert initial[0]["hp"] == 0
+                assert initial[1]["hp"] == 1
             controls = Controls.connect(child, env, reports)
             priest = controls.inspect(4)
             assert priest["status"] == status
             assert priest["divine"][0] == 6
-            for label, x, y in (("spell", "643", "450"), ("MILWA", "510", "271")):
+            row = {"DIOS": "250", "MILWA": "271"}[spell]
+            for label, x, y in (("spell", "643", "450"), (spell, "510", row)):
                 reports.begin(label, "click", x, y)
                 run(
                     [
@@ -86,7 +124,5 @@ def test_field_spell(tmp_path: Path, status: str, remaining: int) -> None:
                     timeout=5,
                 )
                 controls.screen("INSPECT:dialog")
-            controls.key("close_inspection", "Escape")
-            controls.screen("ENGINE")
-            assert controls.inspect(4)["divine"][0] == remaining
+            yield controls
             controls.finish()
