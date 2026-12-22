@@ -243,5 +243,20 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 				game.characters.at(4).get_status() == Enums::Character::Status::DEAD &&
 				game.characters.at(4).get_current_hp() == 0,
 			"Missing starting conditions");
+
+	using enum Enums::Character::Location;
+	game.characters.at(5).set_status(Enums::Character::Status::STONED);
+	game.characters.at(6).set_status(Enums::Character::Status::ASHES);
+	game.state->set_party({3, 2, 4, 5, 1, 6});
+	game.return_party_to_town();
+	require(game.state->get_party_characters() == std::vector{2u, 1u}, "Wrong party after returning to town");
+	require(!game.characters.at(2).is_poisoned(), "Poison persisted after returning to town");
+	for (const auto id : {1u, 2u})
+		require(game.characters.at(id).get_location() == PARTY, "Healthy hero left the party");
+	for (const auto id : {3u, 4u, 5u, 6u}) {
+		const auto &patient{game.characters.at(id)};
+		require(patient.get_location() == TEMPLE, "Patient did not reach the temple");
+		require(!patient.coordinate && !patient.depth, "Patient kept a maze location");
+	}
 }
 }

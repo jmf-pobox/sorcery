@@ -21,6 +21,7 @@ SORCERY_TEST_BUILD="$out" uv run --frozen --no-build --no-sync pytest -q -m live
   automation/tests/test_restored_maze.py automation/tests/test_live_variations.py \
   automation/tests/test_player_actions.py \
   automation/tests/test_journey.py \
+  automation/tests/test_castle_return.py \
   --junitxml=build/automation/restored-maze.xml
 # Sonar's generic importer expects XML; retain the original LCOV for diff-cover.
 gcovr -j 4 --root . --filter '^(src|inc)/' --exclude-throw-branches \
