@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -11,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from typer import echo
 
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
@@ -21,6 +23,96 @@ from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.tools import run as run_tool
 from sorcery_test.dsl import Effects
 from sorcery_test.generators import Case
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+@pytest.mark.parametrize("name", ["room-b8", "wandering-b1"])
+def test_named_encounter(name: str, tmp_path: Path) -> None:
+    """Compare the same trigger across recording, replay and human launch."""
+    room = name == "room-b8"
+    seed = 12345 if room else 32
+    trigger = "walk_forward" if room else "turn_left"
+    approach = () if room else ("turn_right", "turn_left", "turn_around")
+    folder = record(name, (trigger,), approach=approach, seed=seed)
+    saved = (folder / "exploration.bin").read_bytes()
+    state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    assert state["seed"] == seed
+    assert state["turn"] == len(approach)
+    expected = (-8, 8, 2, "NORTH") if room else (-1, 0, 1, "SOUTH")
+    position = (state["depth"], state["x"], state["y"], state["facing"])
+    assert position == expected
+    assert len(state["party"]) == 6
+    repeated = replay(folder)
+    pids = set()
+    for run in (folder, repeated):
+        result = json.loads((run / "result.json").read_bytes())
+        pids.add(result["pid"])
+        assert result["final"] == {"screen": "COMBAT", "unplayed": []}
+        (step,) = result["steps"]
+        assert step["action"] == trigger
+        assert step["screen"] == "COMBAT"
+        if not room:
+            assert step["rolls"] == [7]
+        assert (run / "combat.png").stat().st_size > 0
+    assert len(pids) == 2
+    key = "Up" if room else "Left"
+    with _player(folder, tmp_path / "interactive") as (_, controls, _):
+        initial = json.loads((tmp_path / "interactive/initial.json").read_bytes())
+        assert initial.pop("elapsed_ms") > 0
+        assert initial == state
+        controls.key(trigger, key)
+        controls.screen("COMBAT")
+    encounter = _encounter(folder, room=room)
+    assert encounter == _encounter(repeated, room=room)
+    assert encounter == _encounter(tmp_path / "interactive", room=room)
+    if room:
+        assert encounter["room"] in state["occupied"]
+        assert encounter["groups"]
+    else:
+        assert encounter["trigger_roll"] == 7
+    assert (folder / "exploration.bin").read_bytes() == saved
+    echo(
+        f"Room {encounter['room']}"
+        if room
+        else f"Wandering roll {encounter['trigger_roll']}"
+    )
+    for field in ("groups", "surprise"):
+        echo(f"{field}: {encounter.get(field, 'unavailable')}")
+    echo(f"{name}: seed {seed}, build {state['revision']}, press {key}")
+    echo(
+        "nice -n 10 nix develop -c uv run --frozen python -m "
+        f"sorcery_test.adapters.journey {shlex.quote(str(folder))}"
+    )
+
+
+def _encounter(run: Path, *, room: bool) -> dict[str, object]:
+    lines = (run / "game.log").read_text(errors="replace").splitlines()
+    assert "FRAME COMBAT" in lines
+    before = lines[: lines.index("FRAME COMBAT")]
+    events = [
+        line.split(" ", 1)
+        for line in before
+        if line.startswith(("ROOM_ENCOUNTER ", "WANDERING_ENCOUNTER "))
+    ]
+    report: dict[str, object] = {}
+    if room or events:
+        ((origin, payload),) = events
+        assert origin == ("ROOM_ENCOUNTER" if room else "WANDERING_ENCOUNTER")
+        report = json.loads(payload)
+    if not room:
+        rolls = [s for s in before if s.startswith("ENCOUNTER_ROLL ")]
+        assert rolls
+        report["trigger_roll"] = int(rolls[-1].split()[1])
+    return report
+
+
+def test_wandering_trigger(tmp_path: Path) -> None:
+    """Ignore approach rolls and any later encounter after combat starts."""
+    (tmp_path / "game.log").write_text(
+        "ENCOUNTER_ROLL 7\nENCOUNTER_ROLL 21\nFRAME COMBAT\nENCOUNTER_ROLL 7\n"
+    )
+    assert _encounter(tmp_path, room=False) == {"trigger_roll": 21}
 
 
 @contextmanager

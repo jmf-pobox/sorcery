@@ -1,0 +1,13 @@
+{
+  "extends": "parties/experienced-six.json",
+  "placement": {"depth": -1, "x": 0, "y": 1, "facing": "NORTH"},
+  "effects": {"maporfic": true, "latumapic": true},
+  "characters": {
+    "Gareth": {"hp": 10, "gold": 948},
+    "Mira": {"hp": 28, "gold": 148},
+    "Pip": {"hp": 16, "gold": 508, "status": "HELD"},
+    "Clara": {"hp": 47, "gold": 39, "status": "HELD"},
+    "Ansel": {"hp": 21, "gold": 521},
+    "Rowan": {"hp": 2, "gold": 535}
+  }
+}
