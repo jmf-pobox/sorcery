@@ -14,7 +14,7 @@ from typing import Self, final
 
 from typer import echo
 
-from sorcery_test.adapters import saves
+from sorcery_test.adapters import profiler, saves
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.process import isolated_game, launch
 from sorcery_test.adapters.tools import git, run
@@ -217,30 +217,13 @@ class Desktop:
             "windowfocus CONSOLE mousemove --window CONSOLE 68 36 "
             "sleep 0.3 click 1 mousemove 0 0"
         )
-        self.pause(0.5)
-        images = []
-        for state in ("profiler", "paused", "resumed"):
-            if state != "profiler":
-                self.send(
-                    "mousemove --window CONSOLE 25 59 sleep 0.3 click 1 mousemove 0 0"
-                )
-                self.pause(0.4)
-            image = self._out / f"{state}.png"
-            self._tool("magick", "import", "-window", self._windows["CONSOLE"], image)
-            images.append(
-                self._tool(
-                    "magick",
-                    image,
-                    "-crop",
-                    "280x21+5+49",
-                    "+repage",
-                    "-depth",
-                    "8",
-                    "gray:-",
-                )
-            )
-        if images[0] == images[1] or images[0] != images[2]:
-            raise JourneyError("Profiler did not pause and resume")
+        window = self._windows["CONSOLE"]
+        click = "mousemove --window CONSOLE 25 59 sleep 0.3 click 1 mousemove 0 0"
+        running = profiler.wait(self._out / "profiler.png", window, self._env)
+        self.send(click)
+        profiler.wait(self._out / "paused.png", window, self._env, paused=True)
+        self.send(click)
+        profiler.wait(self._out / "resumed.png", window, self._env, expected=running)
         self.send("windowfocus GAME key grave")
         self.pause(0.5)
         self._record.step(f"input search --onlyvisible --name ^{name}$")
