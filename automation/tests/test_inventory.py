@@ -9,13 +9,14 @@ from sorcery_test.domain.ctest import REQUIRED
 from sorcery_test.dsl import load_scenario
 
 GUIDE = Path("automation/gameplay/ALPHA3.md")
+REVIEWED = "2b2b92c20f57c1a3083c23d6444e819a82998a43"
 
 
 def test_release_inventory() -> None:
     text = GUIDE.read_text()
     pin = re.search(r"/tree/([0-9a-f]{40})", text)
-    assert pin
-    assert os.getenv("SORCERY_INVENTORY_REVISION", pin[1]) == pin[1], (
+    assert pin and pin[1] == REVIEWED
+    assert os.getenv("SORCERY_INVENTORY_REVISION", REVIEWED) == REVIEWED, (
         "Review changed gameplay and update the release inventory before repinning"
     )
     areas = set()
@@ -37,7 +38,14 @@ def test_release_inventory() -> None:
             assert match, evidence
             tree = ast.parse((GUIDE.parent / match[2]).read_text())
             assert match[1] in {
-                node.name for node in tree.body if isinstance(node, ast.FunctionDef)
+                node.name
+                for node in tree.body
+                if isinstance(node, ast.FunctionDef)
+                and any(
+                    isinstance(stmt, (ast.Assert, ast.Call))
+                    for statement in node.body
+                    for stmt in ast.walk(statement)
+                )
             }, evidence
     assert (
         set(
@@ -55,6 +63,7 @@ def test_release_inventory() -> None:
                 "Spells",
                 "Maze",
                 "Combat",
+                "Rounds",
                 "Chests",
                 "Victory",
                 "Compendium",

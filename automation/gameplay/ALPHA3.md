@@ -45,6 +45,6 @@ After fetching the upstream branch, check the candidate against the reviewed rev
 SORCERY_INVENTORY_REVISION=$(git rev-parse upstream/Alpha_3) nice -n 10 nix develop -c uv run --frozen pytest -q automation/tests/test_inventory.py
 ```
 
-On a mismatch, compare source and release notes, run affected cases on the integrated build and update each changed row before replacing the source link. Keep prior releases identifiable in Git.
+On a mismatch, compare source and release notes, run affected cases on the integrated build and update each changed row. Update the source link and `REVIEWED` in [the inventory check](../tests/test_inventory.py) together. Keep prior releases identifiable in Git.
 
 For example, the combat entry test starts from a known seed, triggers one turn and verifies that no queued exploration input reaches combat. When escape odds arrive, add seeded success and failure cases. Check the next screen and party state independently, replay each from the previous turn, then link the new tests. Guaranteed escape in Alpha 3 cannot establish those odds.
