@@ -21,6 +21,19 @@ pytestmark = [
 ]
 
 
+def test_carried_rings_stack() -> None:
+    """All six start at 10 HP and share the same regeneration tick."""
+    expected = {"Gareth": 12, "Mira": 4, "Pip": 9, "Clara": 8, "Ansel": 6, "Rowan": 7}
+    with start("ring-stacking", seed=1) as game:
+        assert [hero["hp"] for hero in game.initial["party"]] == [10] * 6
+        game.walk_forward()
+        game.expect_position(11, 7)
+        for slot, (name, hp) in enumerate(expected.items(), 1):
+            game.inspect_member(slot)
+            game.expect_member(name, hp=hp, status="OK")
+            game.close_inspection()
+
+
 def test_ring_drain_and_poison() -> None:
     expected = (
         ("Gareth", 4, "OK"),

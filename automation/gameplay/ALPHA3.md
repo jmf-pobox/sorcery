@@ -16,6 +16,7 @@ Each row describes one representative check in this fork. A linked test identifi
 | Party | B7 expedition | Start twice | Compare initial state | [test_level_seven](test_level_seven.py) | Other party sizes and progression |
 | Town | [Temple return](../../scenarios/temple-return.json) | Return to castle | Patient leaves active party | [test_temple_patients_leave_party](test_castle_return.py) | Named service visits |
 | Items | Disposable inventory | Generate pack operations | Independent inventory model | [test_pack](test_properties.py) | Equipment and transfers in live play |
+| Regeneration | [Six ring combinations](../../scenarios/ring-stacking.json) | Seed 1, step forward | From 10 HP each, inspect for 12, 4, 9, 8, 6 and 7 HP in party order | [test_carried_rings_stack](test_turn_effects.py) | The fork uses one shared roll per turn |
 | Spells | Incapacitated caster | Attempt field spell | Remaining spell points | [test_field_spell](test_turn_effects.py) | General target selection |
 | Maze | B8 approach | Restore and step forward | Occupied room and matching monster groups | [test_restored_maze](test_restored_maze.py) | Additional fixed events |
 | Combat | Generated party, seed 32 | Turn left after three turns | Combat screen and queued movement withheld | [test_combat_stops_exploration](test_journey.py) | Encounter choices |
@@ -36,6 +37,10 @@ nice -n 10 nix run .#chests
 ```
 
 The pack model runs under `properties`. Live tests use private Xvfb. For human play use `nice -n 10 nix run .#scenario -- injured-party`. The [raw replay](gameplay.replay) covers the console and Compendium.
+
+### Reproduce the ring calculation
+
+Run `SORCERY_TEST_SEED=1 nice -n 10 nix run .#scenario -- ring-stacking`. Press Up once, then inspect Gareth and Pip. Gareth carries two healing rings (+1 each). Pip carries the same two rings and a Ring of Death (−3). All three effects count even when the rings are unequipped. The fork follows [Wizardry.Code correction WC010](https://github.com/snafaru/Wizardry.Code/blob/10184e9c10c14d603c677faad48f8a1ab8077085/Wiz1B.DSK/UTILITIE2.TEXT.txt#L131-L148) for item stacking. Sorcery retains its own timing for regeneration and poison.
 
 ## Review a new upstream revision
 

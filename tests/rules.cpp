@@ -108,6 +108,31 @@ TEST_CASE("A purchase and refund restore the original balance", "[character][spe
 	REQUIRE(hero.get_gold() == 80);
 }
 
+TEST_CASE("Every carried item contributes to regeneration", "[inventory][specification]") {
+	Inventory pack;
+	ItemType item{};
+	item.set_regen(1);
+	REQUIRE(pack.add_type(item, true));
+	REQUIRE(pack.add_type(item, false));
+	REQUIRE(pack.get_regeneration() == 2);
+	item.set_regen(-3);
+	REQUIRE(pack.add_type(item, true));
+	REQUIRE(pack.get_regeneration() == -1);
+}
+
+TEST_CASE("Regeneration is bounded only after combining all items", "[inventory][specification]") {
+	Inventory pack;
+	ItemType item{};
+	item.set_regen(std::numeric_limits<int>::max());
+	REQUIRE(pack.add_type(item, true));
+	item.set_regen(1);
+	REQUIRE(pack.add_type(item, true));
+	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::max());
+	item.set_regen(-3);
+	REQUIRE(pack.add_type(item, true));
+	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::max() - 2);
+}
+
 TEST_CASE("Combined item drains cannot wrap into healing", "[inventory][specification]") {
 	Inventory pack;
 	ItemType item{};

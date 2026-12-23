@@ -1,0 +1,28 @@
+{
+  "extends": "parties/experienced-six.json",
+  "characters": {
+    "Gareth": {"hp": 10, "add_items": [
+      {"type": "RING_OF_HEALING", "known": true, "equipped": false},
+      {"type": "RING_OF_HEALING", "known": true, "equipped": false}
+    ]},
+    "Mira": {"hp": 10, "add_items": [
+      {"type": "RING_OF_DEATH", "known": true, "equipped": false},
+      {"type": "RING_OF_DEATH", "known": true, "equipped": false}
+    ]},
+    "Pip": {"hp": 10, "add_items": [
+      {"type": "RING_OF_HEALING", "known": true, "equipped": false},
+      {"type": "RING_OF_HEALING", "known": true, "equipped": false},
+      {"type": "RING_OF_DEATH", "known": true, "equipped": false}
+    ]},
+    "Clara": {"hp": 10, "add_items": [
+      {"type": "RING_OF_HEALING", "known": true, "equipped": false},
+      {"type": "RING_OF_DEATH", "known": true, "equipped": false}
+    ]},
+    "Ansel": {"hp": 10, "poison": 1, "add_items": [
+      {"type": "RING_OF_DEATH", "known": true, "equipped": false}
+    ]},
+    "Rowan": {"hp": 10, "add_items": [
+      {"type": "RING_OF_DEATH", "known": true, "equipped": false}
+    ]}
+  }
+}

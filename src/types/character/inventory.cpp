@@ -394,17 +394,12 @@ auto Sorcery::Inventory::replace_item(const unsigned int slot, Item item) -> boo
 
 auto Sorcery::Inventory::get_regeneration() const -> int {
 
-	// Only the strongest healing item helps, but a Ring of Death still drains HP.
-	auto healing{0};
-	long long drain{0};
-	for (const auto &item : _items) {
-		const auto adjustment{item.get_regen()};
-		if (adjustment < 0)
-			drain += adjustment;
-		else
-			healing = std::max(healing, adjustment);
-	}
-	return static_cast<int>(std::max<long long>(healing + drain, std::numeric_limits<int>::min()));
+	// Sum all carried items before clamping so healing and drain cancel in any order.
+	long long total{0};
+	for (const auto &item : _items)
+		total += item.get_regen();
+	return static_cast<int>(
+		std::clamp<long long>(total, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
 }
 
 namespace Sorcery {
