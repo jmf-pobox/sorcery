@@ -1,0 +1,4 @@
+{
+  "extends": "parties/experienced-six.json",
+  "placement": {"depth": -8, "x": 8, "y": 2, "facing": "NORTH"}
+}
