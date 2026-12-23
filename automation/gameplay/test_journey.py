@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -11,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from typer import echo
 
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
@@ -21,6 +23,74 @@ from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.tools import run as run_tool
 from sorcery_test.dsl import Effects
 from sorcery_test.generators import Case
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+@pytest.mark.parametrize("name", ["room-b8", "wandering-b1"])
+def test_named_encounter(name: str, tmp_path: Path) -> None:
+    """Compare the same trigger across recording, replay and human launch."""
+    room = name == "room-b8"
+    seed = 12345 if room else 32
+    trigger = "walk_forward" if room else "turn_left"
+    approach = () if room else ("turn_right", "turn_left", "turn_around")
+    folder = record(name, (trigger,), approach=approach, seed=seed)
+    saved = (folder / "exploration.bin").read_bytes()
+    state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    assert state["seed"] == seed and state["turn"] == len(approach)
+    assert (state["depth"], state["x"], state["y"], state["facing"]) == (
+        (-8, 8, 2, "NORTH") if room else (-1, 0, 1, "SOUTH")
+    )
+    assert len(state["party"]) == 6
+    repeated = replay(folder)
+    pids = set()
+    for run in (folder, repeated):
+        result = json.loads((run / "result.json").read_bytes())
+        pids.add(result["pid"])
+        assert result["final"] == {"screen": "COMBAT", "unplayed": []}
+        (step,) = result["steps"]
+        assert step["action"] == trigger and step["screen"] == "COMBAT"
+        if not room:
+            assert step["rolls"] == [7]
+        assert (run / "combat.png").stat().st_size > 0
+    assert len(pids) == 2
+    key = "Up" if room else "Left"
+    with _player(folder, tmp_path / "interactive") as (_, controls, _):
+        initial = json.loads((tmp_path / "interactive/initial.json").read_bytes())
+        assert initial.pop("elapsed_ms") > 0
+        assert initial == state
+        controls.key(trigger, key)
+        controls.screen("COMBAT")
+    reports = []
+    for run in (folder, repeated, tmp_path / "interactive"):
+        lines = (run / "game.log").read_text(errors="replace").splitlines()
+        assert "FRAME COMBAT" in lines
+        reports.append(
+            [
+                json.loads(s.removeprefix("ROOM_ENCOUNTER "))
+                for s in lines
+                if s.startswith("ROOM_ENCOUNTER ")
+            ]
+        )
+        if not room:
+            assert "ENCOUNTER_ROLL 7" in lines
+    assert reports[0] == reports[1] == reports[2]
+    if room:
+        (encounter,) = reports[0]
+        assert encounter["room"] in state["occupied"] and encounter["groups"]
+        echo(f"Room {encounter['room']}: {encounter['groups']}")
+    else:
+        assert reports[0] == []
+        echo("Wandering roll 7; groups unavailable")
+    assert (folder / "exploration.bin").read_bytes() == saved
+    echo(
+        f"{name}: seed {seed}, build {state['revision']}, "
+        f"press {key}; surprise unavailable"
+    )
+    echo(
+        "nice -n 10 nix develop -c uv run --frozen python -m "
+        f"sorcery_test.adapters.journey {shlex.quote(str(folder))}"
+    )
 
 
 @contextmanager

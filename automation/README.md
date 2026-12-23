@@ -6,6 +6,25 @@ Start with [an injured party](../scenarios/injured-party.json). It changes three
 
 Run commands from the repository root. `nix run .#scenario -- injured-party` lets you play this situation yourself. On Linux, run `nix run .#build` followed by `nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py` to automate it.
 
+## Start one input before combat
+
+On Linux, build once with `nice -n 10 nix run .#build`. Run this from the repository root:
+
+```sh
+nice -n 10 nix develop -c uv run --frozen pytest -q -s -m live automation/gameplay/test_journey.py::test_named_encounter
+```
+
+Copy the launch command printed for either encounter. It opens the recorded turn for you using the same executable. Each run creates a new folder. Keep that folder and the matching build. F6 progress stays separate from the original turn.
+
+| Scenario | Seed | Restored turn | Press |
+|---|---:|---|---|
+| [Room](../scenarios/room-b8.json) | 12345 | B8 (8, 2), north, turn 0 | Up |
+| [Wandering](../scenarios/wandering-b1.json) | 32 | B1 (0, 1), south, turn 3 | Left |
+
+The wandering approach turns right, left and around before saving. Launching the JSON alone skips that preparation. The test records the trigger, replays it in another process and checks the interactive command on private Xvfb. It compares the restored party and position before sending the key.
+
+Check `checkpoint.json` for the revision and starting state, `result.json` for the action and rolls, and `combat.png` for the panel. `game.log` reports the room and each group’s monster type and HP. The wandering case uses a turn in place and a roll of 7. Alpha 3 reports neither wandering groups nor surprise through these probes.
+
 ## Where to work
 
 | If you want to… | Start here |
