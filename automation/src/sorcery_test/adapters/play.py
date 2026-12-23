@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from sorcery_test.dsl.actions import Game, start
+from sorcery_test.dsl import Game, Scenario, load_scenario, start
 
-__all__ = ["Game", "start"]
+__all__ = ["Game", "Scenario", "load_scenario", "start"]

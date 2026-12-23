@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from sorcery_test.dsl.scenarios import load_scenario
+from sorcery_test.dsl import Effects, Placement, Scenario, load_scenario
 
-__all__ = ["load_scenario"]
+__all__ = ["Effects", "Placement", "Scenario", "load_scenario"]
