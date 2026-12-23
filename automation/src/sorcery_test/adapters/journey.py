@@ -306,12 +306,7 @@ def play(directory: Path, *, resume: bool = False) -> None:
         env["SORCERY_RESUME_CHECKPOINT"] = "1" if resume else "original"
         echo(f"F6 saves progress in {progress}.")
         echo(f"Resume with: {_command(source.directory)} resume")
-        subprocess.run(
-            [prepared.root / "sorcery", "--start-engine", "--go-to"],
-            cwd=prepared.root,
-            env=os.environ | env,
-            check=True,
-        )
+        prepared.play(os.environ | env)
 
 
 if __name__ == "__main__":
@@ -321,5 +316,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         play(args.directory, resume=args.mode == "resume")
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
     except (OSError, ValueError, JourneyError, subprocess.CalledProcessError) as error:
         parser.error(str(error))

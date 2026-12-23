@@ -7,7 +7,7 @@ import subprocess
 import sys
 from contextlib import nullcontext
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
@@ -33,8 +33,10 @@ def test_interactive_command(
         f"SORCERY-EXPLORATION-2 {build} 42\noriginal".encode()
     )
     Recording(folder).bind(build, {"seed": 42}, ("turn_left",))
-    launch = Mock()
-    monkeypatch.setattr(subprocess, "run", launch)
+    launch = MagicMock()
+    child = launch.return_value.__enter__.return_value
+    child.wait.return_value = 0
+    monkeypatch.setattr(subprocess, "Popen", launch)
 
     def invoke(stage: str, *args: str) -> None:
         root = tmp_path / stage
@@ -62,6 +64,14 @@ def test_interactive_command(
     invoke("continued", "resume")
     assert launch.call_args.kwargs["env"]["SORCERY_RESUME_CHECKPOINT"] == "1"
     assert launch.call_count == 2
+    child.wait.side_effect = [KeyboardInterrupt, 0]
+    with pytest.raises(SystemExit) as interrupted:
+        invoke("interrupted", "resume")
+    assert interrupted.value.code == 130
+    assert not capsys.readouterr().err.strip()
+    child.terminate.assert_called_once()
+    child.kill.assert_not_called()
+    assert (folder / "progress/exploration.bin").read_bytes() == b"saved"
 
 
 def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,8 +133,9 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             frames.append(name)
 
     monkeypatch.setattr(Controls, "capture", capture)
-    manual = Mock()
-    monkeypatch.setattr(subprocess, "run", manual)
+    manual = MagicMock()
+    manual.return_value.__enter__.return_value.wait.return_value = 0
+    monkeypatch.setattr(subprocess, "Popen", manual)
     actions = ("turn_right", "turn_right")
     with pytest.raises(ValueError, match="actions"):
         journey.record("injured-party", (*actions, "unknown"))
@@ -196,6 +207,8 @@ def test_recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["expected"]["rolls"] == [2]
     inputs.clear()
     combat = True
+    manual = Mock()
+    monkeypatch.setattr(subprocess, "run", manual)
     manual.side_effect = [Mock(stdout=b"254"), Mock(stdout=b"255"), Mock(stdout=b"255")]
     child.pause.reset_mock()
     child.now.side_effect = iter(range(100))

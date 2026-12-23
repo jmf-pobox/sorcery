@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import subprocess
 from pathlib import Path
 
 from typer import echo
@@ -98,9 +97,4 @@ def _play(
         if scenario is None:
             session.place(root, Placement())
         env = _checkpoint_environment(out, root, args, directory)
-        subprocess.run(
-            [root / "sorcery", "--start-engine", "--go-to"],
-            cwd=root,
-            env=env | prepared.environment,
-            check=True,
-        )
+        prepared.play(env | prepared.environment)
