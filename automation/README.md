@@ -1,5 +1,7 @@
 # Start Anywhere
 
+[Alpha 3 feature inventory: playable checks and gaps](gameplay/ALPHA3.md)
+
 **[Tutorial: write and diagnose a gameplay test](TUTORIAL.md)** · [Scenario library](../scenarios/) · [Directory guide](#where-to-work)
 
 Start with [an injured party](../scenarios/injured-party.json). It changes three heroes in the [base roster](../scenarios/parties/experienced-six.json). [The player test](gameplay/test_player_actions.py) walks into a wall, finds an open path and checks Gareth’s pack in the running game.
