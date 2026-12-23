@@ -83,7 +83,8 @@ def test_profiler_redraw(
     if failure == "none":
         desktop.console()
     else:
-        with pytest.raises(JourneyError, match="Profiler"):
+        reason = "Resume / Recording" if failure == "resumed" else "tab not visible"
+        with pytest.raises(JourneyError, match=reason):
             desktop.console()
     assert len(clicks) == (1 if failure == "profiler" else 3)
     if failure != "profiler":
@@ -92,6 +93,16 @@ def test_profiler_redraw(
         assert (tmp_path / "resumed.png").read_bytes() == (
             mixed if failure == "resumed" else running
         )
+
+
+def test_profiler_capture_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    tool = Mock(side_effect=subprocess.TimeoutExpired("magick", 6))
+    monkeypatch.setattr(profiler, "run", tool)
+    with pytest.raises(JourneyError, match="capture timed out.*paused.png"):
+        profiler.wait(tmp_path / "paused.png", "123", {"DISPLAY": ":fake"}, paused=True)
+    assert 2 < tool.call_args.kwargs["timeout"] <= 6
 
 
 def test_trace_matches_bash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
