@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, final
 
-from sorcery_test.adapters.play import Game
 from sorcery_test.domain.trace import Trace
+from sorcery_test.dsl import Game
 
 MOVES = {
     "turn_right": Game.turn_right,

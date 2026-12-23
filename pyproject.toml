@@ -27,7 +27,7 @@ build-backend = "uv_build"
 module-root = "automation/src"
 
 [tool.pytest.ini_options]
-testpaths = ["automation/tests"]
+testpaths = ["automation/tests", "automation/gameplay"]
 addopts = "--strict-markers -m 'not live and not properties'"
 markers = ["live: requires a Nix-built game and a graphical test environment", "properties: generates scenarios for the native test binary"]
 
@@ -52,7 +52,7 @@ convention = "google"
 
 [tool.mypy]
 strict = true
-files = ["automation/src", "automation/tests"]
+files = ["automation/src", "automation/tests", "automation/gameplay"]
 
 [tool.oo-ratchet]
 namespace = "sorcery_test"
@@ -60,9 +60,14 @@ roots = ["automation/src/sorcery_test"]
 
 [tool.oo-ratchet.layers]
 entry = ["sorcery_test", "sorcery_test.cli"]
-adapters = ["sorcery_test.adapters", "sorcery_test.adapters.*"]
+adapters = [
+    "sorcery_test.adapters", "sorcery_test.adapters.*",
+    "sorcery_test.dsl", "sorcery_test.dsl.*",
+    "sorcery_test.generators", "sorcery_test.generators.*",
+    "sorcery_test.gamekit.*",
+]
 application = ["sorcery_test.application", "sorcery_test.application.*"]
-domain = ["sorcery_test.domain", "sorcery_test.domain.*"]
+domain = ["sorcery_test.domain", "sorcery_test.domain.*", "sorcery_test.gamekit"]
 
 # Keep the same targets as python-oo-ratchet. The five regression checks
 # continue to run independently of the absolute goal.

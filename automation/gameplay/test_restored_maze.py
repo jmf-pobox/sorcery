@@ -46,7 +46,7 @@ def _snapshot(game: GameProcess, log: Path, tag: str, count: int = 1) -> dict[st
 @pytest.mark.parametrize("quickload", [False, True])
 def test_restored_maze(tmp_path: Path, depth: int, y: int, quickload: bool) -> None:
     """Compare the full reported state, then actually enter the room or chute."""
-    scenario = ScenarioSession(BUILD, Path("tests/fixtures/experienced-six.json"))
+    scenario = ScenarioSession(BUILD, Path("scenarios/parties/experienced-six.json"))
     with scenario.prepare(automated=True) as prepared:
         root, env = prepared.root, prepared.environment
         (root / "checkpoints").mkdir()

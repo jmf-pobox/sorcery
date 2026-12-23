@@ -6,9 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import final
 
-
-class JourneyError(RuntimeError):
-    """The game did not behave as the scenario required."""
+from sorcery_test.gamekit import JourneyError as JourneyError
 
 
 @final

@@ -44,7 +44,7 @@ def _notice(
 ) -> None:
     """Check the rendered letters against the expected message above the menu."""
     # The camp dialog dims the message, so its pixels differ from the automap.
-    reference = Path("tests/visual/checkpoints") / path.name
+    reference = Path("automation/gameplay/visual/checkpoints") / path.name
     expected = (
         run(["magick", reference, "-depth", "8", "gray:-"], capture=True)
         if visible

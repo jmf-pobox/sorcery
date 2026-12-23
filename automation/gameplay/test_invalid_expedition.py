@@ -40,7 +40,7 @@ from sorcery_test.adapters.scenario import ScenarioSession
 def test_invalid_expedition(case: str, message: str, tmp_path: Path) -> None:
     build = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
     source = tmp_path / "party.json"
-    original = Path("tests/fixtures/experienced-six.json").read_bytes()
+    original = Path("scenarios/parties/experienced-six.json").read_bytes()
     source.write_bytes(original)
     session = ScenarioSession(build, source)
     with session.prepare(automated=True) as prepared:

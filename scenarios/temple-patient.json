@@ -1,5 +1,5 @@
 {
-  "extends": "../tests/fixtures/experienced-six.json",
+  "extends": "parties/experienced-six.json",
   "characters": {
     "Gareth": {"hp": 0, "status": "DEAD"},
     "Mira": {"hp": 1}

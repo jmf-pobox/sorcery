@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sorcery_test.adapters.play import start
-from sorcery_test.adapters.variations import load_scenario
+from sorcery_test.dsl import load_scenario, start
 
 pytestmark = [
     pytest.mark.live,
@@ -67,7 +66,7 @@ def test_raw_and_named_turns() -> None:
 
 
 def test_inspect_all_six() -> None:
-    scenario = load_scenario(Path("tests/fixtures/experienced-six.json"))
+    scenario = load_scenario(Path("scenarios/parties/experienced-six.json"))
     party = json.loads(scenario.roster)["party"]
     with start(scenario) as game:
         for slot, hero in enumerate(party, 1):

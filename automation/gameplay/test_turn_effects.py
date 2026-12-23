@@ -10,12 +10,10 @@ import pytest
 
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import Observations
-from sorcery_test.adapters.play import start
 from sorcery_test.adapters.process import launch
 from sorcery_test.adapters.scenario import ScenarioSession
 from sorcery_test.adapters.tools import run
-from sorcery_test.adapters.variations import load_scenario
-from sorcery_test.domain.variation import Scenario
+from sorcery_test.dsl import Scenario, load_scenario, start
 
 pytestmark = [
     pytest.mark.live,

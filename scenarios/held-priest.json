@@ -1,5 +1,5 @@
 {
-  "extends": "../tests/fixtures/experienced-six.json",
+  "extends": "parties/experienced-six.json",
   "characters": {"Clara": {"status": "HELD"}},
   "effects": {"light_turns": 32000}
 }

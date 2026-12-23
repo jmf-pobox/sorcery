@@ -11,8 +11,8 @@ import pytest
 from sorcery_test.adapters.process import launch
 from sorcery_test.adapters.scenario import ScenarioSession
 from sorcery_test.adapters.tools import run
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.application.session import Session
+from sorcery_test.dsl import load_scenario
 
 pytestmark = [
     pytest.mark.live,

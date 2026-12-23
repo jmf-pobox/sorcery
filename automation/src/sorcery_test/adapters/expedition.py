@@ -12,10 +12,10 @@ from typer import echo
 
 from sorcery_test.adapters import game
 from sorcery_test.adapters.scenario import ScenarioSession
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.config import Command, Settings
 from sorcery_test.domain.trace import Trace
 from sorcery_test.domain.variation import Placement, Scenario
+from sorcery_test.dsl import load_scenario
 
 
 def run_game(config: Settings, target: Command, trace: Trace, out: Path) -> None:
@@ -91,7 +91,7 @@ def _play(
     out: Path, args: tuple[str, ...], scenario: Scenario | None, directory: Path | None
 ) -> None:
     session = ScenarioSession(
-        out, scenario or Path("tests/fixtures/experienced-six.json")
+        out, scenario or Path("scenarios/parties/experienced-six.json")
     )
     with session.prepare(automated=False) as prepared:
         root = prepared.root

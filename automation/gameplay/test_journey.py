@@ -11,7 +11,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from generated_starts import Case
 
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
@@ -20,7 +19,8 @@ from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.tools import run as run_tool
-from sorcery_test.domain.variation import Effects
+from sorcery_test.dsl import Effects
+from sorcery_test.generators import Case
 
 
 @contextmanager

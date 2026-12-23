@@ -8,18 +8,19 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from sorcery_test.adapters.play import Game, start
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.trace import Trace
-from sorcery_test.domain.variation import Placement, Scenario
+from sorcery_test.dsl import Game, Placement, Scenario, load_scenario, start
+from sorcery_test.gamekit.reduction import Failure, shrink
 
-BASE = Path("tests/fixtures/experienced-six.json")
+BASE = Path("scenarios/parties/experienced-six.json")
 # Each square is also exercised by the live variation tests.
 SQUARES = (Placement(), Placement(depth=-1, x=0, y=1), Placement(depth=-9, x=8, y=1))
 
 
 @dataclass(frozen=True, slots=True)
 class Change:
+    """Describe one removable override to a hero's starting state."""
+
     hero: str
     field: str
     value: int | str
@@ -27,12 +28,15 @@ class Change:
 
 @dataclass(frozen=True, slots=True)
 class Case:
+    """Keep the seed, roster edits and starting square together."""
+
     seed: int
     changes: tuple[Change, ...]
     square: Placement = Placement()
 
     @classmethod
     def generate(cls, seed: int) -> Case:
+        """Choose repeatable character changes and a playable starting square."""
         rng = random.Random(Trace.parse_seed(str(seed)))
         changes = []
         for index, hero in enumerate(json.loads(BASE.read_bytes())["party"]):
@@ -50,6 +54,7 @@ class Case:
         )
 
     def scenario(self) -> Scenario:
+        """Apply the remaining edits to a fresh base party."""
         overrides: dict[str, dict[str, object]] = {}
         for change in self.changes:
             overrides.setdefault(change.hero, {})[change.field] = change.value
@@ -58,6 +63,7 @@ class Case:
         )
 
     def reductions(self) -> Iterator[Case]:
+        """Try the default square and progressively smaller groups of deletions."""
         if self.square != Placement():
             yield replace(self, square=Placement())
         # Drop blocks first, then try each remaining change individually.
@@ -68,12 +74,6 @@ class Case:
                     self, changes=self.changes[:i] + self.changes[i + width :]
                 )
             width //= 2
-
-
-@dataclass(frozen=True, slots=True)
-class Failure:
-    directory: Path
-    identity: tuple[object, ...]
 
 
 def _run(case: Case, check: Callable[[Game], None]) -> Failure | None:
@@ -99,32 +99,17 @@ def _run(case: Case, check: Callable[[Game], None]) -> Failure | None:
 
 def minimize(case: Case, check: Callable[[Game], None]) -> Path:
     """Remove changes until no single deletion preserves this failure."""
-    failure = _run(case, check)
-    if failure is None:
-        raise ValueError("Expected a failing case")
-    history = [str(failure.directory)]
-    tried = {case}
-    while True:
-        for candidate in case.reductions():
-            if candidate in tried:
-                continue
-            tried.add(candidate)
-            result = _run(candidate, check)
-            if result and result.identity == failure.identity:
-                case, failure = candidate, result
-                history.append(str(result.directory))
-                break
-        else:
-            break
-    (failure.directory / "shrink.json").write_text(
+    case, history, runs = shrink(case, Case.reductions, lambda c: _run(c, check))
+    directory = history[-1]
+    (directory / "shrink.json").write_text(
         json.dumps(
             {
                 "seed": case.seed,
-                "runs": len(tried),
-                "failures": history,
+                "runs": runs,
+                "failures": [str(path) for path in history],
                 "changes": case.scenario().changes,
             },
             indent=2,
         )
     )
-    return failure.directory
+    return directory

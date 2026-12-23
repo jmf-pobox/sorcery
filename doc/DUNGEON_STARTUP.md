@@ -17,4 +17,4 @@ The Linux startup tests at `b46d9285120823633d814e3090090b6ad0f20699` used empty
 4. `Engine::_start_expedition` marks the initial square explored. With `--go-to`, `_go_to_location` loads the chosen map, sets position, depth and facing, marks the destination explored and seeds rooms. Without the override, the engine processes the starting tile, including its stairs dialog.
 5. The fade can consume input after the first visible frame. `EXPEDITION_READY` records the live state after the fade and before the event loop. Opening the automap verifies keyboard control.
 
-Run `nix run .#build` followed by `nix develop -c uv run --frozen pytest -m live automation/tests/test_startup_routes.py`. These four routes exercise the built-in roster. Prepared expeditions have separate tests.
+Run `nix run .#build` followed by `nix develop -c uv run --frozen pytest -m live automation/gameplay/test_startup_routes.py`. These four routes exercise the built-in roster. Prepared expeditions have separate tests.

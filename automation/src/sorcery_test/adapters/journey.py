@@ -18,14 +18,13 @@ from typer import echo
 
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import CombatStartedError, Observations
-from sorcery_test.adapters.play import Game
 from sorcery_test.adapters.process import GameProcess, launch
 from sorcery_test.adapters.recording import MOVES, Recording, digest, validate
 from sorcery_test.adapters.scenario import PreparedGame, ScenarioSession
 from sorcery_test.adapters.tools import run
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.domain.session import JourneyError
 from sorcery_test.domain.trace import Trace
+from sorcery_test.dsl import Game, load_scenario
 
 
 def _output() -> Path:

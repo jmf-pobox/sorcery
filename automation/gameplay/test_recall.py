@@ -12,8 +12,8 @@ from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import launch
 from sorcery_test.adapters.scenario import ScenarioSession
 from sorcery_test.adapters.tools import run
-from sorcery_test.adapters.variations import load_scenario
 from sorcery_test.application.session import Session
+from sorcery_test.dsl import load_scenario
 
 
 def test_recall_description() -> None:
@@ -31,7 +31,7 @@ def test_recall_description() -> None:
 @pytest.mark.parametrize(("seed", "returned"), [(42, True), (1, False)])
 @pytest.mark.parametrize("amulet", [False, True])
 def test_recall_cost(tmp_path: Path, seed: int, returned: bool, amulet: bool) -> None:
-    data = json.loads(Path("tests/fixtures/experienced-six.json").read_bytes())
+    data = json.loads(Path("scenarios/parties/experienced-six.json").read_bytes())
     data["party"][3].update(
         level=12, known_spells=["LOKTOFEIT"], divine=[0, 0, 0, 0, 0, 1, 0]
     )

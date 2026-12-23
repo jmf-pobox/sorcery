@@ -27,7 +27,7 @@ def test_desktop_requires_an_active_session(tmp_path: Path) -> None:
 
 
 def test_trace_matches_bash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    reference = Path(__file__).with_name("gameplay.replay").read_text()
+    reference = Path("automation/gameplay/gameplay.replay").read_text()
     trace = Trace.parse(reference)
     (tmp_path / "dist").mkdir()
     (tmp_path / "dist/sorcery").touch()
