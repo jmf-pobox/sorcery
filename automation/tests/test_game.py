@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from sorcery_test.adapters import display, game, process, saves
+from sorcery_test.adapters import display, game, process, profiler, saves
 from sorcery_test.application.session import Session
 from sorcery_test.domain.session import JourneyError
 from sorcery_test.domain.trace import Trace
@@ -24,6 +24,85 @@ def test_desktop_requires_an_active_session(tmp_path: Path) -> None:
     with pytest.raises(JourneyError, match="No game is running"):
         desktop.expect("MAINMENU")
     assert not (tmp_path / "actions").exists()
+
+
+def _controls(*, resume: bool, recording: bool) -> bytes:
+    crop = bytearray(280 * 21)
+    crop[4 * 280 + 10 : 4 * 280 + (50 if resume else 43)] = bytes([64]) * (
+        40 if resume else 33
+    )
+    crop[4 * 280 + 64 : 4 * 280 + 170] = bytes([64]) * 106
+    if recording:
+        crop[10 * 280 + 240] = 153
+    return bytes(crop)
+
+
+@pytest.mark.parametrize("failure", ["none", "resumed", "profiler"])
+def test_profiler_redraw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    running = _controls(resume=False, recording=True)
+    paused = _controls(resume=True, recording=False)
+    mixed = _controls(resume=True, recording=True)
+    log = bytes([43]) * len(running)
+    samples = {
+        "profiler": [log, running],
+        "paused": [running, paused],
+        "resumed": [mixed, mixed, running],
+    }
+    if failure != "none":
+        samples[failure] = samples[failure][:1]
+    elapsed = 0.0
+    clicks = []
+
+    def advance(seconds: float) -> None:
+        nonlocal elapsed
+        elapsed += seconds
+        assert elapsed < 20
+
+    def fake(args: tuple[str | Path, ...], **opts: object) -> bytes:
+        if "search" in args and "--sync" not in args:
+            raise subprocess.CalledProcessError(1, args)
+        if "click" in args:
+            clicks.append(args)
+        if "import" in args:
+            image = Path(args[-1])
+            frames = samples[image.stem]
+            image.write_bytes(frames.pop(0) if len(frames) > 1 else frames[0])
+        if "gray:-" in args:
+            assert "280x21+5+49" in args
+            return Path(args[1]).read_bytes()
+        return b"123"
+
+    monkeypatch.setattr(game, "run", fake)
+    monkeypatch.setattr(profiler, "run", fake)
+    monkeypatch.setattr(
+        profiler, "time", Mock(monotonic=lambda: elapsed, sleep=advance)
+    )
+    desktop = game.Desktop(tmp_path, tmp_path, {"DISPLAY": ":fake"}, Mock())
+    if failure == "none":
+        desktop.console()
+    else:
+        reason = "Resume / Recording" if failure == "resumed" else "tab not visible"
+        with pytest.raises(JourneyError, match=reason):
+            desktop.console()
+    assert len(clicks) == (1 if failure == "profiler" else 3)
+    if failure != "profiler":
+        assert (tmp_path / "profiler.png").read_bytes() == running
+        assert (tmp_path / "paused.png").read_bytes() == paused
+        assert (tmp_path / "resumed.png").read_bytes() == (
+            mixed if failure == "resumed" else running
+        )
+
+
+def test_profiler_capture_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    tool = Mock(side_effect=subprocess.TimeoutExpired("magick", 6))
+    monkeypatch.setattr(profiler, "run", tool)
+    with pytest.raises(JourneyError, match="capture timed out.*paused.png"):
+        profiler.wait(tmp_path / "paused.png", "123", {"DISPLAY": ":fake"}, paused=True)
+    assert 2 < tool.call_args.kwargs["timeout"] <= 6
 
 
 def test_trace_matches_bash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -50,10 +129,12 @@ def test_trace_matches_bash(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
         if "png:-" in args and "gray:-" in args:
             return next(compass)
         if "gray:-" in args:
-            return b"paused" if "paused.png" in str(args[1]) else b"running"
+            paused = "paused.png" in str(args[1])
+            return _controls(resume=paused, recording=not paused)
         return b"123"
 
     monkeypatch.setattr(game, "run", fake)
+    monkeypatch.setattr(profiler, "run", fake)
     game.exercise(tmp_path, trace, True)
     assert child.finish.call_count == 4
     assert [call.args[1] for call in roster.call_args_list] == [
