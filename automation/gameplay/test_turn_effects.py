@@ -34,6 +34,23 @@ def test_carried_rings_stack() -> None:
             game.close_inspection()
 
 
+def test_regeneration_across_item_types() -> None:
+    """The amulet (+5), garb (+1) and ring (+1) all apply while carried."""
+    items = [
+        {"type": kind, "known": True, "equipped": False}
+        for kind in ("AMULET_OF_WERDNA", "GARB_OF_LORDS", "RING_OF_HEALING")
+    ]
+    case = load_scenario("ring-stacking").derive(
+        "mixed-healing", characters={"Gareth": {"inventory": items}}
+    )
+    with start(case, seed=1) as game:
+        assert game.initial["party"][0]["hp"] == 10
+        game.walk_forward()
+        game.inspect_member(1)
+        game.expect_member("Gareth", hp=17)
+        game.close_inspection()
+
+
 def test_ring_drain_and_poison() -> None:
     expected = (
         ("Gareth", 4, "OK"),

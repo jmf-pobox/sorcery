@@ -42,6 +42,8 @@ The pack model runs under `properties`. Live tests use private Xvfb. For human p
 
 Run `SORCERY_TEST_SEED=1 nice -n 10 nix run .#scenario -- ring-stacking`. Press Up once, then inspect Gareth and Pip. Gareth carries two healing rings (+1 each). Pip carries the same two rings and a Ring of Death (−3). All three effects count even when the rings are unequipped. The fork follows [Wizardry.Code correction WC010](https://github.com/snafaru/Wizardry.Code/blob/10184e9c10c14d603c677faad48f8a1ab8077085/Wiz1B.DSK/UTILITIE2.TEXT.txt#L131-L148) for item stacking. Sorcery retains its own timing for regeneration and poison.
 
+The [mixed inventory test](test_turn_effects.py) also checks the Amulet of Werdna (+5), Garb of Lords (+1) and Ring of Healing (+1). Together they restore 7 HP on a regeneration tick, up to the hero’s maximum.
+
 ## Review a new upstream revision
 
 After fetching the upstream branch, check the candidate against the reviewed revision. The ordinary offline check needs no remote.
