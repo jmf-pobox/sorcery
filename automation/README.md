@@ -1,5 +1,7 @@
 # Start Anywhere
 
+**[Tutorial: write and diagnose a gameplay test](TUTORIAL.md)** · [Scenario library](../scenarios/) · [Directory guide](#where-to-work)
+
 Start with [an injured party](../scenarios/injured-party.json). It changes three heroes in the [base roster](../scenarios/parties/experienced-six.json). [The player test](gameplay/test_player_actions.py) walks into a wall, finds an open path and checks Gareth’s pack in the running game.
 
 Run commands from the repository root. `nix run .#scenario -- injured-party` lets you play this situation yourself. On Linux, run `nix run .#build` followed by `nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py` to automate it.
@@ -22,7 +24,7 @@ Run commands from the repository root. `nix run .#scenario -- injured-party` let
 
 ## Python package boundary
 
-Install and run one distribution, `sorcery-test`. Use `from sorcery_test.dsl import start, load_scenario` for gameplay. The [public imports](src/sorcery_test/dsl/__init__.py) also expose `Game`, `Scenario`, `Placement` and `Effects`. The older `adapters.play` and `adapters.variations` imports remain available.
+Install and run one distribution, `sorcery-test`. Use `from sorcery_test.dsl import start, load_scenario` for gameplay. The [public imports](src/sorcery_test/dsl/__init__.py) also expose `Game`, `Scenario`, `Placement` and `Effects`.
 
 `sorcery_test.gamekit` is an internal package. Its display, process, command, comparison and reduction modules use only the standard library and each other. [An import test](tests/gamekit/test_boundaries.py) enforces that rule. The process reader expects lines beginning with `FRAME`. The display helper needs Xvfb on the host.
 
