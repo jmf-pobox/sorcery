@@ -61,36 +61,38 @@ def test_named_encounter(name: str, tmp_path: Path) -> None:
         assert initial == state
         controls.key(trigger, key)
         controls.screen("COMBAT")
-    reports = []
-    for run in (folder, repeated, tmp_path / "interactive"):
-        lines = (run / "game.log").read_text(errors="replace").splitlines()
-        assert "FRAME COMBAT" in lines
-        reports.append(
-            [
-                json.loads(s.removeprefix("ROOM_ENCOUNTER "))
-                for s in lines
-                if s.startswith("ROOM_ENCOUNTER ")
-            ]
-        )
-        if not room:
-            assert "ENCOUNTER_ROLL 7" in lines
-    assert reports[0] == reports[1] == reports[2]
+    encounter = _encounter(folder, room=room)
+    assert encounter == _encounter(repeated, room=room)
+    assert encounter == _encounter(tmp_path / "interactive", room=room)
     if room:
-        (encounter,) = reports[0]
         assert encounter["room"] in state["occupied"] and encounter["groups"]
-        echo(f"Room {encounter['room']}: {encounter['groups']}")
-    else:
-        assert reports[0] == []
-        echo("Wandering roll 7; groups unavailable")
     assert (folder / "exploration.bin").read_bytes() == saved
-    echo(
-        f"{name}: seed {seed}, build {state['revision']}, "
-        f"press {key}; surprise unavailable"
-    )
+    echo(f"Room {encounter['room']}" if room else "Wandering roll 7")
+    for field in ("groups", "surprise"):
+        echo(f"{field}: {encounter.get(field, 'unavailable')}")
+    echo(f"{name}: seed {seed}, build {state['revision']}, press {key}")
     echo(
         "nice -n 10 nix develop -c uv run --frozen python -m "
         f"sorcery_test.adapters.journey {shlex.quote(str(folder))}"
     )
+
+
+def _encounter(run: Path, *, room: bool) -> dict[str, object]:
+    lines = (run / "game.log").read_text(errors="replace").splitlines()
+    assert "FRAME COMBAT" in lines
+    events = [
+        line.split(" ", 1)
+        for line in lines
+        if line.startswith(("ROOM_ENCOUNTER ", "WANDERING_ENCOUNTER "))
+    ]
+    if not room:
+        assert "ENCOUNTER_ROLL 7" in lines
+        if not events:
+            return {}
+    ((origin, payload),) = events
+    assert origin == ("ROOM_ENCOUNTER" if room else "WANDERING_ENCOUNTER")
+    report: dict[str, object] = json.loads(payload)
+    return report
 
 
 @contextmanager
