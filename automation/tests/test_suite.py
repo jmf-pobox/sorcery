@@ -29,6 +29,10 @@ def test_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     assert target.call_args.args[2] == ("--debug",)
     target.side_effect = JourneyError("missing")
     assert runner.invoke(commands.app, ["verify"]).exit_code == 1
+    target.side_effect = KeyboardInterrupt
+    interrupted = runner.invoke(commands.app, ["scenario", "injured-party"])
+    assert interrupted.exit_code == 130
+    assert not interrupted.output.strip()
     monkeypatch.setenv("SORCERY_TEST_SEED", "1_2")
     assert runner.invoke(commands.app, ["smoke"]).exit_code == 2
 

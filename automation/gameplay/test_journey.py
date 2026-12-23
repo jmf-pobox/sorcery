@@ -117,7 +117,7 @@ def test_wandering_trigger(tmp_path: Path) -> None:
 
 @contextmanager
 def _player(
-    folder: Path, evidence: Path, *args: str
+    folder: Path, evidence: Path, *args: str, interrupt: bool = False
 ) -> Iterator[tuple[GameProcess, Controls, Path]]:
     evidence.mkdir()
     state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
@@ -156,8 +156,16 @@ def _player(
             root = Path(f"/proc/{pid}/cwd").resolve()
             run_tool(["xdotool", "windowfocus", window], env=env, timeout=5)
             yield wrapper, Controls(wrapper, env, window, reports), root
-            os.kill(pid, signal.SIGTERM)
-            assert child.wait(timeout=25) == 0
+            if interrupt:
+                # A terminal delivers Ctrl-C to the entire foreground group.
+                os.killpg(child.pid, signal.SIGINT)
+                assert child.wait(timeout=10) == 130
+                assert not Path(f"/proc/{pid}").exists()
+                assert not root.exists()
+                assert b"Traceback" not in reports.log.read_bytes()
+            else:
+                os.kill(pid, signal.SIGTERM)
+                assert child.wait(timeout=25) == 0
         finally:
             if child.poll() is None:
                 os.killpg(child.pid, signal.SIGKILL)
@@ -194,7 +202,11 @@ def test_interactive_progress(tmp_path: Path) -> None:
         assert saved.read_bytes() == good
         staging.rmdir()
     assert not root.exists()
-    with _player(folder, tmp_path / "resume", "resume") as (game, controls, _):
+    with _player(folder, tmp_path / "resume", "resume", interrupt=True) as (
+        game,
+        controls,
+        _,
+    ):
         resumed = json.loads((controls.reports.directory / "initial.json").read_bytes())
         resumed.pop("elapsed_ms")
         assert resumed == captured

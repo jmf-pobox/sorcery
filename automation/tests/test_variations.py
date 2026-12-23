@@ -3,7 +3,7 @@
 import json
 import subprocess
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -87,8 +87,10 @@ def test_launch_and_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     config.write_text(
         "".join(f"quick_start_{k} = 0\n" for k in ("x", "y", "dir", "depth"))
     )
-    child = Mock()
-    monkeypatch.setattr(subprocess, "run", child)
+    child = MagicMock()
+    process = child.return_value.__enter__.return_value
+    process.wait.return_value = 0
+    monkeypatch.setattr(subprocess, "Popen", child)
     expedition.play_scenario(tmp_path, Command.SCENARIO, ("return-to-town", "resolve"))
     child.assert_not_called()
     snapshot = next(tmp_path.glob("scenarios/*/resolved.json"))
@@ -98,6 +100,20 @@ def test_launch_and_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     expedition.play_scenario(tmp_path, Command.LEVEL_SEVEN, ())
     assert "SORCERY_RESUME_CHECKPOINT" not in child.call_args.kwargs["env"]
     assert "quick_start_depth = 0" in config.read_text()
+    process.wait.side_effect = [
+        KeyboardInterrupt,
+        subprocess.TimeoutExpired("game", 5),
+        -9,
+    ]
+    with pytest.raises(KeyboardInterrupt):
+        expedition.play_scenario(tmp_path, Command.LEVEL_SEVEN, ())
+    process.terminate.assert_called_once()
+    process.kill.assert_called_once()
+    assert not child.call_args.kwargs["cwd"].exists()
+    process.wait.side_effect = [7]
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        expedition.play_scenario(tmp_path, Command.LEVEL_SEVEN, ())
+    assert failed.value.returncode == 7
     snapshot.write_text("modified")
     with pytest.raises(ValueError, match="Conflicting"):
         expedition.play_scenario(tmp_path, Command.SCENARIO, ("return-to-town",))

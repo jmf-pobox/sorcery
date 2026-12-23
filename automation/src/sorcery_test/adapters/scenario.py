@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
@@ -23,6 +24,25 @@ class PreparedGame:
 
     root: Path
     environment: dict[str, str]
+
+    def play(self, env: dict[str, str]) -> None:
+        """Wait for interactive play to finish before removing the staged files."""
+        command = [str(self.root / "sorcery"), "--start-engine", "--go-to"]
+        with subprocess.Popen(command, cwd=self.root, env=env) as child:
+            try:
+                status = child.wait()
+            except KeyboardInterrupt:
+                # Sorcery handles SIGTERM on the game loop. Give it time to
+                # finish writing before falling back to a forced shutdown.
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except (KeyboardInterrupt, subprocess.TimeoutExpired):
+                    child.kill()
+                    child.wait()
+                raise
+            if status:
+                raise subprocess.CalledProcessError(status, command)
 
 
 @final
