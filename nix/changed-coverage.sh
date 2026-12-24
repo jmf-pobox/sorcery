@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 if (( $# > 1 )); then echo 'Usage: nix run .#changed-coverage -- [base-ref]' >&2; exit 2; fi
 head=$(git rev-parse HEAD)
-base=$(git rev-parse --verify --end-of-options "${1:-origin/integration/alpha-3}^{commit}")
+base=$(git rev-parse --verify --end-of-options "${1:-origin/integration/alpha-4}^{commit}")
 check_tree() {
   if [[ $(git rev-parse HEAD) != "$head" || -n $(git status --porcelain --untracked-files=normal) ]]; then
     echo 'Changed-line coverage requires a clean checkout of the same commit throughout.' >&2

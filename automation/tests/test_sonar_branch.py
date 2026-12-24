@@ -11,9 +11,14 @@ from sorcery_test.adapters.tools import git
 SCRIPT = Path(__file__).resolve().parents[2] / "nix/sonar-branch.sh"
 
 
-def test_sonar_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("alpha", [3, 4])
+def test_sonar_branch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alpha: int
+) -> None:
     monkeypatch.chdir(tmp_path)
-    git("init", "-q", "-b", "integration/alpha-3")
+    integration = f"integration/alpha-{alpha}"
+    analysis = f"branch-integration-alpha-{alpha}"
+    git("init", "-q", "-b", integration)
     git("config", "user.email", "test@example.com")
     git("config", "user.name", "Coverage test")
     git("commit", "--allow-empty", "-qm", "base")
@@ -31,30 +36,35 @@ def test_sonar_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
                 "BASE": base,
                 "PR_NUMBER": "47",
                 "GITHUB_HEAD_REF": "fix/stairs+coverage",
+                "PR_HEAD": head,
             },
             text=True,
             timeout=10,
         ).strip()
 
     for event in ("push", "workflow_dispatch"):
-        flags = route(event, "integration/alpha-3")
-        assert "-Dsonar.branch.name=branch-integration-alpha-3" in flags
+        flags = route(event, integration)
+        assert f"-Dsonar.branch.name={analysis}" in flags
         assert f"-Dsonar.scm.revision={head}" in flags
-        assert "-Dsonar.projectVersion=0.3.0" in flags
+        assert f"-Dsonar.projectVersion=0.{alpha}.0" in flags
         assert "sonar.pullrequest" not in flags
-    git("update-ref", "refs/remotes/origin/branch-integration-alpha-3", base)
-    git("update-ref", "refs/remotes/origin/integration/alpha-3", base)
-    flags = route("pull_request", "branch-integration-alpha-3")
-    assert "-Dsonar.pullrequest.base=branch-integration-alpha-3" in flags
+    git("update-ref", f"refs/remotes/origin/{analysis}", base)
+    git("update-ref", f"refs/remotes/origin/{integration}", base)
+    flags = route("pull_request", analysis)
+    assert f"-Dsonar.pullrequest.base={analysis}" in flags
     assert "-Dsonar.pullrequest.key=47" in flags
     assert "-Dsonar.pullrequest.branch=fix/stairs+coverage" in flags
     assert "sonar.branch.name" not in flags
-    assert git("rev-parse", "refs/remotes/origin/branch-integration-alpha-3") == base
+    assert git("rev-parse", f"refs/remotes/origin/{analysis}") == base
     assert git("rev-parse", "HEAD") == head
     assert route("push", "master") == ""
     assert route("pull_request", "master") == ""
     with pytest.raises(subprocess.CalledProcessError):
-        route("pull_request", "integration/alpha-3")
-    git("update-ref", "refs/remotes/origin/integration/alpha-3", head)
+        route("pull_request", integration)
+    git("switch", "--detach", base)
     with pytest.raises(subprocess.CalledProcessError):
-        route("pull_request", "branch-integration-alpha-3")
+        route("pull_request", analysis)
+    git("switch", "--detach", head)
+    git("update-ref", f"refs/remotes/origin/{integration}", head)
+    with pytest.raises(subprocess.CalledProcessError):
+        route("pull_request", analysis)

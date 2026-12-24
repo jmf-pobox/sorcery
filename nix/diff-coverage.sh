@@ -6,7 +6,7 @@ native=build/nix/coverage/reports/coverage.info
 rm -f "$out/changed.json" "$out/changed.md"
 [[ -s "$native" ]]
 [[ -s "$out/coverage.info" ]]
-ref=$(git rev-parse --verify --end-of-options "${1:-origin/integration/alpha-3}^{commit}")
+ref=$(git rev-parse --verify --end-of-options "${1:-origin/integration/alpha-4}^{commit}")
 head=$(git rev-parse HEAD)
 base=$(git merge-base "$ref" "$head")
 diff-cover "$native" "$out/coverage.info" --compare-branch "$base" \

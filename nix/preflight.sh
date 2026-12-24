@@ -12,8 +12,16 @@ if [[ -n $(git status --porcelain) ]]; then
   exit 1
 fi
 pr=$(gh pr view "$1" --repo "$repo" --json headRefOid,baseRefName,baseRefOid,isCrossRepository)
-target=branch-integration-alpha-3
-integration=$(gh api "repos/$repo/branches/integration%2Falpha-3" --jq .commit.sha)
+target=$(jq -er .baseRefName <<< "$pr")
+case "$target" in
+  branch-integration-alpha-3|branch-integration-alpha-4) alpha=${target##*-} ;;
+  *) echo 'Expected an Alpha 3 or Alpha 4 review branch.' >&2; exit 1 ;;
+esac
+integration=$(gh api "repos/$repo/branches/integration%2Falpha-$alpha" --jq .commit.sha)
+if [[ $(gh api "repos/$repo/branches/$target" --jq .commit.sha) != "$integration" ]]; then
+  echo "Alpha $alpha review and integration branches differ." >&2
+  exit 1
+fi
 if ! jq -e --arg head "$head" --arg target "$target" --arg integration "$integration" '
   .headRefOid == $head and .baseRefName == $target and .baseRefOid == $integration and (.isCrossRepository | not)' <<< "$pr" >/dev/null; then
   echo "Fork PR #$1 must target $target at $integration and match local HEAD ($head)." >&2
