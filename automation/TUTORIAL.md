@@ -4,11 +4,11 @@ You’ll start on dungeon level seven, check that a wall stops the party, then c
 
 ## 1. Run a real test
 
-Use Linux with Nix and flakes enabled. Run these commands from the repository root. The first build can take a while. If you have a checkpoint you want to keep, preserve its matching build before rebuilding.
+Follow the [Ubuntu setup guide](README.md#build-on-ubuntu) to install Nix and download the game and artwork. Run these commands from the repository root. If you already built the game, skip the first command. If you have a checkpoint you want to keep, preserve its matching build before rebuilding.
 
 ```sh
-nice -n 10 nix run .#build
-nice -n 10 nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_player_actions.py::test_step_and_wall
+nix run .#build
+nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_player_actions.py::test_step_and_wall
 ```
 
 Expect `1 passed`. Pytest launches Sorcery on a private virtual display (Xvfb), sends real keyboard and mouse input, then removes the temporary game directory. `-m live` selects tests that need the game. Without it, the default suite skips them.
@@ -60,7 +60,7 @@ def test_wounded_leader() -> None:
 ```
 
 ```sh
-nice -n 10 nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_wounded_leader.py
+nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_wounded_leader.py
 ```
 
 Expect `1 passed`. `derive()` leaves the source party untouched. Party slots start at 1.
@@ -83,6 +83,6 @@ The `launch` command reopens the starting situation. To reproduce this failure b
 ## Where to go next
 
 - **Test a game rule:** see [gameplay examples](gameplay/) and [playable scenarios](../scenarios/).
-- **Test the framework:** put tests in [automation/tests](tests/) and run `nice -n 10 nix run .#automation`.
+- **Test the framework:** put tests in [automation/tests](tests/) and run `nix run .#automation`.
 - **Reduce or replay a failure:** [generate a smaller example](../README.md#generate-and-shrink-playable-scenarios) or [record from an F6 checkpoint](../README.md#replay-a-journey-from-a-checkpoint).
 - **Find the implementation:** use the [directory guide](README.md#where-to-work).

@@ -1,14 +1,14 @@
 # Start Anywhere
 
-**Start Sorcery one move before a bug.** Play the move yourself, then run the same situation as a regression test. Both routes use the real game and a disposable party.
+**Start Sorcery one move before a bug.** Play the move yourself, then turn it into a regression test that catches the bug if it returns. Both use the real game with a temporary party, separate from your campaign.
 
 [Ubuntu setup](#build-on-ubuntu) · [First gameplay test](TUTORIAL.md) · [Scenarios](../scenarios/) · [Combat](#start-one-input-before-combat) · [Coverage and limits](#what-this-checks) · [Directory guide](#where-to-work)
 
 ## One step, two healing rings
 
-Gareth starts on dungeon level seven with 10 HP. He carries two unequipped Rings of Healing, each worth one HP. On a healing turn, the game used to count only one ring. Gareth reached **11 HP**. After the [inventory correction](https://github.com/jmf-pobox/sorcery/pull/96), he reaches **12 HP**.
+Gareth starts on dungeon level seven with 10 hit points (HP). He carries two unequipped Rings of Healing, each worth one HP. On a healing turn, the game used to count only one ring. Gareth reached **11 HP**. After the [inventory correction](https://github.com/jmf-pobox/sorcery/pull/96), he reaches **12 HP**.
 
-Here’s the check for Gareth. The [full regression](gameplay/test_turn_effects.py) inspects all six heroes after the same step. The [scenario](../scenarios/ring-stacking.json) puts the rings in their packs. The seed makes the first step a healing turn.
+A [scenario](../scenarios/ring-stacking.json) describes where the party starts and what each hero carries. A **seed** sets the starting point for the game’s random rolls. With `seed=1`, the first step is a healing turn. Here’s the check for Gareth. The [full test](gameplay/test_turn_effects.py) inspects all six heroes.
 
 ```python
 from sorcery_test.dsl import start
@@ -23,56 +23,91 @@ with start("ring-stacking", seed=1) as game:
 
 ## Build on Ubuntu
 
-Use a Linux x86-64 checkout of this fork’s `integration/alpha-4` branch. The stock game lacks the scenario launcher. Install Git and Nix with `nix-command` and `flakes` enabled. The Nix environment supplies Git LFS, GCC, Python, uv and Xvfb. Allow network access for the first build. For interactive play, use a graphical session with OpenGL.
+Use 64-bit Ubuntu on an Intel or AMD computer. You’ll need internet access for the first build and a desktop with OpenGL to play.
+
+Install [Git](https://git-scm.com/install/linux) and [Nix](https://nixos.org/download/). Nix provides the compiler, Python and test tools in the versions this project uses. Follow the [Nix setup instructions for flakes](https://wiki.nixos.org/wiki/Flakes) to enable `nix-command` and `flakes`.
+
+### Download the game and artwork
+
+The scenario launcher is part of this fork’s `integration/alpha-4` branch. These commands download it into a new folder called `sorcery-start`:
 
 ```sh
 git clone --branch integration/alpha-4 https://github.com/jmf-pobox/sorcery.git sorcery-start
 cd sorcery-start
-nice -n 10 nix develop -c git lfs install --local
-nice -n 10 nix develop -c git lfs pull
-nice -n 10 nix develop -c git lfs fsck
-nice -n 10 nix develop -c git lfs ls-files
-nice -n 10 nix run .#build
 ```
 
-Check the artwork before building. Each `.tga` entry should show `*`. A `-` means the checkout still contains a pointer. If you see one, rerun the local LFS installation and pull commands. The integrity check alone can pass with pointers in the working tree.
+Sorcery stores its large image files separately using [Git Large File Storage (Git LFS)](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage). A fresh clone can contain small text files in place of the artwork. Run these commands inside `sorcery-start` to enable LFS for this copy and download the images:
 
-Run the remaining commands from that checkout’s root. If you already have a recording you want to keep, preserve its matching `build/nix/dist` before rebuilding.
+```sh
+nix develop -c git lfs install --local
+nix develop -c git lfs pull
+```
+
+You’ll see [`nix develop -c`](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-develop.html) throughout this guide. It runs the command that follows with the project’s tools.
+
+<details>
+<summary>How can I tell whether the artwork downloaded?</summary>
+
+```sh
+nix develop -c git lfs ls-files
+```
+
+Look at the symbol just before each image name. For example:
+
+```text
+2f2a6a68a1 * gfx/backgrounds.tga
+```
+
+The `*` means the background image is ready. If you see `-` instead, the file still contains instructions for finding the image. Repeat the two LFS commands above, then check the list again. If the download reports an error, resolve it before building.
+
+`nix develop -c git lfs fsck` checks the downloaded data for corruption. It can pass even when the game folder still contains placeholders.
+
+</details>
+
+### Build the game
+
+Run this and the remaining commands from `sorcery-start`. If you have an earlier recording to keep, save a copy of its matching `build/nix/dist` folder before rebuilding.
+
+```sh
+nix run .#build
+```
 
 ### Play it yourself
 
 ```sh
-SORCERY_TEST_SEED=1 nice -n 10 nix run .#scenario -- ring-stacking
+SORCERY_TEST_SEED=1 nix run .#scenario -- ring-stacking
 ```
 
 Press **Up once**, then click Gareth in the first party slot. His HP should read **12**. Press Escape and inspect Pip in the third slot. His two healing rings and one Ring of Death leave him at **9 HP**. Exit with Ctrl-C in the terminal. Run the command again to start over.
 
-### Run it privately
+### Run the automated test
+
+[uv](https://docs.astral.sh/uv/) runs [pytest](https://docs.pytest.org/en/stable/), the Python test runner. The `-m live` option selects tests that launch Sorcery. They use Xvfb, a virtual display that keeps test keystrokes and mouse clicks off your desktop.
 
 ```sh
-nice -n 10 nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_turn_effects.py::test_carried_rings_stack
+nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_turn_effects.py::test_carried_rings_stack
 ```
 
-Expect `1 passed`. The test sends input to its own virtual display. The six expected HP values in party order are **12, 4, 9, 8, 6, 7**. A failed expectation identifies the action, expected and observed values, and a folder under `build/nix/actions/` with the screenshot and resolved starting state.
+Expect `1 passed`. The six expected HP values in party order are **12, 4, 9, 8, 6, 7**. If a check fails, the error names the action, the expected and actual values, and a folder under `build/nix/actions/` containing the screenshot and starting state.
 
 ## What this checks
 
 This example verifies carried items on one eligible turn. Sorcery shares that turn’s roll across the party. The [Alpha 3 inventory](gameplay/ALPHA3.md) lists representative checks and gaps at the starting point for Alpha 4. Combat entry is reproducible; the initial Alpha 4 build still has placeholder rounds. Controller input and a complete victory playthrough need separate verification.
 
-JSON describes a fresh start. F6 saves a settled exploration turn for the matching game executable. Rebuilds can invalidate binary checkpoints. Keep recordings with their matching build; use the JSON to create a new recording after a change. Ordinary campaign saves stay outside the test session.
+The scenario is a JSON text file you can edit to change the starting conditions. To save a **checkpoint**, press F6 in the maze when the party is ready for its next move. A checkpoint captures that exact turn and requires the same game executable. After rebuilding, use the scenario file to make a fresh recording. Ordinary campaign saves stay outside the test session.
 
 ## Try another situation
 
 Start with [an injured party](../scenarios/injured-party.json). It changes three heroes in the [base roster](../scenarios/parties/experienced-six.json). [The player test](gameplay/test_player_actions.py) walks into a wall, finds an open path and checks Gareth’s pack in the running game.
 
-Run `nice -n 10 nix run .#scenario -- injured-party` to play it yourself. After building, run `nice -n 10 nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py` to automate it. The [tutorial](TUTORIAL.md) shows how to change one hero and diagnose a deliberate failure.
+Run `nix run .#scenario -- injured-party` to play it yourself. After building, run `nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py` to automate it. The [tutorial](TUTORIAL.md) shows how to change one hero and diagnose a deliberate failure.
 
 ## Start one input before combat
 
 After building, run:
 
 ```sh
-nice -n 10 nix develop -c uv run --frozen pytest -q -s -m live automation/gameplay/test_journey.py::test_named_encounter
+nix develop -c uv run --frozen pytest -q -s -m live automation/gameplay/test_journey.py::test_named_encounter
 ```
 
 Copy the launch command printed for either encounter. It opens the recorded turn for you using the same executable. Each run creates a new folder. Keep that folder and the matching build. F6 progress stays separate from the original turn.
@@ -84,7 +119,7 @@ Copy the launch command printed for either encounter. It opens the recorded turn
 
 The wandering approach turns right, left and around before saving. Launching the JSON alone skips that preparation. The test records the trigger, replays it in another process and checks the interactive command on private Xvfb. It compares the restored party and position before sending the key.
 
-Check `checkpoint.json` for the revision and starting state, `result.json` for the action and rolls, and `combat.png` for the panel. `game.log` reports the room and each group’s monster type and HP. The wandering case uses a turn in place and a roll of 7. Alpha 3 reports neither wandering groups nor surprise through these probes.
+Check `checkpoint.json` for the game version and starting state, `result.json` for the action and rolls, and `combat.png` for the panel. `game.log` reports the room and each group’s monster type and HP. The wandering case uses a turn in place and a roll of 7. The game doesn’t report the wandering group’s composition or which side was surprised.
 
 ## Where to work
 
@@ -92,7 +127,7 @@ Check `checkpoint.json` for the revision and starting state, `result.json` for t
 |---|---|
 | Define a playable starting state | [JSON scenarios](../scenarios/) and [base parties](../scenarios/parties/) |
 | Write a test of Sorcery | [Gameplay tests](gameplay/) and [visual references](gameplay/visual/) |
-| Add a player action or expectation | [Python DSL](src/sorcery_test/dsl/actions.py) |
+| Add a player action or expectation | [Python commands for gameplay tests](src/sorcery_test/dsl/actions.py) |
 | Change how JSON inheritance works | [Scenario loader](src/sorcery_test/dsl/scenarios.py) and [typed state](src/sorcery_test/domain/variation.py) |
 | Generate or reduce a failing example | [Sorcery generators](src/sorcery_test/generators/) and [a live example](gameplay/test_generated_starts.py) |
 | Record, replay or resume a saved turn | [Journey commands](src/sorcery_test/adapters/journey.py) and [recording validation](src/sorcery_test/adapters/recording.py) |
