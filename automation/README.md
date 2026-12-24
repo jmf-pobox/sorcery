@@ -28,10 +28,14 @@ Use a Linux x86-64 checkout of this fork’s `integration/alpha-4` branch. The s
 ```sh
 git clone --branch integration/alpha-4 https://github.com/jmf-pobox/sorcery.git sorcery-start
 cd sorcery-start
+nice -n 10 nix develop -c git lfs install --local
 nice -n 10 nix develop -c git lfs pull
 nice -n 10 nix develop -c git lfs fsck
+nice -n 10 nix develop -c git lfs ls-files
 nice -n 10 nix run .#build
 ```
+
+Check the artwork before building. Each `.tga` entry should show `*`. A `-` means the checkout still contains a pointer. If you see one, rerun the local LFS installation and pull commands. The integrity check alone can pass with pointers in the working tree.
 
 Run the remaining commands from that checkout’s root. If you already have a recording you want to keep, preserve its matching `build/nix/dist` before rebuilding.
 
