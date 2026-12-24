@@ -1,6 +1,8 @@
-# Sorcery Alpha 3: what can we reproduce?
+# Sorcery Alpha 4: what can we reproduce?
 
-[Upstream source](https://github.com/davemoore22/sorcery/tree/2b2b92c20f57c1a3083c23d6444e819a82998a43) · [Release notes](https://github.com/davemoore22/sorcery/releases/tag/Alpha.3) · [First live test](../TUTORIAL.md)
+[Upstream source](https://github.com/davemoore22/sorcery/tree/9e4e842c7744aa94e6f20aeb488258d5f11a8e25) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
+
+The first upstream Alpha 4 commit changes the README only. The fork’s [integrated build](https://github.com/jmf-pobox/sorcery/commit/fc662dd1e183bfa18a5ef6ef06d5107af68c1e94) retains the Alpha 3 scenarios and tests. Recheck the source revision before applying these results to a newer game.
 
 Each row describes one representative check in this fork. A linked test identifies a way to collect evidence. A passing inventory check verifies the references only. Native checks exercise rules without driving the player interface. Manual and future rows describe what still needs verification.
 
@@ -19,12 +21,12 @@ Each row describes one representative check in this fork. A linked test identifi
 | Regeneration | [Six ring combinations](../../scenarios/ring-stacking.json) | Seed 1, step forward | From 10 HP each, inspect for 12, 4, 9, 8, 6 and 7 HP in party order | [test_carried_rings_stack](test_turn_effects.py) | The fork uses one shared roll per turn |
 | Spells | Incapacitated caster | Attempt field spell | Remaining spell points | [test_field_spell](test_turn_effects.py) | General target selection |
 | Maze | B8 approach | Restore and step forward | Occupied room and matching monster groups | [test_restored_maze](test_restored_maze.py) | Additional fixed events |
-| Combat | Generated party, seed 32 | Turn left after three turns | Combat screen and queued movement withheld | [test_combat_stops_exploration](test_journey.py) | Encounter choices |
+| Combat | [Room](../../scenarios/room-b8.json) or [wandering](../../scenarios/wandering-b1.json) | Up on B8 or Left after three turns on B1 | Same room groups or last encounter roll after replay | [test_named_encounter](test_journey.py) | Encounter choices, surprise and wandering groups |
 | Rounds | Combat action menu | Select commands | Placeholder round message | Placeholder | Damage and combat resolution |
 | Chests | Native chest fixtures | Apply trap and spell rules | Effects on party resources | Native: chests | Complete player path through award |
 | Victory | Final encounter | Complete campaign | End state and surviving party | Manual | Full campaign unverified |
 | Compendium | Main menu | Open Atlas, Bestiary, Museum and Spellbook | Screen trace and Atlas capture | [test_gameplay](test_live.py) | Verify individual entries |
-| Diagnostics | Console | Pause and resume profiler | Compare panel images | [test_gameplay](test_live.py) | Intermittent click and redraw failures |
+| Diagnostics | Console | Pause and resume profiler | Compare two stable crops per state | [test_gameplay](test_live.py) | Other layouts and resolutions |
 
 ## Run a check
 
@@ -46,12 +48,15 @@ The [mixed inventory test](test_turn_effects.py) also checks the Amulet of Werdn
 
 ## Review a new upstream revision
 
-After fetching the upstream branch, check the candidate against the reviewed revision. The ordinary offline check needs no remote.
+From a checkout with `upstream` pointing to `https://github.com/davemoore22/sorcery.git`, fetch all branch tips. Check whether a different branch has become active. The offline test needs no network access once the refs are available.
 
 ```sh
-SORCERY_INVENTORY_REVISION=$(git rev-parse upstream/Alpha_3) nice -n 10 nix develop -c uv run --frozen pytest -q automation/tests/test_inventory.py
+nice -n 10 git fetch --no-tags upstream '+refs/heads/*:refs/remotes/upstream/*'
+nice -n 10 git for-each-ref --sort=-committerdate --format='%(committerdate:iso8601-strict) %(objectname) %(refname:short)' refs/remotes/upstream
+candidate=$(git rev-parse --verify 'upstream/Alpha_4^{commit}')
+SORCERY_INVENTORY_REVISION="$candidate" nice -n 10 nix develop -c uv run --frozen pytest -q automation/tests/test_inventory.py
 ```
 
 On a mismatch, compare source and release notes, run affected cases on the integrated build and update each changed row. Update the source link and `REVIEWED` in [the inventory check](../tests/test_inventory.py) together. Keep prior releases identifiable in Git.
 
-For example, the combat entry test starts from a known seed, triggers one turn and verifies that no queued exploration input reaches combat. When escape odds arrive, add seeded success and failure cases. Check the next screen and party state independently, replay each from the previous turn, then link the new tests. Guaranteed escape in Alpha 3 cannot establish those odds.
+For example, the [combat entry test](test_journey.py) starts from a known seed, triggers one turn and verifies that no queued exploration input reaches combat. When escape odds arrive, add seeded success and failure cases. Check the next screen and party state independently, replay each from the previous turn, then link the new tests. Guaranteed escape in the initial Alpha 4 build cannot establish those odds.

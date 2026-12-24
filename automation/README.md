@@ -1,6 +1,6 @@
 # Start Anywhere
 
-[Alpha 3 feature inventory: playable checks and gaps](gameplay/ALPHA3.md)
+[Alpha 4 feature inventory: playable checks and gaps](gameplay/ALPHA4.md)
 
 **[Tutorial: write and diagnose a gameplay test](TUTORIAL.md)** · [Scenario library](../scenarios/) · [Directory guide](#where-to-work)
 
