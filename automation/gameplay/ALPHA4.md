@@ -22,6 +22,7 @@ Each row describes one representative check in this fork. A linked test identifi
 | Spells | Incapacitated caster | Attempt field spell | Remaining spell points | [test_field_spell](test_turn_effects.py) | General target selection |
 | Maze | B8 approach | Restore and step forward | Occupied room and matching monster groups | [test_restored_maze](test_restored_maze.py) | Additional fixed events |
 | Combat | [Room](../../scenarios/room-b8.json) or [wandering](../../scenarios/wandering-b1.json) | Up on B8 or Left after three turns on B1 | Same room groups or last encounter roll after replay | [test_named_encounter](test_journey.py) | Encounter choices, surprise and wandering groups |
+| Combat transition | Generated party, seed 32 | Queue a left turn and a forward step after three approach turns | Roll 7 opens combat. The step stays unsent, including on replay. | [test_combat_stops_exploration](test_journey.py) | Queued actions after other screen changes |
 | Rounds | Combat action menu | Select commands | Placeholder round message | Placeholder | Damage and combat resolution |
 | Chests | Native chest fixtures | Apply trap and spell rules | Effects on party resources | Native: chests | Complete player path through award |
 | Victory | Final encounter | Complete campaign | End state and surviving party | Manual | Full campaign unverified |
