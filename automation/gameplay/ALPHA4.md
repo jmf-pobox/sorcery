@@ -31,19 +31,19 @@ Each row describes one representative check in this fork. A linked test identifi
 
 ## Run a check
 
-Use Linux from the repository root. Build once with `nice -n 10 nix run .#build`. For a linked live check, use the file and function from its evidence cell:
+On Linux, run `nix run .#build` once from the repository root. For a linked live check, use the file and function from its evidence cell:
 
 ```sh
-nice -n 10 nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_player_actions.py::test_step_and_wall
-nice -n 10 nix run .#properties
-nice -n 10 nix run .#chests
+nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_player_actions.py::test_step_and_wall
+nix run .#properties
+nix run .#chests
 ```
 
-The pack model runs under `properties`. Live tests use private Xvfb. For human play use `nice -n 10 nix run .#scenario -- injured-party`. The [raw replay](gameplay.replay) covers the console and Compendium.
+The pack model runs under `properties`. Live tests use Xvfb, a private virtual display. For human play use `nix run .#scenario -- injured-party`. The [raw replay](gameplay.replay) covers the console and Compendium.
 
 ### Reproduce the ring calculation
 
-Run `SORCERY_TEST_SEED=1 nice -n 10 nix run .#scenario -- ring-stacking`. Press Up once, then inspect Gareth and Pip. Gareth carries two healing rings (+1 each). Pip carries the same two rings and a Ring of Death (−3). All three effects count even when the rings are unequipped. The fork follows [Wizardry.Code correction WC010](https://github.com/snafaru/Wizardry.Code/blob/10184e9c10c14d603c677faad48f8a1ab8077085/Wiz1B.DSK/UTILITIE2.TEXT.txt#L131-L148) for item stacking. Sorcery retains its own timing for regeneration and poison.
+Run `SORCERY_TEST_SEED=1 nix run .#scenario -- ring-stacking`. Press Up once, then inspect Gareth and Pip. Gareth carries two healing rings (+1 each). Pip carries the same two rings and a Ring of Death (−3). All three effects count even when the rings are unequipped. The fork follows [Wizardry.Code correction WC010](https://github.com/snafaru/Wizardry.Code/blob/10184e9c10c14d603c677faad48f8a1ab8077085/Wiz1B.DSK/UTILITIE2.TEXT.txt#L131-L148) for item stacking. Sorcery retains its own timing for regeneration and poison.
 
 The [mixed inventory test](test_turn_effects.py) also checks the Amulet of Werdna (+5), Garb of Lords (+1) and Ring of Healing (+1). Together they restore 7 HP on a regeneration tick, up to the hero’s maximum.
 
@@ -52,10 +52,10 @@ The [mixed inventory test](test_turn_effects.py) also checks the Amulet of Werdn
 From a checkout with `upstream` pointing to `https://github.com/davemoore22/sorcery.git`, fetch all branch tips. Check whether a different branch has become active. The offline test needs no network access once the refs are available.
 
 ```sh
-nice -n 10 git fetch --no-tags upstream '+refs/heads/*:refs/remotes/upstream/*'
-nice -n 10 git for-each-ref --sort=-committerdate --format='%(committerdate:iso8601-strict) %(objectname) %(refname:short)' refs/remotes/upstream
+git fetch --no-tags upstream '+refs/heads/*:refs/remotes/upstream/*'
+git for-each-ref --sort=-committerdate --format='%(committerdate:iso8601-strict) %(objectname) %(refname:short)' refs/remotes/upstream
 candidate=$(git rev-parse --verify 'upstream/Alpha_4^{commit}')
-SORCERY_INVENTORY_REVISION="$candidate" nice -n 10 nix develop -c uv run --frozen pytest -q automation/tests/test_inventory.py
+SORCERY_INVENTORY_REVISION="$candidate" nix develop -c uv run --frozen pytest -q automation/tests/test_inventory.py
 ```
 
 On a mismatch, compare source and release notes, run affected cases on the integrated build and update each changed row. Update the source link and `REVIEWED` in [the inventory check](../tests/test_inventory.py) together. Keep prior releases identifiable in Git.
