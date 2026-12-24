@@ -6,7 +6,7 @@ Sorcery is an open-source remake/remaster of the classic CRPG **Wizardry: Provin
 
 The project is under active development and is built using **C++26, Dear ImGui, SDL2 and OpenGL**. Sorcery is or will be available on **Debian/Ubuntu Linux** and **64-bit Windows**; it also has experimental **MacOS** support.
 
-**Alpha #2 is available now from the Releases section for Win64. Alpha #3, for Win64, Debian/Ubuntu Linux, and hopefully MacOS is coming soon.**
+**Alpha #3 is available now from the Releases section for Win64**. Versions for Debian/Ubuntu Linux, and hopefully MacOS are coming soon, but in the meantime, **Linux is supported fully by using Wine** (or by compiling from Source as Linux is the native development platform).
 
 Please note that all graphics/artwork/music has been created by humans (and credited appropriately), and no part of this project is [`vibe-coded`](doc/AI.md) (this project has been on-going since early 2023!).
 
@@ -68,11 +68,12 @@ Brief gameplay videos (from an older version) are also available on [YouTube](ht
 
 ## Current Status
 
-### Alpha #3 — Released xxxx December 2026 (SOON!)
+### Alpha #3 — Released 22nd December 2026
 
-Alpha #3 changes will include:
+Alpha #3 changes include:
 
-- Combat/Encounter Frameworkv
+- Basic Combat Framework (combat itself will be implemented in next release)
+- Seeded Encounters
 - Chests/Traps and Treasure Distribution
 - Saved Game Version Checking
 - Proper Gamepad Support
@@ -80,6 +81,8 @@ Alpha #3 changes will include:
 - Console Profile/Debug Window
 - Added --help and --version cli shortcuts
 - Lots of bug fixes and correcting errors and omissions (thanks to J Freeman!)
+- Improved Town Navigation
+- Many bug fixes and improvements from J Freeman and others! (Thank you!)
 
 Check the full changelog in [`doc/CHANGES.md`](doc/CHANGES.md)
 
