@@ -39,6 +39,14 @@ jobs:
           path: build/source
           lfs: true
           persist-credentials: false
+      - name: Verify the proposed source and base
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$PR_HEAD"
+          git merge-base --is-ancestor "$BASE" HEAD
       - name: Check toolchain and artwork
         timeout-minutes: 12
         run: |

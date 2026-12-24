@@ -210,12 +210,12 @@ Run these commands from the Git checkout with Git LFS artwork installed. Nix sup
 - `nix run .#automation` checks the lockfile, Ruff formatting and lint, public docstrings, strict mypy and pytest. Both line coverage and the combined line and branch score must reach 90%.
 - `nix run .#properties` uses Hypothesis to generate inventory and party edits, pool and divide gold, and repeat saves and reloads. Each example drives the native test executable with disposable saves. To repeat a run after building, use `nix develop -c uv run --frozen pytest -m properties --hypothesis-seed=817294`. Keep the smallest failing example as a regression test.
 - `nix run .#architecture` runs the five OO Ratchet regression checks and writes their reports plus `goal.json` under `build/automation/`. Both CI workflows run this check, directly or through `quality`.
-- `nix run .#goal` lists every gap against the six zero-gap targets. The goal report enforces layer boundaries and advises on the other targets. The five regression checks remain independent. Both commands compare against the merge base with `origin/integration/alpha-3` by default. Fetch full history and pass `-- <base-ref>` to select another comparison.
+- `nix run .#goal` lists every gap against the six zero-gap targets. The goal report enforces layer boundaries and advises on the other targets. The five regression checks remain independent. Both commands compare against the merge base with `origin/integration/alpha-4` by default. Fetch full history and pass `-- <base-ref>` to select another comparison.
 - `nix run .#test` builds and runs all 19 native CTest groups. Use `unit`, `component`, `integration`, `menu`, `saves`, `chests` or `rewards` for a subset. Keep game rules and native tests in C++.
 - `nix run .#verify` adds library checks, clang-tidy and an isolated smoke test. On macOS the smoke test stops at the main menu. `nix run .#quality` checks changed C++ lines and Python architecture.
 - On Linux, `nix run .#visual` plays through town, restart, the maze, chests and reference screens on private Xvfb. It checks 13 regions against `automation/gameplay/visual/`. Inspect differences under `build/nix/visual/` before changing any reference.
 - `nix run .#verify-all` runs Python checks, verification, native coverage with gameplay, image comparisons, sanitizers and stress. Native minimums are 65% lines, 53% branches and 74% functions. Reports go in `build/nix/coverage/reports/`.
-- `nix run .#changed-coverage -- origin/integration/alpha-3` runs the Python and native coverage suites on a clean Linux checkout. It compares the committed changes with the merge base. Read `build/automation/changed.md` for missed lines and `changed.json` for counts and commit IDs. Only executable lines reported by GCC or coverage.py count. A diff without measured lines has no percentage.
+- `nix run .#changed-coverage -- origin/integration/alpha-4` runs the Python and native coverage suites on a clean Linux checkout. It compares the committed changes with the merge base. Read `build/automation/changed.md` for missed lines and `changed.json` for counts and commit IDs. Only executable lines reported by GCC or coverage.py count. A diff without measured lines has no percentage.
 
 ### Start a scenario
 
@@ -329,7 +329,7 @@ After a mismatch, open the evidence directory printed with the exception. `failu
 
 ### Before submitting changes upstream
 
-Develop from `origin/integration/alpha-3`. Open the fork PR against `branch-integration-alpha-3`, the Git branch matching Sonar’s long-lived Alpha 3 history. Both branches must point to the same commit before review. After merging, fast-forward `integration/alpha-3` to the reviewed merge commit and verify its Sonar scan before reviewing the next change. Keep `master` on Alpha 2.
+Develop from `origin/integration/alpha-4`. Open the fork PR against `branch-integration-alpha-4`, the Git branch matching Sonar’s long-lived Alpha 4 history. Both branches must point to the same commit before review. After merging, fast-forward `integration/alpha-4` to the reviewed merge commit and verify its Sonar scan before reviewing the next change. Keep `master` on Alpha 2. For Alpha 3 maintenance use the corresponding `integration/alpha-3` and `branch-integration-alpha-3` pair.
 
 The Linux job publishes changed-line coverage in its summary and uploads both coverage reports. GitHub Actions authenticates to the US SonarQube Cloud project with a short-lived identity. Keep secretless analysis enabled and automatic analysis disabled on this project.
 
