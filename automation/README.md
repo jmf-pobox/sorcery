@@ -58,7 +58,12 @@ Look at the symbol just before each image name. For example:
 2f2a6a68a1 * gfx/backgrounds.tga
 ```
 
-The `*` means the background image is ready. If you see `-` instead, the file still contains instructions for finding the image. Repeat the two LFS commands above, then check the list again. If the download reports an error, resolve it before building.
+The `*` means the background image is ready. If you see `-` instead, the game still needs the image. Repeat the two LFS commands above, then check the list again.
+
+- If the connection timed out, reconnect and rerun `nix develop -c git lfs pull`.
+- If GitHub says the repository has exceeded its LFS quota, tell the repository owner. Retrying won’t help until downloads are available again.
+
+Wait until every image has a `*` before building.
 
 `nix develop -c git lfs fsck` checks the downloaded data for corruption. It can pass even when the game folder still contains placeholders.
 
