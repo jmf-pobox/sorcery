@@ -31,7 +31,7 @@ ADOPTION = "dca67aabe9130039b12b38e29e8a365569aec228"
 
 def base_ref(args: tuple[str, ...]) -> str:
     """Resolve the requested Git revision to its common ancestor with HEAD."""
-    ref = args[0] if args else "origin/integration/alpha-3"
+    ref = args[0] if args else "origin/integration/alpha-4"
     commit = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
     return git("merge-base", commit, "HEAD")
 

@@ -201,7 +201,7 @@ def test_sync_checks_python_against_fork(
     git("commit", "--allow-empty", "-qm", "shared history")
     shared = git("rev-parse", "HEAD")
     git("branch", "dave")
-    integration = "refs/remotes/origin/integration/alpha-3"
+    integration = "refs/remotes/origin/integration/alpha-4"
     git("update-ref", integration, shared)
     baseline = Path(".punt-labs/oo-ratchet/oo-baseline.json")
     baseline.parent.mkdir(parents=True)
