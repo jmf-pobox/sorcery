@@ -1,16 +1,71 @@
 # Start Anywhere
 
-[Alpha 3 feature inventory: playable checks and gaps](gameplay/ALPHA3.md)
+**Start Sorcery one move before a bug.** Play the move yourself, then run the same situation as a regression test. Both routes use the real game and a disposable party.
 
-**[Tutorial: write and diagnose a gameplay test](TUTORIAL.md)** · [Scenario library](../scenarios/) · [Directory guide](#where-to-work)
+[Ubuntu setup](#build-on-ubuntu) · [First gameplay test](TUTORIAL.md) · [Scenarios](../scenarios/) · [Combat](#start-one-input-before-combat) · [Coverage and limits](#what-this-checks) · [Directory guide](#where-to-work)
+
+## One step, two healing rings
+
+Gareth starts on dungeon level seven with 10 HP. He carries two unequipped Rings of Healing, each worth one HP. On a healing turn, the game used to count only one ring. Gareth reached **11 HP**. After the [inventory correction](https://github.com/jmf-pobox/sorcery/pull/96), he reaches **12 HP**.
+
+Here’s the check for Gareth. The [full regression](gameplay/test_turn_effects.py) inspects all six heroes after the same step. The [scenario](../scenarios/ring-stacking.json) puts the rings in their packs. The seed makes the first step a healing turn.
+
+```python
+from sorcery_test.dsl import start
+
+with start("ring-stacking", seed=1) as game:
+    game.walk_forward()
+    game.expect_position(11, 7)
+    game.inspect_member(1)
+    game.expect_member("Gareth", hp=12)
+    game.close_inspection()
+```
+
+## Build on Ubuntu
+
+Use a Linux x86-64 checkout of this fork’s `integration/alpha-4` branch. The stock game lacks the scenario launcher. Install Git and Nix with `nix-command` and `flakes` enabled. The Nix environment supplies Git LFS, GCC, Python, uv and Xvfb. Allow network access for the first build. For interactive play, use a graphical session with OpenGL.
+
+```sh
+git clone --branch integration/alpha-4 https://github.com/jmf-pobox/sorcery.git sorcery-start
+cd sorcery-start
+nice -n 10 nix develop -c git lfs pull
+nice -n 10 nix develop -c git lfs fsck
+nice -n 10 nix run .#build
+```
+
+Run the remaining commands from that checkout’s root. If you already have a recording you want to keep, preserve its matching `build/nix/dist` before rebuilding.
+
+### Play it yourself
+
+```sh
+SORCERY_TEST_SEED=1 nice -n 10 nix run .#scenario -- ring-stacking
+```
+
+Press **Up once**, then click Gareth in the first party slot. His HP should read **12**. Press Escape and inspect Pip in the third slot. His two healing rings and one Ring of Death leave him at **9 HP**. Exit with Ctrl-C in the terminal. Run the command again to start over.
+
+### Run it privately
+
+```sh
+nice -n 10 nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_turn_effects.py::test_carried_rings_stack
+```
+
+Expect `1 passed`. The test sends input to its own virtual display. The six expected HP values in party order are **12, 4, 9, 8, 6, 7**. A failed expectation identifies the action, expected and observed values, and a folder under `build/nix/actions/` with the screenshot and resolved starting state.
+
+## What this checks
+
+This example verifies carried items on one eligible turn. Sorcery shares that turn’s roll across the party. The [Alpha 3 inventory](gameplay/ALPHA3.md) lists representative checks and gaps at the starting point for Alpha 4. Combat entry is reproducible; the initial Alpha 4 build still has placeholder rounds. Controller input and a complete victory playthrough need separate verification.
+
+JSON describes a fresh start. F6 saves a settled exploration turn for the matching game executable. Rebuilds can invalidate binary checkpoints. Keep recordings with their matching build; use the JSON to create a new recording after a change. Ordinary campaign saves stay outside the test session.
+
+## Try another situation
 
 Start with [an injured party](../scenarios/injured-party.json). It changes three heroes in the [base roster](../scenarios/parties/experienced-six.json). [The player test](gameplay/test_player_actions.py) walks into a wall, finds an open path and checks Gareth’s pack in the running game.
 
-Run commands from the repository root. `nix run .#scenario -- injured-party` lets you play this situation yourself. On Linux, run `nix run .#build` followed by `nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py` to automate it.
+Run `nice -n 10 nix run .#scenario -- injured-party` to play it yourself. After building, run `nice -n 10 nix develop -c uv run --frozen pytest -m live -q automation/gameplay/test_player_actions.py` to automate it. The [tutorial](TUTORIAL.md) shows how to change one hero and diagnose a deliberate failure.
 
 ## Start one input before combat
 
-On Linux, build once with `nice -n 10 nix run .#build`. Run this from the repository root:
+After building, run:
 
 ```sh
 nice -n 10 nix develop -c uv run --frozen pytest -q -s -m live automation/gameplay/test_journey.py::test_named_encounter
