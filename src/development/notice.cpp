@@ -30,12 +30,10 @@ auto UI::_draw_notice() -> void {
 
 #ifdef SORCERY_GUI_PROBES
 auto UI::_trace_frame(Enums::Screen screen) -> void {
-	static const bool enabled{std::getenv("SORCERY_TEST_SESSION") != nullptr};
-	if (!enabled)
+	if (static const bool enabled{std::getenv("SORCERY_TEST_SESSION") != nullptr}; !enabled)
 		return;
 	static auto previous = std::pair{Enums::Screen::NONE, false};
-	const auto current = std::pair{screen, popup_manager->active()};
-	if (previous != current) {
+	if (const auto current = std::pair{screen, popup_manager->active()}; previous != current) {
 		std::cerr << "FRAME " << enum_name(screen) << (current.second ? ":dialog" : "") << '\n';
 		previous = current;
 	}

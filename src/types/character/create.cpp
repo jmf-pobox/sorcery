@@ -1183,14 +1183,11 @@ auto Sorcery::CharacterCreate::_reset_start_spells() -> void {
 
 auto Sorcery::CharacterCreate::_learn_spell(Enums::Magic::SpellID spell_id) -> void {
 
-	std::vector<Spell>::iterator it;
-	it = std::find_if(_m_character->_spells.begin(), _m_character->_spells.end(), [&](const auto &item) {
-		return item.id == spell_id;
-	});
-	if (it != _m_character->_spells.end()) {
-		(*it).known = true;
-		_m_character->_spells_known[(*it).id] = true;
-	} // NOLINT(clang-di
+	auto &spells{_m_character->_spells};
+	if (const auto it{std::ranges::find(spells, spell_id, &Spell::id)}; it != spells.end()) {
+		it->known = true;
+		_m_character->_spells_known[spell_id] = true;
+	}
 }
 
 // Set starting spells
