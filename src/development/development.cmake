@@ -7,7 +7,6 @@ target_sources(sorcery_engine PRIVATE src/development/handoff.cpp)
 if(SORCERY_GUI_PROBES)
     set_property(SOURCE src/core/application.cpp src/core/random.cpp src/display/animation.cpp src/display/ui/ui.cpp
         src/development/notice.cpp
-        src/modules/tavern/inspect.cpp
         src/types/monster/encountergenerator.cpp src/engine/engine.cpp src/development/handoff.cpp src/development/checkpoint.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_GUI_PROBES)
 endif()
