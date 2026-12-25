@@ -1,7 +1,7 @@
 #include "core/context.hpp"
-#include "core/random.hpp"
 #include "development/scenarioparty.hpp"
 #include "game/game.hpp"
+#include "random_fixture.hpp"
 #include "test_assert.hpp"
 #include "types/character/create.hpp"
 #include "types/character/magic.hpp"
@@ -24,10 +24,13 @@ namespace {
 	concept CanRefreshParty = requires(T creation) { creation.refresh_derived_abilities(); };
 	template <typename T>
 	concept CanTeachSpell = requires(T magic) { magic.learn_spell(Enums::Magic::SpellID::MILWA); };
+	template <typename T>
+	concept CanSetSeed = requires(T random) { random.seed(1u); };
 
-	// Preparing a test party must not add public controls to ordinary characters.
+	// Test setup must not add public controls to the game.
 	static_assert(!CanRefreshParty<CharacterCreate>);
 	static_assert(!CanTeachSpell<CharacterMagic>);
+	static_assert(!CanSetSeed<Random>);
 
 	auto check_loadout(const Character &hero, const Json::Value &row) -> void {
 		const auto &items{row["inventory"]};
@@ -104,7 +107,7 @@ namespace {
 		auto &ansel{game.characters.at(5)};
 		const auto &rowan{game.characters.at(6)};
 		const auto before{mira.get_current_hp()};
-		ctx.random->seed(3);
+		RandomFixture::seed(*ctx.random, 3);
 		game.pass_turn();
 		require(gareth.get_current_hp() == 3 && mira.get_current_hp() == before && ansel.get_current_hp() == 4,
 				"A turn in place changed HP");
@@ -260,7 +263,7 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	for (const auto seed : {7u, 817294u}) {
 		game.wipe_data();
 		game.reset();
-		ctx.random->seed(seed);
+		RandomFixture::seed(*ctx.random, seed);
 		Dice::_random.seed(seed);
 		prepare_scenario_party(ctx, game, source);
 		check_roster(game, source["party"]);

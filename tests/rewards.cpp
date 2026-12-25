@@ -1,8 +1,8 @@
 #include "core/context.hpp"
-#include "core/random.hpp"
 #include "core/resources.hpp"
 #include "game/game.hpp"
 #include "game/rewardgenerator.hpp"
+#include "random_fixture.hpp"
 #include "resources/rewardstore.hpp"
 #include "test_assert.hpp"
 #include "types/state.hpp"
@@ -37,7 +37,7 @@ namespace {
 		const RewardStore store{file};
 		RewardGenerator generator{*ctx.random, store};
 		for (unsigned seed = 0; seed < 100; ++seed) {
-			ctx.random->seed(seed);
+			RandomFixture::seed(*ctx.random, seed);
 			const auto result = generator.generate(0, 3);
 			require(result.gold == 210, "Dice modifier or gold multiplier applied incorrectly");
 			require(result.items == std::vector{LONG_SWORD}, "Guaranteed or impossible drop violated");
@@ -50,9 +50,9 @@ namespace {
 
 		RewardGenerator actual{*ctx.random, *ctx.resources->rewards};
 		for (const auto &definition : ctx.resources->rewards->get_all_types()) {
-			ctx.random->seed(123);
+			RandomFixture::seed(*ctx.random, 123);
 			const auto first = actual.generate(definition.get_id());
-			ctx.random->seed(123);
+			RandomFixture::seed(*ctx.random, 123);
 			const auto second = actual.generate(definition.get_id(), 2);
 			require(first.items == second.items && first.gold * 2 == second.gold, "Reward replay diverged");
 			require(first.items.size() <= definition.get_item_rolls().size(), "Extra item roll");
@@ -109,10 +109,10 @@ auto check_rewards(Context &ctx, Game &game, const std::filesystem::path &root) 
 	game.state->set_party({id, party[1]});
 	// Choose a seed that starts at the full pack on either standard library.
 	for (unsigned seed = 0; seed < 100; ++seed) {
-		ctx.random->seed(seed);
+		RandomFixture::seed(*ctx.random, seed);
 		if (ctx.random->get(0, 1) != 0)
 			continue;
-		ctx.random->seed(seed);
+		RandomFixture::seed(*ctx.random, seed);
 		const auto full = game.award_reward({.items = {LONG_SWORD}});
 		require(full.items_lost == reward.items && full.items_awarded.empty(), "Full pack incorrectly retried");
 		require(game.characters.at(party[1]).inventory.is_empty(), "Item leaked to another member");
