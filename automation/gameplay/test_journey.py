@@ -170,6 +170,11 @@ def _player(
     evidence.mkdir()
     state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
     reports = Observations(evidence, "manual", state["seed"])
+    shutil.copyfile(folder / "resolved.json", evidence / "resolved.json")
+    reports.reproduction = (
+        "nix develop -c uv run --frozen python -m sorcery_test.adapters.journey "
+        + shlex.join([str(folder), *args])
+    )
     with private_display(evidence) as env, reports.log.open("wb") as log:
         child = subprocess.Popen(
             [sys.executable, "-m", "sorcery_test.adapters.journey", str(folder), *args],

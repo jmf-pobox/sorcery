@@ -57,6 +57,8 @@ def _wait_for(game: GameProcess, controls: Controls, label: str, crop: str) -> N
         if actual == expected:
             return
         game.pause(0.1)
+    controls.reports.failure(name, reference.name, "timed out")
+    controls.capture("failure")
     raise JourneyError(
         f"Missing {name} on combat screen; see {controls.reports.directory}"
     )

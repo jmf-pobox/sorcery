@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -50,3 +51,6 @@ def test_missing_menu_stops_input(tmp_path: Path) -> None:
     ):
         CombatChoice.RUN.play(game, controls)
     controls.key.assert_not_called()
+    failure = json.loads((tmp_path / "failure.json").read_text())
+    assert failure["field"] == "combat-actions"
+    assert failure["seed"] == 12345
