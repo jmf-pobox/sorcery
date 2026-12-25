@@ -3,12 +3,13 @@
 #include "core/controller/inputmode.hpp"
 #include "core/controller/menuhandler.hpp"
 #include "core/help.hpp"
-#include "core/random.hpp"
 #include "core/resources.hpp"
+#include "development/scenarioparty.hpp"
 #include "game/cheat.hpp"
 #include "game/game.hpp"
 #include "game/spellcasting.hpp"
 #include "magic/enum.hpp"
+#include "random_fixture.hpp"
 #include "resources/itemstore.hpp"
 #include "test_assert.hpp"
 #include "types/state.hpp"
@@ -75,8 +76,8 @@ namespace {
 		for (const auto spell : {DIOS, DIAL, DIALMA}) {
 			const auto dice{spell == DIOS ? 1 : (spell == DIAL ? 2 : 3)};
 			for (auto seed{0u}; seed < 8; ++seed) {
-				ctx.random->seed(seed);
-				reference.seed(seed);
+				RandomFixture::seed(*ctx.random, seed);
+				RandomFixture::seed(reference, seed);
 				auto expected{1};
 				for (auto roll{0}; roll < dice; ++roll)
 					expected += static_cast<int>(reference.get(Enums::System::Random::D8));
@@ -158,7 +159,7 @@ namespace {
 		controller.set_character(Enums::CharacterSlot::INSPECT, priest);
 		auto &caster = game.characters.at(priest);
 		auto magic = caster.magic();
-		magic.learn_spell(MILWA);
+		ScenarioCharacter::teach(caster, MILWA);
 		magic.replenish_spells();
 		const auto before = magic.priest_current_spellpoints().at(1);
 		const auto light = game.state->get_lit_turns();

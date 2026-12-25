@@ -1,12 +1,12 @@
-# Keep the definitions local to the source files that call development code.
+# All users of UI must see the same class layout, including the native tests.
+add_compile_definitions(SORCERY_DEVELOPMENT)
+target_sources(sorcery_display PRIVATE src/development/notice.cpp)
 target_sources(sorcery_core PRIVATE src/development/expedition.cpp src/development/checkpoint.cpp
     src/development/scenarioparty.cpp src/development/scenarioloadout.cpp)
 target_sources(sorcery_engine PRIVATE src/development/handoff.cpp)
-set_property(SOURCE src/sorcery.cpp src/core/application.cpp src/core/module.cpp src/engine/engine.cpp
-    APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_DEVELOPMENT)
 if(SORCERY_GUI_PROBES)
     set_property(SOURCE src/core/application.cpp src/core/random.cpp src/display/animation.cpp src/display/ui/ui.cpp
-        src/modules/tavern/inspect.cpp
+        src/development/notice.cpp
         src/types/monster/encountergenerator.cpp src/engine/engine.cpp src/development/handoff.cpp src/development/checkpoint.cpp
         APPEND PROPERTY COMPILE_DEFINITIONS SORCERY_GUI_PROBES)
 endif()

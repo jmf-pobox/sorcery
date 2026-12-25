@@ -1,6 +1,7 @@
 #include "development/scenarioloadout.hpp"
 #include "core/context.hpp"
 #include "core/resources.hpp"
+#include "development/scenarioparty.hpp"
 #include "magic/enum.hpp"
 #include "resources/itemstore.hpp"
 #include "resources/spellstore.hpp"
@@ -47,7 +48,8 @@ namespace {
 		}
 	}
 
-	auto learn(const SpellStore &catalog, CharacterMagic &magic, const Json::Value &names) -> void {
+	auto learn(const SpellStore &catalog, Character &hero, const Json::Value &names) -> void {
+		auto magic{hero.magic()};
 		if (!names.isArray())
 			throw std::invalid_argument{"Expected known_spells array"};
 		std::set<SpellID> selected;
@@ -63,7 +65,7 @@ namespace {
 		}
 		for (const auto &spell : magic.get_spells()) {
 			if (selected.contains(spell.id))
-				magic.learn_spell(spell.id);
+				ScenarioCharacter::teach(hero, spell.id);
 			else if (spell.known)
 				magic.forget_spell(spell.id);
 		}
@@ -90,7 +92,7 @@ namespace {
 auto prepare_scenario_loadout(const Context &ctx, Character &hero, const Json::Value &row) -> void {
 	add_gear(*ctx.resources->items, hero, row["inventory"]);
 	auto magic{hero.magic()};
-	learn(*ctx.resources->spells, magic, row["known_spells"]);
+	learn(*ctx.resources->spells, hero, row["known_spells"]);
 	spend(magic, SpellType::ARCANE, row["arcane"]);
 	spend(magic, SpellType::DIVINE, row["divine"]);
 }

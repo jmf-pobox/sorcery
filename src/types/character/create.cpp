@@ -654,20 +654,6 @@ auto Sorcery::CharacterCreate::_generate_start_info() -> void {
 	_m_character->_abilities[NEXT_LEVEL_XP] = _get_xp_for_level(_m_character->_abilities[CURRENT_LEVEL]);
 }
 
-auto Sorcery::CharacterCreate::refresh_derived_abilities() -> void {
-	// Use the same calculation as a class change to keep HP, regeneration and poison.
-	// The character is already equipped and may have additional spell slots.
-	using enum Enums::Character::Ability;
-	auto &abilities{_m_character->_abilities};
-	const auto armour{abilities.at(CURRENT_ARMOUR_CLASS)};
-	const auto mage{abilities.at(BONUS_MAGE_SPELLS)};
-	const auto priest{abilities.at(BONUS_PRIEST_SPELLS)};
-	_generate_secondary_abil(false, true, false);
-	abilities[CURRENT_ARMOUR_CLASS] = armour;
-	abilities[BONUS_MAGE_SPELLS] = mage;
-	abilities[BONUS_PRIEST_SPELLS] = priest;
-}
-
 auto Sorcery::CharacterCreate::_generate_secondary_abil(bool initial, bool change_class, bool legate) -> void {
 
 	// Formulae used are from here
@@ -1196,7 +1182,12 @@ auto Sorcery::CharacterCreate::_reset_start_spells() -> void {
 }
 
 auto Sorcery::CharacterCreate::_learn_spell(Enums::Magic::SpellID spell_id) -> void {
-	_m_character->magic().learn_spell(spell_id);
+
+	auto &spells{_m_character->_spells};
+	if (const auto it{std::ranges::find(spells, spell_id, &Spell::id)}; it != spells.end()) {
+		it->known = true;
+		_m_character->_spells_known[spell_id] = true;
+	}
 }
 
 // Set starting spells

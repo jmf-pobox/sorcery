@@ -21,9 +21,6 @@
 // the resulting work.
 
 #include "modules/tavern/inspect.hpp"
-#ifdef SORCERY_GUI_PROBES
-#include "development/handoff.hpp"
-#endif
 #include "backends/imgui_impl_sdl2.h"		// for SDL_Event
 #include "core/context.hpp"					// for Context
 #include "core/controller/controller.hpp"	// for Controller
@@ -67,9 +64,6 @@ auto Sorcery::Inspect::start(const int mode, const int start_char) -> int {
 	_ctx.controller->set_character(Enums::CharacterSlot::INSPECT, selected >= 0 ? selected : start_char);
 
 	show_immediately();
-#ifdef SORCERY_GUI_PROBES
-	int reported{-1};
-#endif
 
 	// Main loop
 	while (true) {
@@ -117,14 +111,6 @@ auto Sorcery::Inspect::start(const int mode, const int start_char) -> int {
 		}
 
 		_ctx.ui->display_screen(Enums::Screen::INSPECT, mode);
-#ifdef SORCERY_GUI_PROBES
-		// Observe the member the game actually presented, including changes via the arrows.
-		const auto current{_ctx.controller->get_character(Enums::CharacterSlot::INSPECT)};
-		if (current >= 0 && current != reported) {
-			Handoff::inspected(*_ctx.game, static_cast<unsigned int>(current));
-			reported = current;
-		}
-#endif
 		_ctx.tick();
 
 		if (const auto result{_ctx.ui->popup_manager->consume_result("dialog_malor")}) {

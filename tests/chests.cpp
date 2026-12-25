@@ -1,8 +1,8 @@
 #include "core/context.hpp"
 #include "core/controller/controller.hpp"
-#include "core/random.hpp"
 #include "engine/chest.hpp"
 #include "game/game.hpp"
+#include "random_fixture.hpp"
 #include "test_assert.hpp"
 #include "types/state.hpp"
 #include <algorithm>
@@ -69,7 +69,7 @@ struct ChestFixture {
 			bool triggered = false, missed = false;
 			for (unsigned seed = 0; seed < 100 && !(triggered && missed); ++seed) {
 				reset(Trap::POISON_NEEDLE);
-				ctx.random->seed(seed);
+				RandomFixture::seed(*ctx.random, seed);
 				chest._inspect(1);
 				triggered |= hero.is_poisoned() && chest._state.state == Stage::DONE;
 				missed |= !hero.is_poisoned() && chest._state.state == Stage::MENU && !chest._state.result.empty();
@@ -113,7 +113,7 @@ struct ChestFixture {
 			bool retry = false, triggered = false;
 			for (unsigned seed = 0; seed < 100 && !(retry && triggered); ++seed) {
 				reset(Trap::STUNNER);
-				ctx.random->seed(seed);
+				RandomFixture::seed(*ctx.random, seed);
 				chest._disarm(6, Trap::STUNNER);
 				retry |= chest._state.state == Stage::MENU && !chest.take_reward();
 				triggered |= chest._state.state == Stage::DONE && fighter.get_status() == Status::HELD;
@@ -172,7 +172,7 @@ struct ChestFixture {
 		}
 
 		auto masks() -> void {
-			ctx.random->seed(84);
+			RandomFixture::seed(*ctx.random, 84);
 			require(chest._select_trap(0) == Trap::NONE && chest._select_trap(1) == Trap::NONE,
 					"Empty mask selected a trap");
 			std::set<Trap> seen;
