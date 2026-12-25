@@ -18,6 +18,22 @@
 #include <vector>
 
 namespace Sorcery {
+auto ScenarioCharacter::refresh(Character &hero) -> void {
+	// Recalculate attribute bonuses without resetting equipment or extra spell slots.
+	using enum Enums::Character::Ability;
+	const auto armour{hero.abilities().at(CURRENT_ARMOUR_CLASS)};
+	const auto mage{hero.abilities().at(BONUS_MAGE_SPELLS)};
+	const auto priest{hero.abilities().at(BONUS_PRIEST_SPELLS)};
+	hero.create()._generate_secondary_abil(false, true, false);
+	hero[CURRENT_ARMOUR_CLASS] = armour;
+	hero[BONUS_MAGE_SPELLS] = mage;
+	hero[BONUS_PRIEST_SPELLS] = priest;
+}
+
+auto ScenarioCharacter::teach(Character &hero, Enums::Magic::SpellID spell) -> void {
+	hero.create()._learn_spell(spell);
+}
+
 namespace {
 	using namespace Enums::Character;
 	constexpr unsigned int party_size{6};
@@ -70,7 +86,7 @@ namespace {
 		}
 		// Level advancement rolls changes to these values. The fixture describes the final hero.
 		set_attributes(hero, row["attributes"]);
-		creation.refresh_derived_abilities();
+		ScenarioCharacter::refresh(hero);
 		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
 		hero[Ability::MAX_HP] = maximum;
 		const auto status{choice(row, "status", Status::LOST)};

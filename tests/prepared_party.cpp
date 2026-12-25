@@ -20,6 +20,15 @@
 
 namespace Sorcery::Test {
 namespace {
+	template <typename T>
+	concept CanRefreshParty = requires(T creation) { creation.refresh_derived_abilities(); };
+	template <typename T>
+	concept CanTeachSpell = requires(T magic) { magic.learn_spell(Enums::Magic::SpellID::MILWA); };
+
+	// Preparing a test party must not add public controls to ordinary characters.
+	static_assert(!CanRefreshParty<CharacterCreate>);
+	static_assert(!CanTeachSpell<CharacterMagic>);
+
 	auto check_loadout(const Character &hero, const Json::Value &row) -> void {
 		const auto &items{row["inventory"]};
 		require(hero.inventory.size() == items.size(), "Wrong inventory size");
@@ -133,10 +142,10 @@ namespace {
 		copy[CURRENT_ARMOUR_CLASS] = 4;
 		const auto before{copy.abilities()};
 		copy.attributes()[Enums::Character::Attribute::STRENGTH] = 18;
-		copy.create().refresh_derived_abilities();
+		ScenarioCharacter::refresh(copy);
 		require(copy[ATTACK_MODIFIER] == 3, "Strength 18 must grant +3");
 		copy.attributes()[Enums::Character::Attribute::STRENGTH] = 17;
-		copy.create().refresh_derived_abilities();
+		ScenarioCharacter::refresh(copy);
 		require(copy.abilities() == before, "Recalculating bonuses changed unrelated abilities");
 		require(copy.magic().mage_current_spellpoints() == hero.magic().mage_current_spellpoints() &&
 					copy.magic().priest_current_spellpoints() == hero.magic().priest_current_spellpoints(),

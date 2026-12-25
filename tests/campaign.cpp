@@ -5,6 +5,7 @@
 #include "core/help.hpp"
 #include "core/random.hpp"
 #include "core/resources.hpp"
+#include "development/scenarioparty.hpp"
 #include "game/cheat.hpp"
 #include "game/game.hpp"
 #include "game/spellcasting.hpp"
@@ -158,7 +159,7 @@ namespace {
 		controller.set_character(Enums::CharacterSlot::INSPECT, priest);
 		auto &caster = game.characters.at(priest);
 		auto magic = caster.magic();
-		magic.learn_spell(MILWA);
+		ScenarioCharacter::teach(caster, MILWA);
 		magic.replenish_spells();
 		const auto before = magic.priest_current_spellpoints().at(1);
 		const auto light = game.state->get_lit_turns();
