@@ -66,6 +66,7 @@ class CampSpells:
     _game: GameProcess
     _names: tuple[str, ...]
     _known: tuple[str, ...] = field(default=(), init=False)
+    _target_requested: bool = field(default=False, init=False)
 
     def _slot(self, name: str) -> int:
         if self._names.count(name) != 1:
@@ -97,6 +98,7 @@ class CampSpells:
         label = _pixels(reference, "148x15+0+0")
         panel = self._panel("spells", "148x280+255+150")
         self._controls.click(spell, 510, _row(panel, label))
+        self._target_requested = spell in {"DIOS", "DIAL", "DIALMA", "DIALKO"}
 
     def _target_visible(self) -> bool:
         title = _pixels(_VISUAL / "camp-target.png", "270x17+0+0")
@@ -126,9 +128,11 @@ class CampSpells:
 
     def close(self) -> None:
         """Leave the spell list, cancelling a pending patient choice first."""
-        if self._target_visible():
-            self._cancel_patient()
-        self._return_to_maze()
+        if self._target_requested:
+            self.cancel_target()
+        else:
+            self._controls.screen("INSPECT:dialog")
+            self._return_to_maze()
 
     def cancel_target(self) -> None:
         """Use the target menu's Return item so the game clears its pending cast."""
@@ -144,6 +148,7 @@ class CampSpells:
         self._controls.key("close_spells", "Escape")
         self._controls.screen("ENGINE")
         self._known = ()
+        self._target_requested = False
 
     def observe(self) -> dict[str, Any]:
         """Capture the party and active effects on the settled exploration turn."""

@@ -53,6 +53,12 @@ def test_named_controls(tmp_path: Path) -> None:
     with patch("sorcery_test.adapters.camp.run", return_value=b"\xff" * 200):
         camp.target("Mira")
     controls.click.assert_called_with("target Mira", 510, 281)
+    with (
+        patch("sorcery_test.adapters.camp.run", side_effect=[b"title", b"other"]),
+        pytest.raises(AssertionError, match="patient prompt"),
+    ):
+        camp.close()
+    controls.key.assert_not_called()
     with patch("sorcery_test.adapters.camp.run", return_value=b"title"):
         camp.close()
     controls.click.assert_called_with("cancel_target", 510, 385)
