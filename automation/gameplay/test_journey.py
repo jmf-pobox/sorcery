@@ -85,7 +85,7 @@ def test_named_encounter(name: str, tmp_path: Path) -> None:
         echo(f"{field}: {encounter.get(field, 'unavailable')}")
     echo(f"{name}: seed {seed}, build {state['revision']}, press {key}")
     echo(
-        "nice -n 10 nix develop -c uv run --frozen python -m "
+        "nix develop -c uv run --frozen python -m "
         f"sorcery_test.adapters.journey {shlex.quote(str(folder))}"
     )
 
