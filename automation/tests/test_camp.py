@@ -27,8 +27,9 @@ def test_named_controls(tmp_path: Path) -> None:
     controls = Mock(spec=Controls, reports=Observations(tmp_path, "camp", 42))
     controls.inspect.return_value = {"name": "Clara", "known_spells": ["DIOS"]}
     game = Mock(spec=GameProcess)
+    small_party = CampSpells(controls, game, ("Gareth",))
     with pytest.raises(ValueError, match="six-member"):
-        CampSpells(controls, game, ("Gareth",)).open("Gareth")
+        small_party.open("Gareth")
     camp = CampSpells(
         controls, game, ("Gareth", "Mira", "Clara", "Pip", "Ansel", "Rowan")
     )
