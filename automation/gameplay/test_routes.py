@@ -72,6 +72,12 @@ def _step(name: str, c: Controls, game: GameProcess) -> None:
         c.capture("automap")
         c.key("close_map", "Escape")
         c.screen("ENGINE")
+        c.key("show_controls", "F1")
+        game.pause(0.5)
+        c.capture("maze-help")
+        (c.reports.directory / "visual").mkdir()
+        region(c.reports.directory, "maze-help", "258x20+394+399")
+        c.key("hide_controls", "F1")
 
 
 @pytest.mark.parametrize(
