@@ -4,6 +4,16 @@
 
 [Ubuntu setup](#build-on-ubuntu) · [First gameplay test](TUTORIAL.md) · [Scenarios](../scenarios/) · [Combat](#start-one-input-before-combat) · [Coverage and limits](#what-this-checks) · [Directory guide](#where-to-work)
 
+## Why test through the game?
+
+A unit test can check that selling a sword removes it from a hero’s pack and pays the right amount of gold. Our [town test](gameplay/test_town.py) went a step further. After Gareth sold his last item, the test reloaded the game and opened his character sheet. The sale was correct. Sorcery’s debug build crashed trying to draw the empty pack.
+
+In a deep game, the hardest part of reproducing a bug is often getting back to the turn that exposed it. You need the right party, on the right square, with the same equipment, injuries and spell points. A different random roll can change what happens next.
+
+Start Anywhere lets you describe those conditions once and use them for both manual play and automated tests. A scenario sets up the party and location. A seed makes the random rolls repeatable. To isolate the crash, we [started Gareth with an empty pack](gameplay/test_player_actions.py#L44-L54) and opened his character sheet. We kept that short test alongside the full town visit so we can check both the defect and the path a player took to reach it.
+
+The Python tests use a small **domain-specific language (DSL)** built from player actions and expected outcomes. In the example below, a developer can read `game.walk_forward()` and `game.expect_member("Gareth", hp=12)` and judge whether the rule is right. A coding agent can vary one condition, rerun the test and report the first unexpected result. The framework handles the keystrokes, clicks and waits for each screen.
+
 ## One step, two healing rings
 
 Gareth starts on dungeon level seven with 10 hit points (HP). He carries two unequipped Rings of Healing, each worth one HP. On a healing turn, the game used to count only one ring. Gareth reached **11 HP**. After the [inventory correction](https://github.com/jmf-pobox/sorcery/pull/96), he reaches **12 HP**.
