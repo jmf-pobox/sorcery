@@ -214,6 +214,8 @@ auto Sorcery::Engine::start(const int mode) -> int {
 				if (result == ABORT_GAME)
 					return _abort();
 
+				// The map has closed. Save the next turn as exploration again.
+				_ctx.controller->go_to(Enums::Screen::ENGINE);
 				fade_in(
 					[this] {
 						_ctx.ui->display_engine();
