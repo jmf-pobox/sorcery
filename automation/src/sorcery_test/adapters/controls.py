@@ -92,18 +92,15 @@ class Controls:
         self.reports.expect("action", expected, actual["action"])
         return actual
 
-    def inspect(self, slot: int) -> dict[str, Any]:
-        """Click a numbered row in the standard 1028 by 600 party panel."""
-        if type(slot) is not int or not 1 <= slot <= 6:
-            raise ValueError("Expected party slot 1 through 6")
-        y = str(470 + (slot - 1) * 17)
-        offset = self.reports.begin(f"inspect_member({slot})", "click", "340", y)
+    def click(self, action: str, x: int, y: int) -> int:
+        """Click inside the verified game window and return the report offset."""
+        offset = self.reports.begin(action, "click", str(x), str(y))
         self._send(
             "mousemove",
             "--window",
             self._window,
-            "340",
-            y,
+            str(x),
+            str(y),
             "sleep",
             "0.2",
             "click",
@@ -112,6 +109,13 @@ class Controls:
             "0",
             "0",
         )
+        return offset
+
+    def inspect(self, slot: int) -> dict[str, Any]:
+        """Click a numbered row in the standard 1028 by 600 party panel."""
+        if type(slot) is not int or not 1 <= slot <= 6:
+            raise ValueError("Expected party slot 1 through 6")
+        offset = self.click(f"inspect_member({slot})", 340, 470 + (slot - 1) * 17)
         self.screen("INSPECT")
         result = self.reports.read(self._game, "INSPECTION", offset)
         self.reports.expect("slot", slot, result["slot"])

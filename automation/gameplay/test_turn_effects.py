@@ -1,18 +1,25 @@
 """Observe exploration effects through the party panel on private Xvfb."""
 
+from __future__ import annotations
+
 import os
+import subprocess
 import sys
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from copy import deepcopy
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from sorcery_test.adapters.camp import CampSpells
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import launch
+from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.scenario import ScenarioSession
-from sorcery_test.adapters.tools import run
+from sorcery_test.domain.session import JourneyError
 from sorcery_test.dsl import Scenario, load_scenario, start
 
 pytestmark = [
@@ -75,82 +82,81 @@ def test_field_spell(tmp_path: Path, status: str, remaining: int) -> None:
         "cast-milwa",
         characters={"Clara": {"status": status, "hp": 0 if status == "DEAD" else 42}},
     )
-    with _cast(tmp_path, scenario, 12345, status, "MILWA") as controls:
-        _close(controls)
-        assert controls.inspect(4)["divine"][0] == remaining
+    with _camp(tmp_path, scenario, 12345) as (camp, before):
+        assert before["party"][3]["status"] == status
+        assert before["party"][3]["divine"][0] == 6
+        assert before["effects"]["light_turns"] == 32000
+        camp.open("Clara")
+        camp.choose("MILWA")
+        camp.close()
+        after = camp.observe()
+        expected = deepcopy(before)
+        expected["party"][3]["divine"][0] = remaining
+        if status == "OK":
+            assert 16 <= after["effects"]["light_turns"] <= 30
+            expected["effects"]["light_turns"] = after["effects"]["light_turns"]
+        assert after["effects"] == expected["effects"]
+        assert after["party"] == expected["party"]
 
 
 def test_dios_skips_dead_target(tmp_path: Path) -> None:
     scenario = load_scenario("temple-patient")
-    with _cast(tmp_path, scenario, 42, "OK", "DIOS") as controls:
-        controls.key("try_gareth", "Return")
-        controls.screen("INSPECT:dialog")
-        controls.key("next_patient", "Down")
-        controls.key("heal_mira", "Return")
-        _close(controls)
-        gareth = controls.inspect(1)
-        assert gareth["hp"] == 0
-        assert gareth["status"] == "DEAD"
-        _close(controls)
-        assert 2 <= controls.inspect(2)["hp"] <= 9
-        _close(controls)
-        assert controls.inspect(4)["divine"][0] == 5
+    with _camp(tmp_path, scenario, 42) as (camp, before):
+        assert before["party"][0]["status"] == "DEAD"
+        assert before["party"][0]["hp"] == 0
+        assert before["party"][1]["hp"] == 1
+        assert before["party"][3]["divine"][0] == 6
+        camp.open("Clara")
+        camp.choose("DIOS")
+        camp.target("Gareth")
+        camp.target("Mira")
+        camp.close()
+        after = camp.observe()
+        assert 2 <= after["party"][1]["hp"] <= 9
+        expected = deepcopy(before["party"])
+        expected[1]["hp"] = after["party"][1]["hp"]
+        expected[3]["divine"][0] -= 1
+        assert after["party"] == expected
+        assert after["effects"] == before["effects"]
 
 
-def _close(controls: Controls) -> None:
-    controls.key("close_inspection", "Escape")
-    controls.screen("ENGINE")
+def test_cancel_target(tmp_path: Path) -> None:
+    with _camp(tmp_path, load_scenario("temple-patient"), 42) as (camp, before):
+        camp.open("Ansel")
+        camp.choose("DIOS")
+        camp.expect_target_prompt()
+        camp.close()
+        after = camp.observe()
+        assert after["party"] == before["party"]
+        assert after["effects"] == before["effects"]
 
 
 @contextmanager
-def _cast(
-    tmp_path: Path, scenario: Scenario, seed: int, status: str, spell: str
-) -> Iterator[Controls]:
+def _camp(
+    tmp_path: Path, scenario: Scenario, seed: int
+) -> Iterator[tuple[CampSpells, dict[str, Any]]]:
     out = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
     reports = Observations(tmp_path, scenario.name, seed)
     (tmp_path / "resolved.json").write_text(scenario.resolve())
     with ScenarioSession(out, scenario).prepare(automated=True) as prepared:
+        (prepared.root / "checkpoints").mkdir()
         env = prepared.environment | dict(
             SORCERY_HANDOFF="1",
             SORCERY_TEST_SEED=str(seed),
             SORCERY_EXPEDITION=str(prepared.root),
+            SORCERY_CHECKPOINT_BUILD=digest(prepared.root / "sorcery"),
         )
         with launch(
             prepared.root, reports.log, env, "--start-engine", "--go-to"
         ) as child:
-            initial = reports.read(child, "HANDOFF")["party"]
-            if spell == "DIOS":
-                assert initial[0]["hp"] == 0
-                assert initial[1]["hp"] == 1
+            initial = reports.read(child, "HANDOFF")
             controls = Controls.connect(child, env, reports)
-            priest = controls.inspect(4)
-            assert priest["status"] == status
-            assert priest["divine"][0] == 6
-            row = {"DIOS": "250", "MILWA": "271"}[spell]
-            for label, x, y in (("spell", "643", "450"), (spell, "510", row)):
-                reports.begin(label, "click", x, y)
-                run(
-                    [
-                        "xdotool",
-                        "getwindowfocus",
-                        "mousemove",
-                        "--window",
-                        "%1",
-                        x,
-                        y,
-                        "sleep",
-                        "0.3",
-                        "click",
-                        "1",
-                        "mousemove",
-                        "0",
-                        "0",
-                        "sleep",
-                        "0.3",
-                    ],
-                    env=env,
-                    timeout=5,
-                )
-                controls.screen("INSPECT:dialog")
-            yield controls
+            names = tuple(hero["name"] for hero in initial["party"])
+            try:
+                yield CampSpells(controls, child, names), initial
+            except Exception as error:
+                reports.failure("camp", "successful spell action", str(error))
+                with suppress(OSError, subprocess.SubprocessError, JourneyError):
+                    controls.capture("failure")
+                raise
             controls.finish()

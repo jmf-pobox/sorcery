@@ -1,0 +1,116 @@
+"""Select field spells and patients in the private 1028 by 600 game window."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, final
+
+from sorcery_test.adapters.controls import Controls
+from sorcery_test.adapters.process import GameProcess
+from sorcery_test.adapters.tools import run
+
+_VISUAL = Path("automation/gameplay/visual")
+_WIDTH = 148
+_HEIGHT = 15
+
+
+def _row(panel: bytes, label: bytes) -> int:
+    # Disabled spells have dimmer letters. Thresholding changes a few edge pixels.
+    if len(label) != _WIDTH * _HEIGHT:
+        raise ValueError("Invalid spell label dimensions")
+    matches = []
+    for offset in range(0, len(panel) - len(label) + 1, _WIDTH):
+        pixels = panel[offset : offset + len(label)]
+        if sum(a != b for a, b in zip(pixels, label, strict=True)) <= 10:
+            matches.append(150 + offset // _WIDTH + _HEIGHT // 2)
+    if len(matches) != 1:
+        raise ValueError("Expected one unique visible spell label")
+    return matches[0]
+
+
+def _pixels(image: Path, crop: str) -> bytes:
+    return run(
+        [
+            "magick",
+            image,
+            "-crop",
+            crop,
+            "+repage",
+            "-colorspace",
+            "Gray",
+            "-threshold",
+            "45%",
+            "-depth",
+            "8",
+            "gray:-",
+        ],
+        capture=True,
+        timeout=5,
+    )
+
+
+@final
+@dataclass(slots=True)
+class CampSpells:
+    """Use the party order observed at camp and the spell labels on screen."""
+
+    _controls: Controls
+    _game: GameProcess
+    _names: tuple[str, ...]
+    _known: tuple[str, ...] = field(default=(), init=False)
+
+    def _slot(self, name: str) -> int:
+        if self._names.count(name) != 1:
+            raise ValueError(f"Unknown or ambiguous party member: {name}")
+        return self._names.index(name) + 1
+
+    def open(self, caster: str) -> None:
+        """Open the inspected hero's spell list, including disabled entries."""
+        self._controls.screen("ENGINE")
+        hero = self._controls.inspect(self._slot(caster))
+        self._controls.reports.expect("caster", caster, hero["name"])
+        self._known = tuple(hero["known_spells"])
+        self._controls.click("open_spells", 643, 450)
+        self._controls.screen("INSPECT:dialog")
+
+    def _panel(self, name: str, crop: str) -> bytes:
+        self._controls.screen("INSPECT:dialog")
+        self._controls.capture(name)
+        return _pixels(self._controls.reports.directory / f"{name}.png", crop)
+
+    def choose(self, spell: str) -> None:
+        """Click a known spell by its rendered label, regardless of list length."""
+        if spell not in self._known or not spell.isalpha():
+            raise ValueError(f"Expected a known spell: {spell}")
+        reference = _VISUAL / f"camp-{spell}.png"
+        if not reference.is_file():
+            raise ValueError(f"No field spell reference for {spell}")
+        label = _pixels(reference, "148x15+0+0")
+        panel = self._panel("spells", "148x280+255+150")
+        self._controls.click(spell, 510, _row(panel, label))
+
+    def expect_target_prompt(self) -> None:
+        """Distinguish the patient prompt from the spell list on the same screen."""
+        title = _pixels(_VISUAL / "camp-target.png", "270x17+0+0")
+        actual = self._panel("patients", "270x17+389+214")
+        self._controls.reports.expect("patient prompt", True, actual == title)
+
+    def target(self, patient: str) -> None:
+        """Select a patient only while the target prompt is visible."""
+        slot = self._slot(patient)
+        self.expect_target_prompt()
+        self._controls.click(f"target {patient}", 510, 260 + 21 * (slot - 1))
+
+    def close(self) -> None:
+        """Cancel any remaining target selection and return to exploration."""
+        self._controls.screen("INSPECT:dialog")
+        self._controls.key("close_spells", "Escape")
+        self._controls.screen("ENGINE")
+        self._known = ()
+
+    def observe(self) -> dict[str, Any]:
+        """Capture the party and active effects on the settled exploration turn."""
+        self._controls.screen("ENGINE")
+        offset = self._controls.key("observe_camp", "F6")
+        return self._controls.reports.read(self._game, "CAPTURE", offset)
