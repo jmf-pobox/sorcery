@@ -53,7 +53,9 @@ def test_named_controls(tmp_path: Path) -> None:
     with patch("sorcery_test.adapters.camp.run", return_value=b"\xff" * 200):
         camp.target("Mira")
     controls.click.assert_called_with("target Mira", 510, 281)
-    camp.close()
+    with patch("sorcery_test.adapters.camp.run", return_value=b"title"):
+        camp.close()
+    controls.click.assert_called_with("cancel_target", 510, 385)
     controls.key.assert_called_once_with("close_spells", "Escape")
     controls.screen.assert_called_with("ENGINE")
     game.now.return_value = 0

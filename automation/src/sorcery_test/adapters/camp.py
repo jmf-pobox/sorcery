@@ -98,16 +98,15 @@ class CampSpells:
         panel = self._panel("spells", "148x280+255+150")
         self._controls.click(spell, 510, _row(panel, label))
 
-    def expect_target_prompt(self) -> None:
-        """Distinguish the patient prompt from the spell list on the same screen."""
+    def _target_visible(self) -> bool:
         title = _pixels(_VISUAL / "camp-target.png", "270x17+0+0")
         actual = self._panel("patients", "270x17+389+214")
-        self._controls.reports.expect("patient prompt", True, actual == title)
+        return actual == title
 
     def target(self, patient: str) -> None:
         """Select a patient only while the target prompt is visible."""
         slot = self._slot(patient)
-        self.expect_target_prompt()
+        self._controls.reports.expect("patient prompt", True, self._target_visible())
         directory = self._controls.reports.directory
         party = _pixels(
             directory / "camp-party.png",
@@ -126,16 +125,20 @@ class CampSpells:
         self._controls.click(f"target {patient}", 510, 260 + 21 * (slot - 1))
 
     def close(self) -> None:
-        """Leave the spell list and return to exploration."""
-        self._controls.screen("INSPECT:dialog")
+        """Leave the spell list, cancelling a pending patient choice first."""
+        if self._target_visible():
+            self._cancel_patient()
         self._return_to_maze()
 
     def cancel_target(self) -> None:
         """Use the target menu's Return item so the game clears its pending cast."""
-        self.expect_target_prompt()
+        self._controls.reports.expect("patient prompt", True, self._target_visible())
+        self._cancel_patient()
+        self._return_to_maze()
+
+    def _cancel_patient(self) -> None:
         self._controls.click("cancel_target", 510, 385)
         self._controls.screen("INSPECT")
-        self._return_to_maze()
 
     def _return_to_maze(self) -> None:
         self._controls.key("close_spells", "Escape")

@@ -142,7 +142,11 @@ def test_heal_poisoned_patient(tmp_path: Path) -> None:
         after = camp.observe()
         assert 9 <= after["party"][1]["hp"] <= 16
         assert after["party"][1]["poison"] == before["party"][1]["poison"] == 2
-        assert after["party"][4]["divine"][0] == before["party"][4]["divine"][0] - 1
+        expected = deepcopy(before["party"])
+        expected[1]["hp"] = after["party"][1]["hp"]
+        expected[4]["divine"][0] -= 1
+        assert after["party"] == expected
+        assert after["effects"] == before["effects"]
 
 
 @contextmanager
