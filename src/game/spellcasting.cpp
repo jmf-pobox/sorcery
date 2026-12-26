@@ -50,14 +50,9 @@ Sorcery::SpellCasting::~SpellCasting() = default;
 auto Sorcery::SpellCasting::begin(const Magic::CastRequest &request) -> Magic::CastPlan {
 
 	const auto caster_it{_game.characters.find(request.caster_id)};
-	if (caster_it == _game.characters.end()) {
-		DEBUG_LOGF("Rejected spell: unknown caster {}", request.caster_id);
-		return {.request = request, .requirement = Magic::CastRequirement::NONE};
-	}
-
-	const auto field{request.context == Enums::Magic::CastContext::FIELD};
-	if (field && !caster_it->second.magic().status_allows_field_casting()) {
-		DEBUG_LOGF("Rejected field spell: caster {} cannot cast in this condition", request.caster_id);
+	if (const auto field{request.context == Enums::Magic::CastContext::FIELD};
+		caster_it == _game.characters.end() || (field && !caster_it->second.magic().status_allows_field_casting())) {
+		cancel();
 		return {.request = request, .requirement = Magic::CastRequirement::NONE};
 	}
 
@@ -156,6 +151,12 @@ auto Sorcery::SpellCasting::_resolve(Magic::CastRequest request) -> bool {
 
 	auto &caster{caster_it->second};
 
+	// The caster's condition can change while the player chooses a target.
+	if (request.context == Enums::Magic::CastContext::FIELD && !caster.magic().status_allows_field_casting()) {
+		cancel();
+		return false;
+	}
+
 	if (!caster.magic().can_cast(spell.type, static_cast<int>(spell.level)))
 		return false;
 
@@ -176,23 +177,47 @@ auto Sorcery::SpellCasting::_resolve(Magic::CastRequest request) -> bool {
 		return it != _game.characters.end() ? &it->second : nullptr;
 	};
 
+	const auto can_heal = [](const Character &patient) {
+		using enum Enums::Character::Status;
+		const auto status{patient.get_status()};
+		return status != DEAD && status != ASHES && status != LOST;
+	};
+
 	DEBUG_LOGF("Resolving cast: spell={} caster={} context={}", spell.name, request.caster_id,
 			   enum_name(request.context));
 
 	switch (spell.id) {
 
-	case DIOS:
-	case DIAL:
-	case DIALMA: {
+	case DIOS: {
 
 		auto *target{get_target()};
 		if (!target)
 			return false;
+		if (!can_heal(*target))
+			return true;
 
-		// Ordinary healing cannot raise the dead. Leave the target menu open as MADI does.
-		using enum Enums::Character::Status;
-		const auto status{target->get_status()};
-		if (status == DEAD || status == ASHES || status == LOST)
+		if (!spend())
+			return false;
+
+		const auto before{target->get_current_hp()};
+		const auto healing{_ctx.random->get(Enums::System::Random::D8)};
+
+		target->heal(healing);
+
+		const auto healed{target->get_current_hp() - before};
+
+		DEBUG_LOGF("DIOS: caster={} target={} healed={} remaining={}", request.caster_id, *request.target_id, healed,
+				   caster.magic().priest_current_spellpoints().at(spell.level));
+
+		return can_continue();
+	}
+
+	case DIAL: {
+
+		auto *target{get_target()};
+		if (!target)
+			return false;
+		if (!can_heal(*target))
 			return true;
 
 		if (!spend())
@@ -200,16 +225,40 @@ auto Sorcery::SpellCasting::_resolve(Magic::CastRequest request) -> bool {
 
 		const auto before{target->get_current_hp()};
 		auto healing{_ctx.random->get(Enums::System::Random::D8)};
-		if (spell.id != DIOS)
-			healing += _ctx.random->get(Enums::System::Random::D8);
-		if (spell.id == DIALMA)
-			healing += _ctx.random->get(Enums::System::Random::D8);
+		healing += _ctx.random->get(Enums::System::Random::D8);
+
 		target->heal(healing);
 
 		const auto healed{target->get_current_hp() - before};
 
-		DEBUG_LOGF("{}: caster={} target={} healed={} remaining={}", spell.name, request.caster_id, *request.target_id,
-				   healed, caster.magic().priest_current_spellpoints().at(spell.level));
+		DEBUG_LOGF("DIAL: caster={} target={} healed={} remaining={}", request.caster_id, *request.target_id, healed,
+				   caster.magic().priest_current_spellpoints().at(spell.level));
+
+		return can_continue();
+	}
+
+	case DIALMA: {
+
+		auto *target{get_target()};
+		if (!target)
+			return false;
+		if (!can_heal(*target))
+			return true;
+
+		if (!spend())
+			return false;
+
+		const auto before{target->get_current_hp()};
+		auto healing{_ctx.random->get(Enums::System::Random::D8)};
+		healing += _ctx.random->get(Enums::System::Random::D8);
+		healing += _ctx.random->get(Enums::System::Random::D8);
+
+		target->heal(healing);
+
+		const auto healed{target->get_current_hp() - before};
+
+		DEBUG_LOGF("DIALMA: caster={} target={} healed={} remaining={}", request.caster_id, *request.target_id, healed,
+				   caster.magic().priest_current_spellpoints().at(spell.level));
 
 		return can_continue();
 	}
@@ -222,10 +271,8 @@ auto Sorcery::SpellCasting::_resolve(Magic::CastRequest request) -> bool {
 		if (!target)
 			return false;
 
-		const auto status{target->get_status()};
-
 		// Invalid target, but keep the selection modal open
-		if (status == DEAD || status == ASHES || status == LOST)
+		if (!can_heal(*target))
 			return true;
 
 		if (!spend())

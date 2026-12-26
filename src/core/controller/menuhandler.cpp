@@ -507,7 +507,7 @@ auto Sorcery::ControllerMenuHandler::handle_dynamic(std::string_view component, 
 			using enum Magic::CastRequirement;
 
 		case NONE:
-			DEBUG_LOG("No further spell input required");
+			DEBUG_LOG("Spell can resolve immediately");
 			break;
 
 		case PARTY_MEMBER:
