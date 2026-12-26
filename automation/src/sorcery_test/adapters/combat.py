@@ -45,15 +45,19 @@ def _wait_for(game: GameProcess, controls: Controls, label: str, crop: str) -> N
             return
     except (OSError, subprocess.SubprocessError) as error:
         controls.reports.failure(name, reference.name, str(error))
-        # A broken image tool may also prevent a second screenshot.
-        with suppress(OSError, subprocess.SubprocessError, JourneyError):
-            controls.capture("failure")
+        _capture_failure(controls)
         raise JourneyError(f"Cannot compare {name}: {error}") from error
     controls.reports.failure(name, reference.name, "timed out")
-    controls.capture("failure")
+    _capture_failure(controls)
     raise JourneyError(
         f"Missing {name} on combat screen; see {controls.reports.directory}"
     )
+
+
+def _capture_failure(controls: Controls) -> None:
+    # A second screenshot must not mask the original failure.
+    with suppress(OSError, subprocess.SubprocessError, JourneyError):
+        controls.capture("failure")
 
 
 def _matches(game: GameProcess, controls: Controls, reference: Path, crop: str) -> bool:

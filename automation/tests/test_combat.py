@@ -67,6 +67,7 @@ def test_missing_menu_stops_input(tmp_path: Path) -> None:
     game.screen.return_value = "COMBAT"
     game.now.side_effect = [0, 1, 11]
     controls = Mock(spec=Controls, reports=Observations(tmp_path, "room-b8", 12345))
+    controls.capture.side_effect = [None, OSError("display closed")]
     with (
         patch("sorcery_test.adapters.combat.run", side_effect=[b"run", b"leave"]),
         pytest.raises(JourneyError, match="Missing combat-actions"),
