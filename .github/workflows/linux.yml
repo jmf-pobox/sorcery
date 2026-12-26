@@ -125,6 +125,8 @@ jobs:
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_turn_effects.py --junitxml=build/automation/turn-effects.xml
       - name: Replay equipment, trade and invocation from a checkpoint
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_journey.py::test_pack_actions --junitxml=build/automation/equipment.xml
+      - name: Check town services before and after a fresh load
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_town.py --junitxml=build/automation/town.xml
       - name: Select the Sonar comparison for the checked-out revision
         if: >-
           github.repository == 'jmf-pobox/sorcery' &&
