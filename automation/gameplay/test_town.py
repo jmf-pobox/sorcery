@@ -147,10 +147,21 @@ def test_town_services(tmp_path: Path) -> None:
             _key(c, "training", "Return", "TRAINING")
             c.click("roster", 510, 315)
             c.screen("ROSTER")
-            _key(c, "inspect_roster", "Return", "INSPECT")
+            offset = c.key("inspect_roster", "Return")
+            c.screen("INSPECT")
+            selected = loaded.read(child, "INSPECTION", offset)
+            assert (selected["name"], selected["id"]) == ("Ansel", 5)
             c.capture("training-inspection")
             for screen in ("ROSTER", "TRAINING", "EDGEOFTOWN", "CASTLE"):
                 _key(c, "return_to_" + screen, "Escape", screen)
             assert _party(root) == []
-            assert character(root, 2).findtext("value0") == "1"
+            # Training sends all active members to the tavern. Pip stays at the temple.
+            assert [character(root, n).findtext("value0") for n in range(1, 7)] == [
+                "1",
+                "1",
+                "2",
+                "1",
+                "1",
+                "1",
+            ]
             c.finish()
