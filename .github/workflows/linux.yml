@@ -178,6 +178,8 @@ jobs:
             build/route-evidence/**/*.png
             build/route-evidence/**/*.log
             build/route-evidence/**/*.jsonl
+            build/route-evidence/**/resolved.json
+            build/route-evidence/**/before.json
             build/nix/level-seven/
             build/nix/actions/
             build/nix/coverage/actions/
