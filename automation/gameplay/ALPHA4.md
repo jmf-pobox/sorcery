@@ -1,8 +1,8 @@
 # Sorcery Alpha 4: what can we reproduce?
 
-[Upstream source](https://github.com/davemoore22/sorcery/tree/9e4e842c7744aa94e6f20aeb488258d5f11a8e25) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
+[Upstream source](https://github.com/davemoore22/sorcery/tree/baa6dee3d9a63caf72d40161d8613e994f705760) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
 
-The first upstream Alpha 4 commit changes the README only. The fork’s [integrated build](https://github.com/jmf-pobox/sorcery/commit/fc662dd1e183bfa18a5ef6ef06d5107af68c1e94) retains the Alpha 3 scenarios and tests. Recheck the source revision before applying these results to a newer game.
+The [tested fork build](https://github.com/jmf-pobox/sorcery/commit/d9cbef4bbd1fe5a0aad3ad5abe58dbb11f454e6a) includes the upstream changes to monster artwork, elapsed light, healing dice and hit point limits. The native save restoration test checks the three rule changes. On the private display we checked the Bubbly Slime and Orc entries in the Bestiary and the friendly encounter on B8. The other illustrations still need individual review.
 
 Each row describes one representative check in this fork. A linked test identifies a way to collect evidence. A passing inventory check verifies the references only. Native checks exercise rules without driving the player interface. Manual and future rows describe what still needs verification.
 
@@ -21,7 +21,8 @@ Each row describes one representative check in this fork. A linked test identifi
 | Regeneration | [Six ring combinations](../../scenarios/ring-stacking.json) | Seed 1, step forward | From 10 HP each, inspect for 12, 4, 9, 8, 6 and 7 HP in party order | [test_carried_rings_stack](test_turn_effects.py) | The fork uses one shared roll per turn |
 | Spells | Incapacitated caster | Attempt field spell | Remaining spell points | [test_field_spell](test_turn_effects.py) | General target selection |
 | Maze | B8 approach | Restore and step forward | Occupied room and matching monster groups | [test_restored_maze](test_restored_maze.py) | Additional fixed events |
-| Combat | [Room](../../scenarios/room-b8.json) or [wandering](../../scenarios/wandering-b1.json) | Up on B8 or Left after three turns on B1 | Same room groups or last encounter roll after replay | [test_named_encounter](test_journey.py) | Encounter choices, surprise and wandering groups |
+| Combat | [Room](../../scenarios/room-b8.json) or [wandering](../../scenarios/wandering-b1.json) | Up on B8 or Left after three turns on B1 | Same room groups or last encounter roll after replay | [test_named_encounter](test_journey.py) | Surprise and wandering groups |
+| Combat exits | [B8 doorway](../../scenarios/room-b8.json) | Up, then L with seed 2 or R with seed 12345 | Party unchanged at (8, 3) on turn 1. Only leaving in peace clears the room. Both cases repeat in fresh processes. | [test_combat_choice](test_journey.py) | Escape odds and other combat commands |
 | Combat transition | Generated party, seed 32 | Queue a left turn and a forward step after three approach turns | Roll 7 opens combat. The step stays unsent, including on replay. | [test_combat_stops_exploration](test_journey.py) | Queued actions after other screen changes |
 | Rounds | Combat action menu | Select commands | Placeholder round message | Placeholder | Damage and combat resolution |
 | Chests | Native chest fixtures | Apply trap and spell rules | Effects on party resources | Native: chests | Complete player path through award |

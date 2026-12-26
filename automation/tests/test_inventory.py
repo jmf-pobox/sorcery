@@ -9,7 +9,7 @@ from sorcery_test.domain.ctest import REQUIRED
 from sorcery_test.dsl import load_scenario
 
 GUIDE = Path("automation/gameplay/ALPHA4.md")
-REVIEWED = "9e4e842c7744aa94e6f20aeb488258d5f11a8e25"
+REVIEWED = "baa6dee3d9a63caf72d40161d8613e994f705760"
 
 
 def test_release_inventory() -> None:
