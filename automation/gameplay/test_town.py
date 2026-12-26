@@ -49,6 +49,10 @@ def _visit(c: Controls, service: str) -> None:
 def _treat_and_recruit(c: Controls, root: Path, pause: Callable[[float], None]) -> None:
     _visit(c, "TEMPLE")
     _key(c, "select_mira", "Return", "PAY")
+    # Clara has 101 gold. The temple requires 1,000 to treat Mira.
+    c.click("clara_cannot_pay", 510, 254)
+    c.screen("PAY")
+    c.capture("insufficient-gold")
     _key(c, "cancel_payment", "Escape", "TEMPLE")
     assert _gold(root) == 5000
     _key(c, "select_mira", "Return", "PAY")
@@ -106,7 +110,10 @@ def test_town_services(tmp_path: Path) -> None:
             SORCERY_HANDOFF="1", SORCERY_TEST_SEED="1", SORCERY_EXPEDITION=str(root)
         )
         with launch(root, reports.log, env, "--start-engine", "--go-to") as child:
-            initial = reports.read(child, "HANDOFF")["party"]
+            initial = {
+                hero["id"]: hero for hero in reports.read(child, "HANDOFF")["party"]
+            }
+            assert initial[4]["gold"] == 101
             c = Controls.connect(child, env, reports)
             _key(c, "stairs", "Up", "ENGINE:dialog")
             _key(c, "climb", "Return", "CASTLE")
@@ -136,7 +143,7 @@ def test_town_services(tmp_path: Path) -> None:
             assert character(root, 3).findtext("value0") == "2"
             for slot, member in enumerate((1, 4, 5, 6, 2), 1):
                 hero = c.inspect(slot)
-                old = initial[member - 1]
+                old = initial[member]
                 assert hero["name"] == old["name"]
                 assert hero["inventory"] == old["inventory"]
                 assert hero["status"] == "OK"

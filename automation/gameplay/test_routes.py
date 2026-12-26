@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -15,8 +18,10 @@ from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess, launch
 from sorcery_test.adapters.recording import digest
+from sorcery_test.adapters.saves import character
 from sorcery_test.adapters.scenario import ScenarioSession
 from sorcery_test.adapters.visual import region
+from sorcery_test.domain.session import JourneyError
 from sorcery_test.dsl import Effects, Placement, load_scenario
 
 pytestmark = [
@@ -47,7 +52,7 @@ def _capture(c: Controls, game: GameProcess) -> dict[str, Any]:
 def _step(name: str, c: Controls, game: GameProcess) -> None:
     offset = c.key("walk_forward", "Up")
     move = c.reports.read(game, "MOVEMENT", offset)
-    assert move["moved"] == (name != "wall")
+    c.reports.expect("moved", name != "wall", move["moved"])
     if name in {"stairs", "cancel-stairs", "sign", "lift", "chute"}:
         c.screen("ENGINE:dialog")
         c.capture(name)
@@ -78,6 +83,47 @@ def _step(name: str, c: Controls, game: GameProcess) -> None:
         (c.reports.directory / "visual").mkdir()
         region(c.reports.directory, "maze-help", "258x20+394+399")
         c.key("hide_controls", "F1")
+
+
+@contextmanager
+def _evidence(controls: Controls) -> Iterator[None]:
+    try:
+        yield
+    except Exception as error:
+        controls.reports.failure("route", "complete", str(error))
+        with suppress(OSError, subprocess.SubprocessError, JourneyError):
+            controls.capture("failure")
+        raise
+
+
+def _wipe(c: Controls, root: Path) -> dict[str, Any]:
+    c.key("castle_teleporter", "Up")
+    c.screen("GRAVEYARD")
+    c.capture("wipe")
+    c.key("return", "Escape")
+    c.screen("CASTLE")
+    data = json.loads((root / "sav/game.json").read_text())["game"]["data"]
+    party = ET.fromstring(data).find("./value0/ptr_wrapper/data/value1")
+    c.reports.expect("active heroes", 0, len(party) if party is not None else None)
+    # The six dead heroes must remain available for rescue on B10 at (1, 0).
+    fields = (
+        "value0",
+        "value17",
+        "value2/data",
+        "value1/data/value0",
+        "value1/data/value1",
+    )
+    heroes = []
+    for number in range(1, 7):
+        saved = character(root, number)
+        hero = tuple(saved.findtext(key) for key in fields)
+        c.reports.expect(
+            f"hero {number}: location, status, floor, x, y",
+            ("3", "6", "-10", "1", "0"),
+            hero,
+        )
+        heroes.append(hero)
+    return {"rescue": heroes}
 
 
 @pytest.mark.parametrize(
@@ -111,7 +157,7 @@ def test_route(
     seed = 13 if name == "wipe" else 12345
     out = Path(os.environ.get("SORCERY_TEST_BUILD", "build/nix"))
     saved = tmp_path / "exploration.bin"
-    results = []
+    first: dict[str, Any] | None = None
     for attempt in ("start", "resume"):
         evidence = tmp_path / attempt
         evidence.mkdir()
@@ -134,40 +180,34 @@ def test_route(
                 initial = reports.read(game, "HANDOFF")
                 initial.pop("elapsed_ms")
                 c = Controls.connect(game, env, reports)
-                if attempt == "start":
-                    assert _capture(c, game) == initial
-                    saved.write_bytes(path.read_bytes())
-                    (tmp_path / "before.json").write_text(json.dumps(initial))
-                else:
-                    assert initial == json.loads((tmp_path / "before.json").read_text())
-                if destination is None:
-                    c.key("castle_teleporter", "Up")
-                    c.screen("GRAVEYARD")
-                    c.capture("wipe")
-                    c.key("return", "Escape")
-                    c.screen("CASTLE")
-                    data = json.loads((root / "sav/game.json").read_text())["game"][
-                        "data"
-                    ]
-                    party = ET.fromstring(data).find("./value0/ptr_wrapper/data/value1")
-                    assert party is not None and len(party) == 0
-                else:
-                    _step(name, c, game)
-                    state = _capture(c, game)
-                    assert (
-                        tuple(state[k] for k in ("depth", "x", "y", "facing"))
-                        == destination
-                    )
-                    assert state["turn"] == 1
-                    assert state["effects"] == {
-                        "light_turns": 0 if name == "darkness" else 16,
-                        "latumapic": False,
-                        "maporfic": True,
-                    }
-                    assert [state["x"], state["y"]] in state["explored"][
-                        str(state["depth"])
-                    ]
-                    results.append(state)
+                with _evidence(c):
+                    if attempt == "start":
+                        reports.expect("checkpoint", initial, _capture(c, game))
+                        saved.write_bytes(path.read_bytes())
+                        (tmp_path / "before.json").write_text(json.dumps(initial))
+                    else:
+                        before = json.loads((tmp_path / "before.json").read_text())
+                        reports.expect("restored turn", before, initial)
+                    if destination is None:
+                        state = _wipe(c, root)
+                    else:
+                        _step(name, c, game)
+                        state = _capture(c, game)
+                        square = tuple(state[k] for k in ("depth", "x", "y", "facing"))
+                        reports.expect("destination", destination, square)
+                        reports.expect("turn", 1, state["turn"])
+                        effects = {
+                            "light_turns": 0 if name == "darkness" else 16,
+                            "latumapic": False,
+                            "maporfic": True,
+                        }
+                        reports.expect("effects", effects, state["effects"])
+                        tiles = state["explored"][str(state["depth"])]
+                        reports.expect(
+                            "explored", True, [state["x"], state["y"]] in tiles
+                        )
+                    if attempt == "start":
+                        first = state
+                    else:
+                        reports.expect("replay", first, state)
                 c.finish()
-    if results:
-        assert results[0] == results[1]
