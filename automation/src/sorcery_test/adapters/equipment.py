@@ -7,6 +7,7 @@ from typing import final
 
 from sorcery_test.adapters.controls import Controls
 
+_INSPECT_DIALOG = "INSPECT:dialog"
 _BUTTONS = {
     "equip": (230, 450),
     "remove": (230, 478),
@@ -42,7 +43,7 @@ class Equipment:
         if first is None:
             raise ValueError(f"Unverified menu for {len(pack)} items")
         controls.click(action, *_BUTTONS[action])
-        controls.screen("INSPECT:dialog")
+        controls.screen(_INSPECT_DIALOG)
         controls.capture(f"{action}-menu")
         y = first + 21 * slots[occurrence - 1]
         controls.click(f"{action} {item} #{occurrence}", 510, y)
@@ -56,12 +57,12 @@ class Equipment:
     def equip(self, hero: str, item: str, *, occurrence: int = 1) -> None:
         """Equip the requested copy of a known item."""
         self._select("equip", hero, item, occurrence)
-        self._leave("equip", "INSPECT:dialog")
+        self._leave("equip", _INSPECT_DIALOG)
 
     def remove(self, hero: str, item: str, *, occurrence: int = 1) -> None:
         """Attempt to remove equipped gear, including a cursed item."""
         self._select("remove", hero, item, occurrence)
-        self._leave("remove", "INSPECT:dialog")
+        self._leave("remove", _INSPECT_DIALOG)
 
     def trade(
         self,
@@ -77,12 +78,12 @@ class Equipment:
             raise ValueError("Trade controls require a six-member party")
         slot = self._slot(recipient)
         self._select("trade", hero, item, occurrence)
-        self._controls.screen("INSPECT:dialog")
+        self._controls.screen(_INSPECT_DIALOG)
         self._controls.capture("recipient")
         self._controls.click(f"give to {recipient}", 510, 260 + 21 * (slot - 1))
-        self._leave("trade", "INSPECT:dialog" if expect_full else "INSPECT")
+        self._leave("trade", _INSPECT_DIALOG if expect_full else "INSPECT")
 
     def invoke(self, hero: str, item: str, *, occurrence: int = 1) -> None:
         """Invoke an item that breaks and acknowledge the decay notice."""
         self._select("invoke", hero, item, occurrence)
-        self._leave("invoke", "INSPECT:dialog")
+        self._leave("invoke", _INSPECT_DIALOG)
