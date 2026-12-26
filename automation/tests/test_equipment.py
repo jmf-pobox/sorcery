@@ -15,7 +15,11 @@ from sorcery_test.adapters.observations import Observations
 def test_select_duplicate(tmp_path: Path) -> None:
     c = Mock(spec=Controls, reports=Observations(tmp_path, "gear", 42))
     c.inspect.return_value = {"name": "Gareth", "inventory": [{"type": "HELM"}] * 6}
-    gear = Equipment(c, ("Gareth", "Mira"))
+    small = Equipment(c, ("Gareth", "Mira"))
+    with pytest.raises(ValueError, match="six-member"):
+        small.trade("Gareth", "HELM", "Mira")
+    c.inspect.assert_not_called()
+    gear = Equipment(c, ("Gareth", "Mira", "Pip", "Clara", "Ansel", "Rowan"))
     for occurrence in (0, 7):
         with pytest.raises(ValueError, match="HELM"):
             gear.equip("Gareth", "HELM", occurrence=occurrence)

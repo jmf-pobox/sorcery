@@ -73,6 +73,8 @@ class Equipment:
         expect_full: bool = False,
     ) -> None:
         """Offer an item to another member and check whether the menu stays open."""
+        if len(self._names) != 6:
+            raise ValueError("Trade controls require a six-member party")
         slot = self._slot(recipient)
         self._select("trade", hero, item, occurrence)
         self._controls.screen("INSPECT:dialog")
