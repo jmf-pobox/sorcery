@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from typer import echo
 
-from sorcery_test.adapters.combat import CombatChoice
+from sorcery_test.adapters.combat import LEAVE_IN_PEACE, RUN, CombatChoice
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.journey import record, replay
@@ -89,9 +89,7 @@ def test_named_encounter(name: str, tmp_path: Path) -> None:
 
 @pytest.mark.live
 @pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
-@pytest.mark.parametrize(
-    ("seed", "choice"), [(2, CombatChoice.LEAVE_IN_PEACE), (12345, CombatChoice.RUN)]
-)
+@pytest.mark.parametrize(("seed", "choice"), [(2, LEAVE_IN_PEACE), (12345, RUN)])
 def test_combat_choice(seed: int, choice: CombatChoice, tmp_path: Path) -> None:
     """Replay both B8 exits. Alpha 4 always allows escape; rounds are placeholders.
 
@@ -104,7 +102,7 @@ def test_combat_choice(seed: int, choice: CombatChoice, tmp_path: Path) -> None:
     room = _encounter(folder, room=True)["room"]
     assert room in before["occupied"]
     occupied = before["occupied"].copy()
-    if choice is CombatChoice.LEAVE_IN_PEACE:
+    if choice is LEAVE_IN_PEACE:
         occupied.remove(room)
     results = []
     pids = set()

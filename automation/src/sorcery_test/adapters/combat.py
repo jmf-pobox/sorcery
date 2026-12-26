@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from enum import Enum
+import subprocess
+from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 
 from sorcery_test.adapters.controls import Controls
@@ -11,26 +13,54 @@ from sorcery_test.adapters.tools import run
 from sorcery_test.domain.session import JourneyError
 
 
-class CombatChoice(Enum):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CombatChoice:
     """Pair a player shortcut with its menu and expected response."""
 
-    LEAVE_IN_PEACE = ("friendly", "l", "peace")
-    RUN = ("actions", "r", "escaped")
+    name: str
+    menu: str
+    key: str
+    response: str
 
     def play(self, game: GameProcess, controls: Controls) -> None:
         """Wait through announcements and check the result before the maze returns."""
-        menu, key, response = self.value
-        _wait_for(game, controls, menu, "535x18+202+377")
+        _wait_for(game, controls, self.menu, "535x18+202+377")
         # Both shortcuts also turn the party in the maze.
         controls.reports.expect("choice screen", "COMBAT", game.screen())
-        controls.key(self.name.lower(), key)
-        _wait_for(game, controls, response, "486x18+201+358")
+        controls.key(self.name, self.key)
+        _wait_for(game, controls, self.response, "486x18+201+358")
+
+
+LEAVE_IN_PEACE = CombatChoice(
+    name="leave_in_peace", menu="friendly", key="l", response="peace"
+)
+RUN = CombatChoice(name="run", menu="actions", key="r", response="escaped")
 
 
 def _wait_for(game: GameProcess, controls: Controls, label: str, crop: str) -> None:
     name = f"combat-{label}"
     reference = Path("automation/gameplay/visual") / f"{name}.png"
-    expected = run(["magick", reference, "-depth", "8", "gray:-"], capture=True)
+    try:
+        if _matches(game, controls, reference, crop):
+            return
+    except (OSError, subprocess.SubprocessError) as error:
+        controls.reports.failure(name, reference.name, str(error))
+        # A broken image tool may also prevent a second screenshot.
+        with suppress(OSError, subprocess.SubprocessError, JourneyError):
+            controls.capture("failure")
+        raise JourneyError(f"Cannot compare {name}: {error}") from error
+    controls.reports.failure(name, reference.name, "timed out")
+    controls.capture("failure")
+    raise JourneyError(
+        f"Missing {name} on combat screen; see {controls.reports.directory}"
+    )
+
+
+def _matches(game: GameProcess, controls: Controls, reference: Path, crop: str) -> bool:
+    name = reference.stem
+    expected = run(
+        ["magick", reference, "-depth", "8", "gray:-"], capture=True, timeout=5
+    )
     deadline = game.now() + 10
     while game.now() < deadline:
         controls.reports.expect(name, "COMBAT", game.screen())
@@ -55,10 +85,6 @@ def _wait_for(game: GameProcess, controls: Controls, label: str, crop: str) -> N
             timeout=5,
         )
         if actual == expected:
-            return
+            return True
         game.pause(0.1)
-    controls.reports.failure(name, reference.name, "timed out")
-    controls.capture("failure")
-    raise JourneyError(
-        f"Missing {name} on combat screen; see {controls.reports.directory}"
-    )
+    return False
