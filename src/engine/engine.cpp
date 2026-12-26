@@ -214,6 +214,10 @@ auto Sorcery::Engine::start(const int mode) -> int {
 				if (result == ABORT_GAME)
 					return _abort();
 
+				// Opening the map clears the mode used by help and the options menu.
+				_ctx.controller->set_flag("in_engine");
+				_ctx.controller->go_to(Enums::Screen::ENGINE);
+				_ctx.controller->set_input_mode(Enums::Input::Mode::ENGINE);
 				fade_in(
 					[this] {
 						_ctx.ui->display_engine();

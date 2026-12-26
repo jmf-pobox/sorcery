@@ -1,0 +1,6 @@
+{
+  "extends": "temple-return.json",
+  "characters": {
+    "Gareth": {"hp": 71, "poison": 0, "inventory": []}
+  }
+}
