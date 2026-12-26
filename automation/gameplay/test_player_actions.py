@@ -41,6 +41,19 @@ def test_step_and_wall() -> None:
         game.expect_facing("WEST")
 
 
+def test_inspect_empty_pack() -> None:
+    """A hero who sold the last item can still open and leave the Info tab."""
+    party = load_scenario("injured-party").derive(
+        "empty-pack", characters={"Gareth": {"inventory": []}}
+    )
+    with start(party) as game:
+        game.inspect_member(1)
+        game.expect_member("Gareth", hp=3)
+        game.expect_inventory()
+        game.close_inspection()
+        game.expect_screen("ENGINE")
+
+
 def test_party_and_raw_navigation() -> None:
     with start("injured-party") as game:
         game.press_key("m")

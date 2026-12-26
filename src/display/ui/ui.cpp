@@ -1162,8 +1162,6 @@ auto Sorcery::UI::draw_character_summary(Component *component, const Character *
 		std::format("A.C. {:>2}", character->get_cur_ac_str(_ctx.game->state->get_maporifc())).c_str());
 
 	auto slot{1u};
-	pos = metrics->grid_pos(left_col, component->y + 9);
-	ImGui::SetCursorPos(pos);
 	for (const auto &item : character->inventory.items()) {
 		const std::string flag{std::invoke([&] {
 			if (!item.get_known())
