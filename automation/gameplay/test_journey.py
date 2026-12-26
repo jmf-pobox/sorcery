@@ -17,12 +17,15 @@ from typer import echo
 from sorcery_test.adapters.combat import LEAVE_IN_PEACE, RUN, CombatChoice
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
+from sorcery_test.adapters.equipment import Equipment
 from sorcery_test.adapters.journey import record, replay
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
+from sorcery_test.adapters.saves import character, inventory
 from sorcery_test.adapters.tools import run as run_tool
-from sorcery_test.dsl import Effects
+from sorcery_test.adapters.visual import region
+from sorcery_test.dsl import Effects, load_scenario
 from sorcery_test.generators import Case
 
 
@@ -128,6 +131,86 @@ def test_combat_choice(seed: int, choice: CombatChoice, tmp_path: Path) -> None:
             assert after["occupied"] == occupied
             results.append(after)
     assert len(pids) == 2
+    assert results[0] == results[1]
+    assert digest(folder / "exploration.bin") == original
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+@pytest.mark.parametrize("blocked", [False, True])
+def test_pack_actions(tmp_path: Path, blocked: bool) -> None:
+    """Check duplicate helms, a full pack, a curse and a class-changing dagger."""
+    helm = {"type": "HELM", "equipped": False, "known": True}
+    cursed = dict(helm, type="HELM_OF_CURSES", equipped=True)
+    dagger = dict(helm, type="DAGGER_OF_THIEVES")
+    scenario = load_scenario("injured-party").derive(
+        "camp-gear",
+        characters={
+            "Gareth": {"add_items": [helm, cursed if blocked else helm]},
+            "Mira": {"add_items": [helm] * 5 if blocked else []},
+            "Pip": {"add_items": [dagger]},
+        },
+    )
+    source = tmp_path / "gear.json"
+    source.write_text(scenario.resolve())
+    folder = record(source, ("turn_right",), seed=42)
+    original = digest(folder / "exploration.bin")
+    party = json.loads((folder / "checkpoint.json").read_bytes())["state"]["party"]
+    results = []
+    for attempt in ("first", "repeat"):
+        evidence = tmp_path / attempt
+        with _player(folder, evidence) as (game, controls, root):
+            (evidence / "visual").mkdir()
+            gear = Equipment(controls, tuple(hero["name"] for hero in party))
+            if blocked:
+                gear.remove("Gareth", "HELM_OF_CURSES")
+                region(evidence, "remove-result", "299x17+294+355")
+                gear.trade("Gareth", "HELM", "Mira", expect_full=True)
+                region(evidence, "trade-result", "430x17+293+272")
+            else:
+                gear.equip("Gareth", "HELM", occurrence=2)
+                saved = character(root, 1).findall("value21/value0/*")
+                assert [item.findtext("value3") for item in saved[-2:]] == [
+                    "false",
+                    "true",
+                ]
+                gear.remove("Gareth", "HELM", occurrence=2)
+                region(evidence, "remove-menu", "130x17+294+355")
+                assert (
+                    character(root, 1).findtext("value21/value0/value5/value3")
+                    == "false"
+                )
+                gear.trade("Gareth", "HELM", "Mira")
+                gear.invoke("Pip", "DAGGER_OF_THIEVES")
+                region(evidence, "invoke-result", "85x18+470+268")
+            offset = controls.key("check_gear", "F6")
+            final = controls.reports.read(game, "CAPTURE", offset)["party"]
+            packs = [inventory(character(root, n)) for n in (1, 2, 3)]
+            for number, hero in enumerate(final, 1):
+                saved = character(root, number).findall("value21/value0/*")
+                for entry, item in zip(saved, hero["inventory"], strict=True):
+                    for field, flag in ((2, "known"), (3, "equipped"), (4, "cursed")):
+                        assert (
+                            entry.findtext(f"value{field}") == str(item[flag]).lower()
+                        )
+            if blocked:
+                assert final == party
+                assert packs == [
+                    [13, 17, 8, 15, 14, 78],
+                    [11, 1] + [14] * 6,
+                    [10, 18, 7, 83],
+                ]
+            else:
+                assert packs == [[13, 17, 8, 15, 14], [11, 1, 14, 14], [10, 18, 7, 0]]
+                assert final[0]["inventory"] == party[0]["inventory"][:-1]
+                assert final[1]["inventory"] == party[1]["inventory"] + [
+                    party[0]["inventory"][-1]
+                ]
+                assert final[2]["class"] == "NINJA"
+                assert final[2]["inventory"][-1]["type"] == "BROKEN_ITEM"
+                assert final[2]["inventory"][-1]["known"]
+                assert final[3:] == party[3:]
+            results.append(final)
     assert results[0] == results[1]
     assert digest(folder / "exploration.bin") == original
 
