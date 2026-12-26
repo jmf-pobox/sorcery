@@ -207,8 +207,15 @@ def test_pack_actions(tmp_path: Path, blocked: bool) -> None:
                     party[0]["inventory"][-1]
                 ]
                 assert final[2]["class"] == "NINJA"
-                assert final[2]["inventory"][-1]["type"] == "BROKEN_ITEM"
-                assert final[2]["inventory"][-1]["known"]
+                assert final[2]["inventory"] == party[2]["inventory"][:-1] + [
+                    {
+                        "type": "BROKEN_ITEM",
+                        "known": True,
+                        "equipped": False,
+                        "cursed": False,
+                        "usable": False,
+                    }
+                ]
                 assert final[3:] == party[3:]
             results.append(final)
     assert results[0] == results[1]
