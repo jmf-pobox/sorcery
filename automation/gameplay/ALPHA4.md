@@ -16,11 +16,14 @@ Each row describes one representative check in this fork. A linked test identifi
 | Saves | [Injured party](../../scenarios/injured-party.json) | F6 during interactive play | Persistent progress separate from original | [test_interactive_progress](test_journey.py) | Cross-build migration |
 | Restart | [Injured party](../../scenarios/injured-party.json) | Replay four moves in a fresh process | Same rolls, movement and final state | [test_checkpoint_journey](test_journey.py) | Long campaigns |
 | Party | B7 expedition | Start twice | Compare initial state | [test_level_seven](test_level_seven.py) | Other party sizes and progression |
-| Town | [Temple return](../../scenarios/temple-return.json) | Return to castle | Patient leaves active party | [test_temple_patients_leave_party](test_castle_return.py) | Named service visits |
-| Items | Disposable inventory | Generate pack operations | Independent inventory model | [test_pack](test_properties.py) | Equipment and transfers in live play |
+| Town | [Town services](../../scenarios/town-services.json) | Climb the B1 stairs, cancel payment, cure Mira, recruit her, rest, buy and sell a sword, then reload and visit training | Party order, all six locations, HP, gold, inventory and selected trainee | [test_town_services](test_town.py) | Resurrection outcomes and other room prices |
+| Items | Disposable inventory | Generate pack operations | Independent inventory model | [test_pack](test_properties.py) | Other item effects |
+| Equipment | [Injured party](../../scenarios/injured-party.json) with extra gear | Equip and remove the second helm, trade and invoke the Dagger of Thieves | Compare saved and displayed packs, curse and full-pack rejections, class change and broken item after replay | [test_pack_actions](test_journey.py) | Four- and six-item source menus only. The ordinary Use command is a placeholder. |
 | Regeneration | [Six ring combinations](../../scenarios/ring-stacking.json) | Seed 1, step forward | From 10 HP each, inspect for 12, 4, 9, 8, 6 and 7 HP in party order | [test_carried_rings_stack](test_turn_effects.py) | The fork uses one shared roll per turn |
-| Spells | Incapacitated caster | Attempt field spell | Remaining spell points | [test_field_spell](test_turn_effects.py) | General target selection |
+| Spells | [Held priest](../../scenarios/held-priest.json) | Try MILWA while held, dead and healthy | Light duration, remaining points and party state | [test_field_spell](test_turn_effects.py) | Other immediate spells |
+| Patients | [Temple patient](../../scenarios/temple-patient.json) | Try DIOS on Gareth, then heal Mira | Dead hero unchanged, one point spent and one healing roll | [test_dios_skips_dead_target](test_turn_effects.py) | Standard six-person layout only |
 | Maze | B8 approach | Restore and step forward | Occupied room and matching monster groups | [test_restored_maze](test_restored_maze.py) | Additional fixed events |
+| Dungeon routes | [Injured party](../../scenarios/injured-party.json) or [last survivor](../../scenarios/last-hero.json) | Repeat each route below from an F6 checkpoint | Floor, square, facing, explored tiles, effects and wipe destination | [test_route](test_routes.py) | Other dungeon events and elevator destinations |
 | Combat | [Room](../../scenarios/room-b8.json) or [wandering](../../scenarios/wandering-b1.json) | Up on B8 or Left after three turns on B1 | Same room groups or last encounter roll after replay | [test_named_encounter](test_journey.py) | Surprise and wandering groups |
 | Combat exits | [B8 doorway](../../scenarios/room-b8.json) | Up, then L with seed 2 or R with seed 12345 | Party unchanged at (8, 3) on turn 1. Only leaving in peace clears the room. Both cases repeat in fresh processes. | [test_combat_choice](test_journey.py) | Escape odds and other combat commands |
 | Combat transition | Generated party, seed 32 | Queue a left turn and a forward step after three approach turns | Roll 7 opens combat. The step stays unsent, including on replay. | [test_combat_stops_exploration](test_journey.py) | Queued actions after other screen changes |
@@ -29,6 +32,20 @@ Each row describes one representative check in this fork. A linked test identifi
 | Victory | Final encounter | Complete campaign | End state and surviving party | Manual | Full campaign unverified |
 | Compendium | Main menu | Open Atlas, Bestiary, Museum and Spellbook | Screen trace and Atlas capture | [test_gameplay](test_live.py) | Verify individual entries |
 | Diagnostics | Console | Pause and resume profiler | Compare two stable crops per state | [test_gameplay](test_live.py) | Other layouts and resolutions |
+
+## Dungeon routes
+
+Run `nix develop -c uv run --frozen pytest -q -m live automation/gameplay/test_routes.py`. Each case restores its starting turn in a second process. Use seed 12345 except for the last survivor. Each route starts with Up.
+
+- **Wall:** B7 (10, 7), south. The party stays put and spends one turn.
+- **Stairs:** B7 (11, 7), north. Accept to reach B8 (0, 0), or cancel to stay at B7 (11, 8).
+- **Wrap and spinner:** B3 (19, 3), east. Wrap to (0, 3), face north, open the automap, close it and save.
+- **Darkness:** B1 (9, 12), north. Magical light goes out at (9, 13). MAPORFIC remains active.
+- **Teleporter:** B1 (4, 9), east. Step onto (5, 9) and arrive at (15, 4).
+- **Sign:** B1 (9, 11), north. Read “AREA OUT OF BOUNDS!” and dismiss it.
+- **Elevator:** B1 (10, 7), north. Press B and leave at B2 (10, 8).
+- **Chute:** B9 (8, 1), north. Fall to B10 (0, 0) and dismiss the message.
+- **Last survivor:** B10 (0, 0), east, seed 13. Poison kills the last hero on the castle teleporter. The graveyard appears before the empty party reaches the castle.
 
 ## Run a check
 

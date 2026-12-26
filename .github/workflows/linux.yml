@@ -118,7 +118,7 @@ jobs:
       - name: Replay an exploration checkpoint in a fresh process
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
       - name: Replay map transitions and the last survivor's teleporter step
-        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_routes.py --junitxml=build/automation/routes.xml
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_routes.py --basetemp=build/route-evidence --junitxml=build/automation/routes.xml
       - name: Leave a friendly encounter and escape a hostile one
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_journey.py::test_combat_choice --junitxml=build/automation/combat.xml
       - name: Inspect a character with an empty pack
@@ -175,6 +175,9 @@ jobs:
           retention-days: 14
           path: |
             build/automation/
+            build/route-evidence/**/*.png
+            build/route-evidence/**/*.log
+            build/route-evidence/**/*.jsonl
             build/nix/level-seven/
             build/nix/actions/
             build/nix/coverage/actions/
