@@ -27,7 +27,11 @@ def test_named_controls(tmp_path: Path) -> None:
     controls = Mock(spec=Controls, reports=Observations(tmp_path, "camp", 42))
     controls.inspect.return_value = {"name": "Clara", "known_spells": ["DIOS"]}
     game = Mock(spec=GameProcess)
-    camp = CampSpells(controls, game, ("Gareth", "Mira", "Clara"))
+    with pytest.raises(ValueError, match="six-member"):
+        CampSpells(controls, game, ("Gareth",)).open("Gareth")
+    camp = CampSpells(
+        controls, game, ("Gareth", "Mira", "Clara", "Pip", "Ansel", "Rowan")
+    )
     with pytest.raises(ValueError, match="Unknown"):
         camp.open("Nobody")
     controls.inspect.assert_not_called()
@@ -54,8 +58,8 @@ def test_named_controls(tmp_path: Path) -> None:
         camp.target("Mira")
     controls.click.assert_called_with("target Mira", 510, 281)
     with (
-        patch("sorcery_test.adapters.camp.run", side_effect=[b"title", b"other"]),
-        pytest.raises(AssertionError, match="patient prompt"),
+        patch("sorcery_test.adapters.camp.run", side_effect=[b"title", b"other", b""]),
+        pytest.raises(ValueError, match="unique"),
     ):
         camp.close()
     controls.key.assert_not_called()

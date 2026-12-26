@@ -130,6 +130,21 @@ def test_cancel_target(tmp_path: Path) -> None:
         assert after["effects"] == before["effects"]
 
 
+def test_last_heal_returns_to_list(tmp_path: Path) -> None:
+    scenario = load_scenario("temple-patient").derive(
+        "last-heal", characters={"Clara": {"divine": {1: 1}}}
+    )
+    with _camp(tmp_path, scenario, 42) as (camp, before):
+        camp.open("Clara")
+        camp.choose("DIOS")
+        camp.target("Mira")
+        camp.close()
+        after = camp.observe()
+        assert before["party"][3]["divine"][0] == 1
+        assert after["party"][3]["divine"][0] == 0
+        assert 2 <= after["party"][1]["hp"] <= 9
+
+
 def test_heal_poisoned_patient(tmp_path: Path) -> None:
     scenario = load_scenario("injured-party").derive(
         "poisoned", characters={"Mira": {"hp": 8}}
