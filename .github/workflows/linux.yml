@@ -119,6 +119,8 @@ jobs:
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_checkpoint.py --junitxml=build/automation/checkpoint.xml
       - name: Leave a friendly encounter and escape a hostile one
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_journey.py::test_combat_choice --junitxml=build/automation/combat.xml
+      - name: Inspect a character with an empty pack
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_player_actions.py::test_inspect_empty_pack
       - name: Select the Sonar comparison for the checked-out revision
         if: >-
           github.repository == 'jmf-pobox/sorcery' &&
