@@ -110,7 +110,7 @@ def test_dios_skips_dead_target(tmp_path: Path) -> None:
         camp.choose("DIOS")
         camp.target("Gareth")
         camp.target("Mira")
-        camp.close()
+        camp.cancel_target()
         after = camp.observe()
         assert 2 <= after["party"][1]["hp"] <= 9
         expected = deepcopy(before["party"])
@@ -124,11 +124,25 @@ def test_cancel_target(tmp_path: Path) -> None:
     with _camp(tmp_path, load_scenario("temple-patient"), 42) as (camp, before):
         camp.open("Ansel")
         camp.choose("DIOS")
-        camp.expect_target_prompt()
-        camp.close()
+        camp.cancel_target()
         after = camp.observe()
         assert after["party"] == before["party"]
         assert after["effects"] == before["effects"]
+
+
+def test_heal_poisoned_patient(tmp_path: Path) -> None:
+    scenario = load_scenario("injured-party").derive(
+        "poisoned", characters={"Mira": {"hp": 8}}
+    )
+    with _camp(tmp_path, scenario, 42) as (camp, before):
+        camp.open("Ansel")
+        camp.choose("DIOS")
+        camp.target("Mira")
+        camp.cancel_target()
+        after = camp.observe()
+        assert 9 <= after["party"][1]["hp"] <= 16
+        assert after["party"][1]["poison"] == before["party"][1]["poison"] == 2
+        assert after["party"][4]["divine"][0] == before["party"][4]["divine"][0] - 1
 
 
 @contextmanager

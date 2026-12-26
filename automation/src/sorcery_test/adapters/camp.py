@@ -30,8 +30,12 @@ def _row(panel: bytes, label: bytes) -> int:
 
 
 def _pixels(image: Path, crop: str, *, name: bool = False) -> bytes:
-    # The party panel colors injured heroes red. Use that channel for all names.
-    channel = ["-channel", "R", "-separate", "+channel"] if name else []
+    # The party panel shows injured heroes in red and poisoned heroes in green.
+    channel = (
+        ["-channel", "RG", "-separate", "+channel", "-evaluate-sequence", "max"]
+        if name
+        else []
+    )
     return run(
         [
             "magick",
@@ -122,8 +126,18 @@ class CampSpells:
         self._controls.click(f"target {patient}", 510, 260 + 21 * (slot - 1))
 
     def close(self) -> None:
-        """Cancel any remaining target selection and return to exploration."""
+        """Leave the spell list and return to exploration."""
         self._controls.screen("INSPECT:dialog")
+        self._return_to_maze()
+
+    def cancel_target(self) -> None:
+        """Use the target menu's Return item so the game clears its pending cast."""
+        self.expect_target_prompt()
+        self._controls.click("cancel_target", 510, 385)
+        self._controls.screen("INSPECT")
+        self._return_to_maze()
+
+    def _return_to_maze(self) -> None:
         self._controls.key("close_spells", "Escape")
         self._controls.screen("ENGINE")
         self._known = ()
