@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from typer import echo
 
+from sorcery_test.adapters.combat import LEAVE_IN_PEACE, RUN, CombatChoice
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.journey import record, replay
@@ -86,6 +87,51 @@ def test_named_encounter(name: str, tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+@pytest.mark.parametrize(("seed", "choice"), [(2, LEAVE_IN_PEACE), (12345, RUN)])
+def test_combat_choice(seed: int, choice: CombatChoice, tmp_path: Path) -> None:
+    """Replay both B8 exits. Alpha 4 always allows escape; rounds are placeholders.
+
+    A peaceful departure clears the occupied room. Running leaves it occupied.
+    These checks make no assumptions about future escape odds or combat damage.
+    """
+    folder = record("room-b8", ("walk_forward",), seed=seed)
+    original = digest(folder / "exploration.bin")
+    before = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    room = _encounter(folder, room=True)["room"]
+    assert room in before["occupied"]
+    occupied = before["occupied"].copy()
+    if choice is LEAVE_IN_PEACE:
+        occupied.remove(room)
+    results = []
+    pids = set()
+    for attempt in ("first", "repeat"):
+        evidence = tmp_path / attempt
+        with _player(folder, evidence) as (game, controls, _):
+            pids.add(game.pid)
+            controls.screen("ENGINE")
+            controls.key("walk_forward", "Up")
+            controls.screen("COMBAT")
+            assert _encounter(evidence, room=True) == _encounter(folder, room=True)
+            choice.play(game, controls)
+            controls.screen("ENGINE")
+            offset = controls.key("check_party", "F6")
+            after = controls.reports.read(game, "CAPTURE", offset)
+            assert (after["depth"], after["x"], after["y"], after["turn"]) == (
+                -8,
+                8,
+                3,
+                1,
+            )
+            assert after["party"] == before["party"]
+            assert after["occupied"] == occupied
+            results.append(after)
+    assert len(pids) == 2
+    assert results[0] == results[1]
+    assert digest(folder / "exploration.bin") == original
+
+
 def _encounter(run: Path, *, room: bool) -> dict[str, object]:
     lines = (run / "game.log").read_text(errors="replace").splitlines()
     assert "FRAME COMBAT" in lines
@@ -122,6 +168,11 @@ def _player(
     evidence.mkdir()
     state = json.loads((folder / "checkpoint.json").read_bytes())["state"]
     reports = Observations(evidence, "manual", state["seed"])
+    shutil.copyfile(folder / "resolved.json", evidence / "resolved.json")
+    reports.reproduction = (
+        "nix develop -c uv run --frozen python -m sorcery_test.adapters.journey "
+        + shlex.join([str(folder), *args])
+    )
     with private_display(evidence) as env, reports.log.open("wb") as log:
         child = subprocess.Popen(
             [sys.executable, "-m", "sorcery_test.adapters.journey", str(folder), *args],
