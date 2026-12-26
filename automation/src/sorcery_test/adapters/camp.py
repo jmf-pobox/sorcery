@@ -29,7 +29,9 @@ def _row(panel: bytes, label: bytes) -> int:
     return matches[0]
 
 
-def _pixels(image: Path, crop: str) -> bytes:
+def _pixels(image: Path, crop: str, *, name: bool = False) -> bytes:
+    # The party panel colors injured heroes red. Use that channel for all names.
+    channel = ["-channel", "R", "-separate", "+channel"] if name else []
     return run(
         [
             "magick",
@@ -37,6 +39,7 @@ def _pixels(image: Path, crop: str) -> bytes:
             "-crop",
             crop,
             "+repage",
+            *channel,
             "-colorspace",
             "Gray",
             "-threshold",
@@ -68,6 +71,7 @@ class CampSpells:
     def open(self, caster: str) -> None:
         """Open the inspected hero's spell list, including disabled entries."""
         self._controls.screen("ENGINE")
+        self._controls.capture("camp-party")
         hero = self._controls.inspect(self._slot(caster))
         self._controls.reports.expect("caster", caster, hero["name"])
         self._known = tuple(hero["known_spells"])
@@ -100,6 +104,21 @@ class CampSpells:
         """Select a patient only while the target prompt is visible."""
         slot = self._slot(patient)
         self.expect_target_prompt()
+        directory = self._controls.reports.directory
+        party = _pixels(
+            directory / "camp-party.png",
+            f"204x15+227+{462 + 17 * (slot - 1)}",
+            name=True,
+        )
+        row = _pixels(
+            directory / "patients.png", f"204x15+214+{252 + 21 * (slot - 1)}", name=True
+        )
+        # The two menus use slightly different character spacing. Reject a blank
+        # or mismatched line before sending a click that could spend a spell point.
+        difference = sum(a != b for a, b in zip(party, row, strict=True))
+        self._controls.reports.expect(
+            "patient row", True, difference * 5 < party.count(255)
+        )
         self._controls.click(f"target {patient}", 510, 260 + 21 * (slot - 1))
 
     def close(self) -> None:

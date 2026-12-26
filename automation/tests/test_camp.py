@@ -41,7 +41,16 @@ def test_named_controls(tmp_path: Path) -> None:
     controls.click.assert_called_with("DIOS", 510, 157)
     with pytest.raises(ValueError, match="Unknown"):
         camp.target("Nobody")
-    with patch("sorcery_test.adapters.camp.run", return_value=b"Cast upon whom?"):
+    with (
+        patch(
+            "sorcery_test.adapters.camp.run",
+            side_effect=[b"title", b"title", b"\xff" * 200, bytes(200)],
+        ),
+        pytest.raises(AssertionError, match="patient row"),
+    ):
+        camp.target("Mira")
+    controls.click.assert_called_with("DIOS", 510, 157)
+    with patch("sorcery_test.adapters.camp.run", return_value=b"\xff" * 200):
         camp.target("Mira")
     controls.click.assert_called_with("target Mira", 510, 281)
     camp.close()
