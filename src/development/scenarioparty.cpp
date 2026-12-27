@@ -89,15 +89,16 @@ namespace {
 		ScenarioCharacter::refresh(hero);
 		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
 		hero[Ability::MAX_HP] = maximum;
-		const auto status{choice(row, "status", Status::LOST)};
-		if (status != Status::OK && status != Status::HELD && status != Status::DEAD)
+		const auto status{choice(row, "status", Status::SILENCED)};
+		if (status != Status::OK && status != Status::AFRAID && status != Status::ASLEEP && status != Status::HELD &&
+			status != Status::DEAD && status != Status::LOST)
 			throw std::invalid_argument{"Unsupported starting status"};
-		const bool dead{status == Status::DEAD};
-		hero.set_current_hp(number(row["hp"], "hp", dead ? 0 : 1, dead ? 0 : maximum));
+		const bool fallen{status == Status::DEAD || status == Status::LOST};
+		hero.set_current_hp(number(row["hp"], "hp", fallen ? 0 : 1, fallen ? 0 : maximum));
 		hero.set_gold(number(row["gold"], "gold", 0, std::numeric_limits<int>::max()));
 		hero.set_status(status);
 		if (row.isMember("poison"))
-			hero.set_poisoned_rate(number(row["poison"], "poison", 0, dead ? 0 : std::numeric_limits<int>::max()));
+			hero.set_poisoned_rate(number(row["poison"], "poison", 0, fallen ? 0 : std::numeric_limits<int>::max()));
 		hero.set_location(Location::PARTY);
 		creation.set_stage(Stage::COMPLETED);
 	}

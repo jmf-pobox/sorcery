@@ -11,6 +11,7 @@ Use `nix run .#scenario -- NAME` from the repository root. Append `resolve` to i
 | [return-to-town](return-to-town.json) | Three active spells near the B1 stairs |
 | [temple-return](temple-return.json) | Two heroes needing treatment on return to the castle |
 | [temple-patient](temple-patient.json) | A dead and an injured target for ordinary healing |
+| [castle-return-lost](castle-return-lost.json) | B1 stairs with two temple patients and a permanently lost hero |
 | [last-hero](last-hero.json) | A poisoned survivor beside the B10 teleporter; use seed 13 |
 | [werdna-approach](werdna-approach.json) | A healing ring at the B9 chute |
 

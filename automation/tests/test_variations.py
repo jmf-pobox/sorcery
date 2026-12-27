@@ -144,6 +144,17 @@ def test_bad_source(tmp_path: Path, invalid: str) -> None:
         load_scenario(source)
 
 
+@pytest.mark.parametrize("status", ["DEAD", "LOST"])
+def test_fallen_hero_requires_zero_hp_and_no_poison(status: str) -> None:
+    base = load_scenario(SOURCE)
+    with pytest.raises(ValueError, match="Inconsistent HP"):
+        base.derive("invalid", characters={"Mira": {"status": status, "hp": 1}})
+    with pytest.raises(ValueError, match="poison"):
+        base.derive(
+            "invalid", characters={"Mira": {"status": status, "hp": 0, "poison": 2}}
+        )
+
+
 def test_inventory_and_slots() -> None:
     base = load_scenario(SOURCE)
     with pytest.raises(ValueError, match="inventory"):
@@ -157,7 +168,3 @@ def test_inventory_and_slots() -> None:
         {"type": "RING_OF_HEALING", "known": True, "equipped": False},
     ]
     assert "Gareth.inventory" not in approach.changes
-    with pytest.raises(ValueError, match="poison"):
-        base.derive(
-            "invalid", characters={"Mira": {"status": "DEAD", "hp": 0, "poison": 2}}
-        )

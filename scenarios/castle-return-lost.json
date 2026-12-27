@@ -1,0 +1,6 @@
+{
+  "extends": "temple-return.json",
+  "characters": {
+    "Rowan": {"status": "LOST", "hp": 0}
+  }
+}

@@ -44,7 +44,7 @@ class _Changes(BaseModel):
     hp: int = Field(default=0, ge=0)
     gold: int = Field(default=0, ge=0)
     poison: int = Field(default=0, ge=0, le=2147483647)
-    status: Literal["OK", "HELD", "DEAD"] = "OK"
+    status: Literal["OK", "AFRAID", "ASLEEP", "HELD", "DEAD", "LOST"] = "OK"
     divine: dict[str | int, int] = Field(default_factory=dict)
     arcane: dict[str | int, int] = Field(default_factory=dict)
     inventory: list[_Item] = Field(default_factory=list)
@@ -72,11 +72,10 @@ class _Changes(BaseModel):
 
     @staticmethod
     def _check_health(hero: dict[str, Any]) -> None:
-        if hero["status"] == "DEAD" and hero.get("poison", 0):
-            raise ValueError("A dead hero cannot start with poison")
-        if hero["hp"] > hero["max_hp"] or (hero["hp"] == 0) != (
-            hero["status"] == "DEAD"
-        ):
+        fallen = hero["status"] in {"DEAD", "LOST"}
+        if fallen and hero.get("poison", 0):
+            raise ValueError("A dead or lost hero cannot start with poison")
+        if hero["hp"] > hero["max_hp"] or (hero["hp"] == 0) != fallen:
             raise ValueError(f"Inconsistent HP and status for {hero['name']}")
 
 
