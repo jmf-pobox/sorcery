@@ -1,6 +1,8 @@
 #include "common/cereal.hpp"
 #include "common/macro.hpp"
 #include "core/context.hpp"
+#include "core/controller/controller.hpp"
+#include "core/controller/menuhandler.hpp"
 #include "core/resources.hpp"
 #include "core/system.hpp"
 #include "game/game.hpp"
@@ -129,6 +131,50 @@ auto check_inventory_slots() -> void {
 	require(!pack.discard_item(1u), "Discard accepted an empty pack");
 }
 
+auto check_field_casting(Context &ctx, Game &game) -> void {
+	using enum Enums::Character::Status;
+	using enum Enums::Magic::SpellID;
+	const auto id{game.state->get_party_characters().front()};
+	auto &priest{game.characters.at(id)};
+	Controller controller{ctx};
+	controller.set_game(&game);
+	controller.set_character(Enums::CharacterSlot::INSPECT, id);
+	const auto disabled = [&] {
+		return controller.menus->item_disabled("spell_menu", 0, std::to_underlying(DIOS));
+	};
+	priest.magic().replenish_spells();
+	const auto points{priest.magic().priest_current_spellpoints().at(1)};
+	game.state->set_lit(5);
+	auto &spells{game.spellcasting()};
+	for (const auto status : {HELD, DEAD, STONED, ASHES, LOST, ASLEEP, SILENCED}) {
+		priest.set_status(OK);
+		priest.set_status(status);
+		spells.begin({.spell = MILWA, .caster_id = id, .target_id = {}});
+		require(priest.magic().priest_current_spellpoints().at(1) == points, "Disabled priest spent a point");
+		require(game.state->get_lit_turns() == 5, "Disabled priest replaced the party's light");
+		require(disabled(), "The spell menu allowed a disabled priest to cast");
+		require(!controller.menus->item_disabled("spell_menu", 1, -1), "Return must stay available");
+	}
+	priest.set_status(OK);
+	priest.set_status(AFRAID);
+	require(!disabled(), "Fear alone should not prevent casting");
+	const auto plan{spells.begin({.spell = DIOS, .caster_id = id, .target_id = {}})};
+	require(plan.requirement == Magic::CastRequirement::PARTY_MEMBER, "An afraid priest can still cast DIOS");
+	spells.cancel();
+	require(!spells.select_party_target(id), "Cancelled spell still had a target");
+	priest.set_status(OK);
+	spells.begin({.spell = DIOS, .caster_id = id, .target_id = {}});
+	priest.set_status(HELD);
+	spells.select_party_target(id);
+	require(priest.magic().priest_current_spellpoints().at(1) == points, "Held priest finished a pending cast");
+	priest.set_status(OK);
+	require(!spells.select_party_target(id), "An interrupted spell remained pending after recovery");
+	require(!disabled(), "A recovered priest should be able to cast");
+	spells.begin({.spell = MILWA, .caster_id = id, .target_id = {}});
+	require(priest.magic().priest_current_spellpoints().at(1) + 1 == points, "Expected one cast after recovery");
+	require(game.state->get_lit_turns() > 5, "MILWA did not renew the light");
+}
+
 auto check_party_gold(Context &ctx, Game &game) -> void {
 	game.state->set_party({});
 	game.divvy_party_gold();
@@ -235,6 +281,44 @@ auto check_empty_game(Context &ctx, unsigned int saved_id) -> void {
 	require(staged.get_id() == 0 && !staged.get_console_status(), "Wrong empty game defaults after swap");
 }
 
+auto check_healing_targets(const Context &ctx, Game &game) -> void {
+	using enum Enums::Magic::SpellID;
+	using enum Enums::Character::Status;
+	const auto id{game.state->get_party_characters().front()};
+	auto &priest{game.characters.at(id)};
+	priest[Enums::Character::Ability::CURRENT_LEVEL] = 11;
+	priest.create().level_up();
+	priest.set_status(OK);
+	auto magic{priest.magic()};
+	auto &spells{game.spellcasting()};
+	auto &patient{game.characters.try_emplace(id + 1, priest).first->second};
+	patient[Enums::Character::Ability::MAX_HP] = 10;
+	game.state->set_party({id, id + 1});
+
+	for (const auto spell : {DIOS, DIAL, DIALMA, MADI}) {
+		const auto level{ctx.resources->spells->get(spell).level};
+		for (const auto status : {DEAD, ASHES, LOST}) {
+			patient.set_current_hp(0);
+			patient.set_status(status);
+			magic.replenish_spells();
+			const auto before{magic.priest_current_spellpoints().at(level)};
+			spells.begin({.spell = spell, .caster_id = id, .target_id = {}});
+			require(spells.select_party_target(id + 1), "The priest should be able to choose again");
+			require(patient.get_current_hp() == 0, "A healing spell gave HP to a dead hero");
+			require(patient.get_status() == status, "Healing changed the patient's condition");
+			require(magic.priest_current_spellpoints() == magic.priest_max_spellpoints(),
+					"An invalid target cost a spell point");
+
+			patient.set_status(OK);
+			patient.set_current_hp(9);
+			spells.select_party_target(id + 1);
+			require(patient.get_current_hp() == 10, "Healing should stop at maximum HP");
+			require(magic.priest_current_spellpoints().at(level) + 1 == before, "Expected one cast");
+			spells.cancel();
+		}
+	}
+}
+
 auto check_expedition(Context &ctx, Game &game) -> void {
 	auto level{ctx.resources->levels->get(-9).value()};
 	game.state->set_current_level(&level);
@@ -275,6 +359,13 @@ auto check_expedition(Context &ctx, Game &game) -> void {
 	game.state->set_current_level(&next);
 	require(!game.state->room_encounters_seeded() && game.state->seeded_room_encounters().empty(),
 			"Carried occupied rooms onto another floor");
+}
+
+auto check_recall_description(const Context &ctx) -> void {
+	const auto text{ctx.resources->spells->get(Enums::Magic::SpellID::LOKTOFEIT).details};
+	require(text.contains("keep gold and equipment"), "Recall should explain that the party keeps its possessions");
+	require(text.contains("Werdna's Amulet"), "Recall should mention the victory exchange");
+	require(text.contains("forgets the spell on success or failure"), "Recall always costs the caster the spell");
 }
 
 auto check_restoration(Context &ctx, Game &game) -> void {
@@ -361,6 +452,7 @@ int main(int argc, char **argv) {
 		ctx.config = system.config.get();
 		Resources resources{ctx};
 		ctx.resources = &resources;
+		check_recall_description(ctx);
 		// Runtime assets are read-only inputs. Every game/character write uses this unique directory.
 		SaveStore saves{temporary.path / "game.json", temporary.path / "characters"};
 		ctx.saves = &saves;
@@ -393,8 +485,10 @@ int main(int argc, char **argv) {
 		}
 		require(suite == "restore", "Unknown test suite");
 		check_restoration(ctx, game);
+		check_field_casting(ctx, game);
 		check_expedition(ctx, game);
 		Sorcery::Test::check_persistence_matrix(ctx, game);
+		check_healing_targets(ctx, game);
 		check_party_gold(ctx, game);
 		check_healing_dice(ctx);
 		check_inventory_slots();

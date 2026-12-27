@@ -1,6 +1,8 @@
 # Sorcery Alpha 4: what can we reproduce?
 
-[Upstream source](https://github.com/davemoore22/sorcery/tree/baa6dee3d9a63caf72d40161d8613e994f705760) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
+[Upstream source](https://github.com/davemoore22/sorcery/tree/d9e879b7470d0a5fe20458d358d7b1f8d55cb69c) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
+
+At `d9e879b7`, the game checks the caster’s condition both when casting starts and when the player chooses a patient. DIOS, DIAL, DIALMA and MADI let the player choose again if a patient is dead, ashes or lost. The native save restoration test covers interrupted casts, rejected patients and the Recall description.
 
 The [tested fork build](https://github.com/jmf-pobox/sorcery/commit/d9cbef4bbd1fe5a0aad3ad5abe58dbb11f454e6a) includes the upstream changes to monster artwork, elapsed light, healing dice and hit point limits. The native save restoration test checks the three rule changes. On the private display we checked the Bubbly Slime and Orc entries in the Bestiary and the friendly encounter on B8. The other illustrations still need individual review.
 
@@ -22,6 +24,7 @@ Each row describes one representative check in this fork. A linked test identifi
 | Regeneration | [Six ring combinations](../../scenarios/ring-stacking.json) | Seed 1, step forward | From 10 HP each, inspect for 12, 4, 9, 8, 6 and 7 HP in party order | [test_carried_rings_stack](test_turn_effects.py) | The fork uses one shared roll per turn |
 | Spells | [Held priest](../../scenarios/held-priest.json) | Try MILWA while held, dead and healthy | Light duration, remaining points and party state | [test_field_spell](test_turn_effects.py) | Other immediate spells |
 | Patients | [Temple patient](../../scenarios/temple-patient.json) | Try DIOS on Gareth, then heal Mira | Dead hero unchanged, one point spent and one healing roll | [test_dios_skips_dead_target](test_turn_effects.py) | Standard six-person layout only |
+| Recall | Level 12 priest with one level-six point | Cast LOKTOFEIT with and without Werdna’s Amulet, then reload | The caster forgets the spell on success or failure. Victory consumes the amulet. | [test_recall_cost](test_recall.py) | Other party compositions |
 | Maze | B8 approach | Restore and step forward | Occupied room and matching monster groups | [test_restored_maze](test_restored_maze.py) | Additional fixed events |
 | Dungeon routes | [Injured party](../../scenarios/injured-party.json) or [last survivor](../../scenarios/last-hero.json) | Repeat each route below from an F6 checkpoint | Floor, square, facing, explored tiles, effects and wipe destination | [test_route](test_routes.py) | Other dungeon events and elevator destinations |
 | Combat | [Room](../../scenarios/room-b8.json) or [wandering](../../scenarios/wandering-b1.json) | Up on B8 or Left after three turns on B1 | Same room groups or last encounter roll after replay | [test_named_encounter](test_journey.py) | Surprise and wandering groups |

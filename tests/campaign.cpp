@@ -110,6 +110,31 @@ namespace {
 		patient.set_current_hp(maximum);
 	}
 
+	auto missing_spell_participants(Game &game, unsigned int priest, unsigned int target) -> void {
+		using enum Enums::Magic::SpellID;
+		constexpr unsigned int missing{0};
+		require(!game.characters.contains(missing), "Expected an unused character ID");
+		auto &spells{game.spellcasting()};
+		auto magic{game.characters.at(priest).magic()};
+		magic.replenish_spells();
+		const auto before{magic.priest_current_spellpoints()};
+		const auto hp{game.characters.at(target).get_current_hp()};
+		for (const auto spell : {DIOS, DIAL, DIALMA}) {
+			const auto plan{spells.begin({.spell = spell, .caster_id = priest, .target_id = {}})};
+			require(plan.requirement == Magic::CastRequirement::PARTY_MEMBER, "Missing patient selection");
+			require(!spells.select_party_target(missing), "Accepted a missing patient");
+			spells.cancel();
+		}
+		// A rejected request must clear the previous priest's pending cast.
+		spells.begin({.spell = DIOS, .caster_id = priest, .target_id = {}});
+		const auto rejected{spells.begin({.spell = DIOS, .caster_id = missing, .target_id = {}})};
+		require(rejected.requirement == Magic::CastRequirement::NONE, "Unknown caster requested a patient");
+		require(!spells.select_party_target(target), "Previous cast survived an invalid caster");
+		require(magic.priest_current_spellpoints() == before, "Invalid cast spent a spell point");
+		require(game.characters.at(target).get_current_hp() == hp, "Invalid cast changed the patient's HP");
+		require(!game.characters.contains(missing), "Invalid cast added a character");
+	}
+
 	auto field_magic(Game &game, unsigned int priest, unsigned int target) -> void {
 		using enum Enums::Magic::SpellID;
 		using enum Enums::Character::Status;
@@ -302,6 +327,7 @@ auto check_campaign(Context &ctx, Game &game) -> void {
 	action(game, "Kill party");
 	require(game.characters.at(party.front()).get_cure_cost() == 250 * 21, "Unexpected resurrection cost");
 	action(game, "Heal party to full");
+	missing_spell_participants(game, party.at(3), party.front());
 	check_healing(ctx, game, party.at(3), party.front());
 	field_magic(game, party.at(3), party.front());
 	held_caster(ctx, game, party.at(3));
