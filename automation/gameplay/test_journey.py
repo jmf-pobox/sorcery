@@ -19,13 +19,14 @@ from sorcery_test.adapters.combat import LEAVE_IN_PEACE, RUN, CombatChoice
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.equipment import Equipment
-from sorcery_test.adapters.journey import record, replay
+from sorcery_test.adapters.journey import _Journey, record, replay
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.saves import character, inventory
 from sorcery_test.adapters.tools import run as run_tool
 from sorcery_test.adapters.visual import region
+from sorcery_test.domain.session import JourneyError
 from sorcery_test.dsl import Effects, load_scenario
 from sorcery_test.generators import Case
 
@@ -230,11 +231,29 @@ def _chest_actor(controls: Controls, action: str, button: int, slot: int) -> Non
     controls.click(f"{action}: party slot {slot}", 480, 260 + 21 * (slot - 1))
 
 
-def _chest_result(game: GameProcess, controls: Controls, label: str) -> None:
-    # Chest messages draw for one second and block the next menu action.
-    game.pause(0.25)
-    controls.capture(label)
-    region(controls.reports.directory, label, "286x17+370+290")
+def _chest_image(
+    game: GameProcess, controls: Controls, label: str, crop: str, evidence: str
+) -> None:
+    directory = controls.reports.directory
+    deadline = game.now() + 8
+    while True:
+        controls.capture(label)
+        try:
+            region(directory, label, crop)
+        except JourneyError:
+            if game.now() >= deadline:
+                raise
+            game.pause(0.05)
+        else:
+            (directory / f"{label}.png").rename(directory / f"{evidence}.png")
+            return
+
+
+def _chest_result(
+    game: GameProcess, controls: Controls, label: str, evidence: str
+) -> None:
+    _chest_image(game, controls, label, "286x17+370+290", evidence)
+    # The one-second result message blocks further chest input while visible.
     game.pause(1.1)
 
 
@@ -265,20 +284,25 @@ def test_seeded_room_chest(tmp_path: Path, trigger_trap: bool) -> None:
             (evidence / "visual").mkdir()
             controls.key("enter_room", "Up")
             controls.screen("COMBAT")
-            game.pause(3)
+            _chest_image(
+                game, controls, "combat-friendly", "535x18+202+377", "friendly"
+            )
             controls.key("fight_friendly_group", "f")
-            game.pause(0.5)
             # Combat rounds are placeholders. Use the real choice menu for each hero.
             for hero in party:
                 controls.screen("COMBAT")
-                controls.capture("chest-parry-menu")
-                region(evidence, "chest-parry-menu", "535x18+202+377")
+                _chest_image(
+                    game,
+                    controls,
+                    "chest-parry-menu",
+                    "535x18+202+377",
+                    f"parry-{hero['id']}",
+                )
                 controls.key(f"{hero['name']} parries", "p")
-                game.pause(0.25)
             _chest_actor(controls, "Pip inspects", 370, 3)
-            _chest_result(game, controls, "chest-splinters")
+            _chest_result(game, controls, "chest-splinters", "inspection")
             _chest_actor(controls, "Clara casts CALFO", 510, 4)
-            _chest_result(game, controls, "chest-splinters")
+            _chest_result(game, controls, "chest-splinters", "calfo")
             attempts = (
                 ((216, "chest-triggered"),)
                 if trigger_trap
@@ -291,27 +315,25 @@ def test_seeded_room_chest(tmp_path: Path, trigger_trap: bool) -> None:
                 controls.click(
                     "Poison Needle" if trigger_trap else "Splinters", 480, row
                 )
-                _chest_result(game, controls, result)
-            controls.screen("ENGINE")
-            game.pause(5)  # Gold and one item are announced for two seconds each.
-            offset = controls.key("observe_award", "F6")
-            state = controls.reports.read(game, "CAPTURE", offset)
+                _chest_result(game, controls, result, result)
+            state = _Journey._capture(controls, game)
             assert state["occupied"] == occupied
             actual = deepcopy(state["party"])
             staff = actual[0 if trigger_trap else 5]["inventory"].pop()
             assert staff["type"] == "STAFF_PLUS_2" and not staff["known"]
             assert actual == party
             results.append(state)
-            # On the triggered path the return step rolls a wandering encounter.
-            # Verify physical reentry on the disarmed path. Both check room occupancy.
+            departure = controls.move("leave_cleared_room", "Up", "forward")
+            assert (departure["x"], departure["y"]) == (8, 4)
+            controls.screen("ENGINE")
+            controls.key("revisit_cleared_room", "Down")
             if trigger_trap:
-                continue
-            for key in ("Up", "Down"):
-                controls.key("revisit_cleared_room", key)
-                controls.screen("ENGINE")
-            offset = controls.key("observe_reentry", "F6")
-            reentry = controls.reports.read(game, "CAPTURE", offset)
+                # The extra trap rolls lead to a wandering fight on this return step.
+                controls.screen("COMBAT")
+                RUN.play(game, controls)
+            reentry = _Journey._capture(controls, game)
             assert (reentry["x"], reentry["y"]) == (8, 3)
+            assert reentry["turn"] == state["turn"] + 2
             assert reentry["occupied"] == occupied
             assert reentry["party"] == state["party"]
     assert results[0] == results[1]
