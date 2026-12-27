@@ -9,6 +9,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -218,6 +219,101 @@ def test_pack_actions(tmp_path: Path, blocked: bool) -> None:
                 ]
                 assert final[3:] == party[3:]
             results.append(final)
+    assert results[0] == results[1]
+    assert digest(folder / "exploration.bin") == original
+
+
+def _chest_actor(controls: Controls, action: str, button: int, slot: int) -> None:
+    controls.screen("CHEST")
+    controls.click(action, button, 112)
+    controls.screen("CHEST:dialog")
+    controls.click(f"{action}: party slot {slot}", 480, 260 + 21 * (slot - 1))
+
+
+def _chest_result(game: GameProcess, controls: Controls, label: str) -> None:
+    # Chest messages draw for one second and block the next menu action.
+    game.pause(0.25)
+    controls.capture(label)
+    region(controls.reports.directory, label, "286x17+370+290")
+    game.pause(1.1)
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+@pytest.mark.parametrize("trigger_trap", [False, True])
+def test_seeded_room_chest(tmp_path: Path, trigger_trap: bool) -> None:
+    """Reach the B8 chest through combat and check its award on two fresh launches."""
+    folder = record("room-b8", ("walk_forward",), seed=2)
+    original = digest(folder / "exploration.bin")
+    before = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    room = _encounter(folder, room=True)["room"]
+    occupied = before["occupied"].copy()
+    occupied.remove(room)
+    party = deepcopy(before["party"])
+    assert party[2]["name"] == "Pip"
+    assert party[3]["name"] == "Clara" and party[3]["divine"][1] == 1
+    party[3]["divine"][1] = 0
+    for hero in party:
+        hero["gold"] += 78
+    # The trap roll also changes the next draw used to distribute the staff.
+    recipient = party[0 if trigger_trap else 5]
+    assert len(recipient["inventory"]) < 8
+    results = []
+    for attempt in ("first", "repeat"):
+        evidence = tmp_path / attempt
+        with _player(folder, evidence) as (game, controls, _):
+            (evidence / "visual").mkdir()
+            controls.key("enter_room", "Up")
+            controls.screen("COMBAT")
+            game.pause(3)
+            controls.key("fight_friendly_group", "f")
+            game.pause(0.5)
+            # Combat rounds are placeholders. Use the real choice menu for each hero.
+            for hero in party:
+                controls.screen("COMBAT")
+                controls.capture("chest-parry-menu")
+                region(evidence, "chest-parry-menu", "535x18+202+377")
+                controls.key(f"{hero['name']} parries", "p")
+                game.pause(0.25)
+            _chest_actor(controls, "Pip inspects", 370, 3)
+            _chest_result(game, controls, "chest-splinters")
+            _chest_actor(controls, "Clara casts CALFO", 510, 4)
+            _chest_result(game, controls, "chest-splinters")
+            attempts = (
+                ((216, "chest-triggered"),)
+                if trigger_trap
+                else ((300, "chest-disarm-failed"), (300, "chest-disarmed"))
+            )
+            for row, result in attempts:
+                _chest_actor(controls, "Pip disarms", 650, 3)
+                game.pause(0.35)
+                controls.screen("CHEST:dialog")
+                controls.click(
+                    "Poison Needle" if trigger_trap else "Splinters", 480, row
+                )
+                _chest_result(game, controls, result)
+            controls.screen("ENGINE")
+            game.pause(5)  # Gold and one item are announced for two seconds each.
+            offset = controls.key("observe_award", "F6")
+            state = controls.reports.read(game, "CAPTURE", offset)
+            assert state["occupied"] == occupied
+            actual = deepcopy(state["party"])
+            staff = actual[0 if trigger_trap else 5]["inventory"].pop()
+            assert staff["type"] == "STAFF_PLUS_2" and not staff["known"]
+            assert actual == party
+            results.append(state)
+            # On the triggered path the return step rolls a wandering encounter.
+            # Verify physical reentry on the disarmed path. Both check room occupancy.
+            if trigger_trap:
+                continue
+            for key in ("Up", "Down"):
+                controls.key("revisit_cleared_room", key)
+                controls.screen("ENGINE")
+            offset = controls.key("observe_reentry", "F6")
+            reentry = controls.reports.read(game, "CAPTURE", offset)
+            assert (reentry["x"], reentry["y"]) == (8, 3)
+            assert reentry["occupied"] == occupied
+            assert reentry["party"] == state["party"]
     assert results[0] == results[1]
     assert digest(folder / "exploration.bin") == original
 
