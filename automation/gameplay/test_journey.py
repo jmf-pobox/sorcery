@@ -9,6 +9,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -18,13 +19,14 @@ from sorcery_test.adapters.combat import LEAVE_IN_PEACE, RUN, CombatChoice
 from sorcery_test.adapters.controls import Controls
 from sorcery_test.adapters.display import private_display
 from sorcery_test.adapters.equipment import Equipment
-from sorcery_test.adapters.journey import record, replay
+from sorcery_test.adapters.journey import _Journey, record, replay
 from sorcery_test.adapters.observations import Observations
 from sorcery_test.adapters.process import GameProcess
 from sorcery_test.adapters.recording import digest
 from sorcery_test.adapters.saves import character, inventory
 from sorcery_test.adapters.tools import run as run_tool
 from sorcery_test.adapters.visual import region
+from sorcery_test.domain.session import JourneyError
 from sorcery_test.dsl import Effects, load_scenario
 from sorcery_test.generators import Case
 
@@ -218,6 +220,122 @@ def test_pack_actions(tmp_path: Path, blocked: bool) -> None:
                 ]
                 assert final[3:] == party[3:]
             results.append(final)
+    assert results[0] == results[1]
+    assert digest(folder / "exploration.bin") == original
+
+
+def _chest_actor(controls: Controls, action: str, button: int, slot: int) -> None:
+    controls.screen("CHEST")
+    controls.click(action, button, 112)
+    controls.screen("CHEST:dialog")
+    controls.click(f"{action}: party slot {slot}", 480, 260 + 21 * (slot - 1))
+
+
+def _chest_image(
+    game: GameProcess, controls: Controls, label: str, crop: str, evidence: str
+) -> None:
+    directory = controls.reports.directory
+    deadline = game.now() + 8
+    while True:
+        controls.capture(label)
+        try:
+            region(directory, label, crop)
+        except JourneyError:
+            if game.now() >= deadline:
+                raise
+            game.pause(0.05)
+        else:
+            (directory / f"{label}.png").rename(directory / f"{evidence}.png")
+            return
+
+
+def _chest_result(
+    game: GameProcess, controls: Controls, label: str, evidence: str
+) -> None:
+    _chest_image(game, controls, label, "286x17+370+290", evidence)
+    # The one-second result message blocks further chest input while visible.
+    game.pause(1.1)
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+@pytest.mark.parametrize("trigger_trap", [False, True])
+def test_seeded_room_chest(tmp_path: Path, trigger_trap: bool) -> None:
+    """Reach the B8 chest through combat and check its award on two fresh launches."""
+    folder = record("room-b8", ("walk_forward",), seed=2)
+    original = digest(folder / "exploration.bin")
+    before = json.loads((folder / "checkpoint.json").read_bytes())["state"]
+    room = _encounter(folder, room=True)["room"]
+    occupied = before["occupied"].copy()
+    occupied.remove(room)
+    party = deepcopy(before["party"])
+    assert party[2]["name"] == "Pip"
+    assert party[3]["name"] == "Clara" and party[3]["divine"][1] == 1
+    party[3]["divine"][1] = 0
+    for hero in party:
+        hero["gold"] += 78
+    # The trap roll also changes the next draw used to distribute the staff.
+    recipient = party[0 if trigger_trap else 5]
+    assert len(recipient["inventory"]) < 8
+    results = []
+    for attempt in ("first", "repeat"):
+        evidence = tmp_path / attempt
+        with _player(folder, evidence) as (game, controls, _):
+            (evidence / "visual").mkdir()
+            controls.key("enter_room", "Up")
+            controls.screen("COMBAT")
+            _chest_image(
+                game, controls, "combat-friendly", "535x18+202+377", "friendly"
+            )
+            controls.key("fight_friendly_group", "f")
+            # Combat rounds are placeholders. Use the real choice menu for each hero.
+            for hero in party:
+                controls.screen("COMBAT")
+                _chest_image(
+                    game,
+                    controls,
+                    "chest-parry-menu",
+                    "535x18+202+377",
+                    f"parry-{hero['id']}",
+                )
+                controls.key(f"{hero['name']} parries", "p")
+            _chest_actor(controls, "Pip inspects", 370, 3)
+            _chest_result(game, controls, "chest-splinters", "inspection")
+            _chest_actor(controls, "Clara casts CALFO", 510, 4)
+            _chest_result(game, controls, "chest-splinters", "calfo")
+            attempts = (
+                ((216, "chest-triggered"),)
+                if trigger_trap
+                else ((300, "chest-disarm-failed"), (300, "chest-disarmed"))
+            )
+            for row, result in attempts:
+                _chest_actor(controls, "Pip disarms", 650, 3)
+                game.pause(0.35)
+                controls.screen("CHEST:dialog")
+                controls.click(
+                    "Poison Needle" if trigger_trap else "Splinters", 480, row
+                )
+                _chest_result(game, controls, result, result)
+            state = _Journey._capture(controls, game)
+            assert state["occupied"] == occupied
+            actual = deepcopy(state["party"])
+            staff = actual[0 if trigger_trap else 5]["inventory"].pop()
+            assert staff["type"] == "STAFF_PLUS_2" and not staff["known"]
+            assert actual == party
+            results.append(state)
+            departure = controls.move("leave_cleared_room", "Up", "forward")
+            assert (departure["x"], departure["y"]) == (8, 4)
+            controls.screen("ENGINE")
+            controls.key("revisit_cleared_room", "Down")
+            if trigger_trap:
+                # The extra trap rolls lead to a wandering fight on this return step.
+                controls.screen("COMBAT")
+                RUN.play(game, controls)
+            reentry = _Journey._capture(controls, game)
+            assert (reentry["x"], reentry["y"]) == (8, 3)
+            assert reentry["turn"] == state["turn"] + 2
+            assert reentry["occupied"] == occupied
+            assert reentry["party"] == state["party"]
     assert results[0] == results[1]
     assert digest(folder / "exploration.bin") == original
 

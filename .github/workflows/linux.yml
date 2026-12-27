@@ -121,6 +121,8 @@ jobs:
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_routes.py --basetemp=build/route-evidence --junitxml=build/automation/routes.xml
       - name: Leave a friendly encounter and escape a hostile one
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_journey.py::test_combat_choice --junitxml=build/automation/combat.xml
+      - name: Replay a trapped chest reached through a room fight
+        run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_journey.py::test_seeded_room_chest --junitxml=build/automation/seeded-chest.xml
       - name: Inspect a character with an empty pack
         run: nix develop -c uv run --frozen pytest -m live automation/gameplay/test_player_actions.py::test_inspect_empty_pack
       - name: Cast camp spells and verify turn effects
