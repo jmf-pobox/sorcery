@@ -1,6 +1,8 @@
 {
   "extends": "temple-return.json",
   "characters": {
+    "Clara": {"status": "AFRAID"},
+    "Ansel": {"status": "ASLEEP"},
     "Rowan": {"status": "LOST", "hp": 0}
   }
 }

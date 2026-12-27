@@ -455,6 +455,12 @@ auto Sorcery::Character::set_status(Enums::Character::Status value) -> void {
 	}
 }
 
+auto Sorcery::Character::clear_fear_and_sleep() -> void {
+	using enum Enums::Character::Status;
+	if (_status == AFRAID || _status == ASLEEP)
+		set_status(OK);
+}
+
 auto Sorcery::Character::set_current_hp(const int hp) -> void {
 
 	_abilities[Enums::Character::Ability::CURRENT_HP] = hp;

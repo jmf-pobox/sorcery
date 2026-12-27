@@ -31,7 +31,14 @@ def test_temple_patients_leave_party(tmp_path: Path) -> None:
         )
         with launch(root, reports.log, env, "--start-engine", "--go-to") as child:
             party = reports.read(child, "HANDOFF")["party"]
-            assert [hero["status"] for hero in party[:3]] == ["OK", "HELD", "DEAD"]
+            assert [hero["status"] for hero in party] == [
+                "OK",
+                "HELD",
+                "DEAD",
+                "AFRAID",
+                "ASLEEP",
+                "LOST",
+            ]
             assert party[5]["name"] == "Rowan"
             assert party[5]["status"] == "LOST"
             controls = Controls.connect(child, env, reports)
@@ -54,6 +61,10 @@ def test_temple_patients_leave_party(tmp_path: Path) -> None:
             assert locations["Mira"] == "2"
             assert locations["Pip"] == "2"
             assert locations["Rowan"] == "-1"
+            assert [character(root, n).findtext("value17") for n in (4, 5)] == [
+                "0",
+                "0",
+            ]
             controls.finish()
         with launch(root, tmp_path / "reload.log", env, "--load") as child:
             Session(child).expect("CASTLE")

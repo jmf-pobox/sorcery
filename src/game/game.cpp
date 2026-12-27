@@ -118,6 +118,8 @@ auto Sorcery::Game::return_party_to_town() -> void {
 	for (const auto id : state->get_party_characters()) {
 		auto &hero{characters.at(id)};
 		hero.set_poisoned_rate(0);
+		// A saved or prepared party can reach town without a combat exit.
+		hero.clear_fear_and_sleep();
 		const auto status{hero.get_status()};
 		if (status == LOST) {
 			state->remove_character_by_id(id);

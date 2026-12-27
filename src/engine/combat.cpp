@@ -378,13 +378,9 @@ auto Sorcery::Combat::start(CombatRequest request) -> CombatOutcome {
 	}
 
 	if (outcome.result != CombatResult::ABORT && outcome.result != CombatResult::PARTY_WIPE) {
-		using enum Enums::Character::Status;
 		// Like the original combat exit, end temporary sleep and fear before returning to the maze.
-		for (const auto id : party_ids) {
-			auto &hero{_ctx.game->characters.at(id)};
-			if (hero.get_status() == ASLEEP || hero.get_status() == AFRAID)
-				hero.set_status(OK);
-		}
+		for (const auto id : party_ids)
+			_ctx.game->characters.at(id).clear_fear_and_sleep();
 	}
 
 	if (outcome.result != CombatResult::ABORT)
