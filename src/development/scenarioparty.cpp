@@ -89,11 +89,11 @@ namespace {
 		ScenarioCharacter::refresh(hero);
 		const auto maximum{number(row["max_hp"], "max_hp", 1, std::numeric_limits<int>::max())};
 		hero[Ability::MAX_HP] = maximum;
-		const auto status{choice(row, "status", Status::SILENCED)};
-		if (status != Status::OK && status != Status::AFRAID && status != Status::ASLEEP && status != Status::HELD &&
-			status != Status::DEAD && status != Status::LOST)
+		using enum Status;
+		const auto status{choice(row, "status", SILENCED)};
+		if (status != OK && status != AFRAID && status != ASLEEP && status != HELD && status != DEAD && status != LOST)
 			throw std::invalid_argument{"Unsupported starting status"};
-		const bool fallen{status == Status::DEAD || status == Status::LOST};
+		const bool fallen{status == DEAD || status == LOST};
 		hero.set_current_hp(number(row["hp"], "hp", fallen ? 0 : 1, fallen ? 0 : maximum));
 		hero.set_gold(number(row["gold"], "gold", 0, std::numeric_limits<int>::max()));
 		hero.set_status(status);
