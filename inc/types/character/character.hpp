@@ -108,6 +108,7 @@ class Character {
 		auto get_loc_str() const -> std::string;
 		auto get_summary_and_out() -> std::string;
 		auto set_status(Enums::Character::Status value) -> void;
+		auto clear_fear_and_sleep() -> void;
 		auto is_poisoned() const -> bool;
 		auto get_poisoned_rate() const -> int;
 		auto set_poisoned_rate(int value) -> void;

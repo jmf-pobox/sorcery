@@ -101,7 +101,7 @@ auto Sorcery::Character::set_location(const Enums::Character::Location value) ->
 	_location = value;
 
 	using enum Enums::Character::Location;
-	if (value == TAVERN || value == TEMPLE || value == TRAINING) {
+	if (value == TAVERN || value == TEMPLE || value == TRAINING || value == NO_LOCATION) {
 		coordinate = std::nullopt;
 		depth = std::nullopt;
 	}
@@ -453,6 +453,12 @@ auto Sorcery::Character::set_status(Enums::Character::Status value) -> void {
 		if (candidate > current)
 			_status = value;
 	}
+}
+
+auto Sorcery::Character::clear_fear_and_sleep() -> void {
+	using enum Enums::Character::Status;
+	if (_status == AFRAID || _status == ASLEEP)
+		set_status(OK);
 }
 
 auto Sorcery::Character::set_current_hp(const int hp) -> void {

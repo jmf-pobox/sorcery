@@ -377,6 +377,12 @@ auto Sorcery::Combat::start(CombatRequest request) -> CombatOutcome {
 		}
 	}
 
+	if (outcome.result != CombatResult::ABORT && outcome.result != CombatResult::PARTY_WIPE) {
+		// Like the original combat exit, end temporary sleep and fear before returning to the maze.
+		for (const auto id : party_ids)
+			_ctx.game->characters.at(id).clear_fear_and_sleep();
+	}
+
 	if (outcome.result != CombatResult::ABORT)
 		fade_out(display, QUICK_FADE);
 

@@ -1,4 +1,5 @@
 #include "core/context.hpp"
+#include "core/controller/menubuilder.hpp"
 #include "development/scenarioparty.hpp"
 #include "game/game.hpp"
 #include "random_fixture.hpp"
@@ -310,18 +311,51 @@ auto check_prepared_party(Context &ctx, Game &game, const std::filesystem::path 
 	prepare_scenario_party(ctx, game, variant);
 
 	using enum Enums::Character::Location;
-	game.characters.at(5).set_status(Enums::Character::Status::STONED);
-	game.characters.at(6).set_status(Enums::Character::Status::ASHES);
+	using enum Enums::Character::Status;
+	game.characters.at(1).set_status(ASLEEP);
+	game.characters.at(2).set_status(AFRAID);
+	game.characters.at(5).set_status(STONED);
+	game.characters.at(6).set_status(ASHES);
 	game.state->set_party({3, 2, 4, 5, 1, 6});
 	game.return_party_to_town();
 	require(game.state->get_party_characters() == std::vector{2u, 1u}, "Wrong party after returning to town");
 	require(!game.characters.at(2).is_poisoned(), "Poison persisted after returning to town");
-	for (const auto id : {1u, 2u})
+	for (const auto id : {1u, 2u}) {
 		require(game.characters.at(id).get_location() == PARTY, "Healthy hero left the party");
+		require(game.characters.at(id).get_status() == OK, "Temporary combat status persisted in town");
+	}
 	for (const auto id : {3u, 4u, 5u, 6u}) {
 		const auto &patient{game.characters.at(id)};
 		require(patient.get_location() == TEMPLE, "Patient did not reach the temple");
 		require(!patient.coordinate && !patient.depth, "Patient kept a maze location");
 	}
+
+	auto &lost{game.characters.at(2)};
+	lost.set_status(LOST);
+	lost.set_current_hp(0);
+	lost.coordinate = Coordinate{1, 1};
+	lost.depth = -1;
+	game.return_party_to_town();
+	require(game.state->get_party_characters() == std::vector{1u}, "Lost hero stayed in the party");
+	require(lost.get_status() == LOST && lost.get_location() == NO_LOCATION, "Lost hero can still rejoin");
+	require(!lost.coordinate && !lost.depth, "Lost hero kept the previous maze location");
+	game.save_game();
+	game.characters.clear();
+	game.state->clear_party();
+	game.load_game();
+	require(game.state->get_party_characters() == std::vector{1u}, "Lost hero rejoined after loading");
+	require(game.characters.at(2).get_status() == LOST && game.characters.at(2).get_location() == NO_LOCATION,
+			"Lost hero's permanent state did not survive loading");
+
+	game.characters.at(4).set_location(MAZE);
+	game.characters.at(5).set_location(TAVERN); // A patient saved before explicit temple routing.
+	MenuBuilder menus{ctx};
+	std::vector<std::string> items;
+	std::vector<int> ids;
+	menus.build("temple_heal_menu", 40, items, ids, false);
+	require(ids == std::vector{3, 5, 6}, "Temple listed a stranded or lost hero, or hid a town patient");
+	game.characters.at(2).set_location(TAVERN); // Older saves can put a lost hero in the tavern.
+	menus.build("add_menu", 40, items, ids, false);
+	require(ids == std::vector{5}, "Tavern offered a permanently lost hero");
 }
 }

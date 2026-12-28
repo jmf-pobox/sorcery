@@ -139,6 +139,28 @@ def test_combat_choice(seed: int, choice: CombatChoice, tmp_path: Path) -> None:
 
 @pytest.mark.live
 @pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
+def test_combat_exit_clears_fear_and_sleep(tmp_path: Path) -> None:
+    scenario = load_scenario("room-b8").derive(
+        "recover-after-combat",
+        characters={"Gareth": {"status": "AFRAID"}, "Mira": {"status": "ASLEEP"}},
+    )
+    resolved = tmp_path / "scenario.json"
+    resolved.write_text(scenario.resolve())
+    folder = record(resolved, ("walk_forward",), seed=12345)
+    before = json.loads((folder / "checkpoint.json").read_bytes())["state"]["party"]
+    assert [hero["status"] for hero in before[:2]] == ["AFRAID", "ASLEEP"]
+    with _player(folder, tmp_path / "escape") as (game, controls, _):
+        controls.key("enter_room", "Up")
+        controls.screen("COMBAT")
+        RUN.play(game, controls)
+        after = _Journey._capture(controls, game)["party"]
+    for hero in before[:2]:
+        hero["status"] = "OK"
+    assert after == before
+
+
+@pytest.mark.live
+@pytest.mark.skipif(sys.platform != "linux", reason="Private Xvfb required")
 @pytest.mark.parametrize("blocked", [False, True])
 def test_pack_actions(tmp_path: Path, blocked: bool) -> None:
     """Check duplicate helms, a full pack, a curse and a class-changing dagger."""
