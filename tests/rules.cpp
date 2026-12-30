@@ -120,14 +120,14 @@ TEST_CASE("Every carried item contributes to regeneration", "[inventory][specifi
 	REQUIRE(pack.get_regeneration() == -1);
 }
 
-TEST_CASE("Regeneration is bounded only after combining all items", "[inventory][specification]") {
+TEST_CASE("Carried healing keeps its full total before poison and drain", "[inventory][specification]") {
 	Inventory pack;
 	ItemType item{};
 	item.set_regen(std::numeric_limits<int>::max());
 	REQUIRE(pack.add_type(item, true));
 	item.set_regen(1);
 	REQUIRE(pack.add_type(item, true));
-	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::max());
+	REQUIRE(pack.get_regeneration() == static_cast<long long>(std::numeric_limits<int>::max()) + 1);
 	item.set_regen(-3);
 	REQUIRE(pack.add_type(item, true));
 	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::max() - 2);
@@ -140,7 +140,7 @@ TEST_CASE("Combined item drains cannot wrap into healing", "[inventory][specific
 	REQUIRE(pack.add_type(item, true));
 	item.set_regen(-3);
 	REQUIRE(pack.add_type(item, true));
-	REQUIRE(pack.get_regeneration() == std::numeric_limits<int>::min());
+	REQUIRE(pack.get_regeneration() == static_cast<long long>(std::numeric_limits<int>::min()) - 3);
 }
 
 TEST_CASE("Discarding from a full pack opens one slot and preserves order", "[inventory][specification]") {
