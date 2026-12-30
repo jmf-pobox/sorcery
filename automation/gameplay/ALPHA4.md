@@ -1,8 +1,10 @@
 # Sorcery Alpha 4: what can we reproduce?
 
-[Upstream source](https://github.com/davemoore22/sorcery/tree/d9e879b7470d0a5fe20458d358d7b1f8d55cb69c) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
+[Upstream source](https://github.com/davemoore22/sorcery/tree/f58db5f3ce65e5ea3145fb0e56da44fc6a0a71c3) · [Alpha 3 inventory](https://github.com/jmf-pobox/sorcery/blob/70c531d332e586e53b75fc5a7b16a3232bf612ca/automation/gameplay/ALPHA3.md) · [First live test](../TUTORIAL.md)
 
-At `d9e879b7`, the game checks the caster’s condition both when casting starts and when the player chooses a patient. DIOS, DIAL, DIALMA and MADI let the player choose again if a patient is dead, ashes or lost. The native save restoration test covers interrupted casts, rejected patients and the Recall description.
+The game checks the caster’s condition both when casting starts and when the player chooses a patient. DIOS, DIAL, DIALMA and MADI let the player choose again if a patient is dead, ashes or lost. The native save restoration test covers interrupted casts, rejected patients and the Recall description.
+
+The same native test checks three rules in the upstream revision. Returning casualties leave the active party, and the remaining heroes keep their order. A wipe takes priority over the castle teleporter. Carried item healing and drain combine with poison before the final HP adjustment is capped. The test also checks fear and sleep recovery, lost heroes after reload, and temple eligibility for older saves.
 
 The [tested fork build](https://github.com/jmf-pobox/sorcery/commit/d9cbef4bbd1fe5a0aad3ad5abe58dbb11f454e6a) includes the upstream changes to monster artwork, elapsed light, healing dice and hit point limits. The native save restoration test checks the three rule changes. On the private display we checked the Bubbly Slime and Orc entries in the Bestiary and the friendly encounter on B8. The other illustrations still need individual review.
 
@@ -19,6 +21,7 @@ Each row describes one representative check in this fork. A linked test identifi
 | Restart | [Injured party](../../scenarios/injured-party.json) | Replay four moves in a fresh process | Same rolls, movement and final state | [test_checkpoint_journey](test_journey.py) | Long campaigns |
 | Party | B7 expedition | Start twice | Compare initial state | [test_level_seven](test_level_seven.py) | Other party sizes and progression |
 | Town | [Town services](../../scenarios/town-services.json) | Climb the B1 stairs, try to pay with insufficient gold, cancel, cure Mira, recruit her, rest, buy and sell a sword, then reload and visit training | Party order, all six locations, HP, gold, inventory and selected trainee | [test_town_services](test_town.py) | Resurrection outcomes and other room prices |
+| Castle return | [Returning temple patients](../../scenarios/temple-return.json) | Climb the B1 stairs | Held Mira and dead Pip go to the temple. The remaining heroes keep their order in the saved party. | [test_temple_patients_leave_party](test_castle_return.py) | The native test covers lost heroes and older saves. |
 | Items | Disposable inventory | Generate pack operations | Independent inventory model | [test_pack](test_properties.py) | Other item effects |
 | Equipment | [Injured party](../../scenarios/injured-party.json) with extra gear | Equip and remove the second helm, trade and invoke the Dagger of Thieves | Compare saved and displayed packs, curse and full-pack rejections, class change and broken item after replay | [test_pack_actions](test_journey.py) | Four- and six-item source menus only. The ordinary Use command is a placeholder. |
 | Regeneration | [Six ring combinations](../../scenarios/ring-stacking.json) | Seed 1, step forward | From 10 HP each, inspect for 12, 4, 9, 8, 6 and 7 HP in party order | [test_carried_rings_stack](test_turn_effects.py) | The fork uses one shared roll per turn |
