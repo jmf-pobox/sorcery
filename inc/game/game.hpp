@@ -59,6 +59,12 @@ class Game {
 			EMPTY
 		};
 
+		enum class MazeExit {
+			NONE,
+			TOWN,
+			GRAVEYARD
+		};
+
 		Game(Context &ctx, Initialisation initialisation =
 							   Initialisation::LOAD_OR_CREATE); // Allow the ability to load the game to see if it is
 																// compatible or valid before doing anything else
@@ -109,6 +115,8 @@ class Game {
 		auto move_party_to_tavern() -> void;
 		auto return_party_to_town() -> void;
 		auto pool_party_gold(unsigned int char_id) -> void;
+		[[nodiscard]] auto maze_exit(bool returning_to_town) const -> MazeExit;
+		[[nodiscard]] auto party_wiped_out() const -> bool;
 		// auto log(const std::string &message, const int dice = -1, const int roll = -1, const int needed = -1) ->
 		// void; TODO: log dice rolls somewhere
 		auto get_event(Enums::Map::Event event_type) const -> DungeonEvent;

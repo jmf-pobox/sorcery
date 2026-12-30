@@ -25,7 +25,6 @@
 #include <algorithm>	  // for __any_of_fn, any_of, find_if
 #include <format>		  // for format
 #include <functional>	  // for invoke
-#include <limits>
 #include <ostream>		  // for basic_ostream, endl
 #include <ranges>		  // for __find_if_fn
 #include <string>		  // for basic_string, char_traits, operator<<, string
@@ -392,14 +391,13 @@ auto Sorcery::Inventory::replace_item(const unsigned int slot, Item item) -> boo
 	return true;
 }
 
-auto Sorcery::Inventory::get_regeneration() const -> int {
+auto Sorcery::Inventory::get_regeneration() const -> long long {
 
-	// Sum all carried items before clamping so healing and drain cancel in any order.
+	// Character applies poison and other losses before limiting the total to an int.
 	long long total{0};
 	for (const auto &item : _items)
 		total += item.get_regen();
-	return static_cast<int>(
-		std::clamp<long long>(total, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
+	return total;
 }
 
 namespace Sorcery {

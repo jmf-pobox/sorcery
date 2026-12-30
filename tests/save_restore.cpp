@@ -2,7 +2,9 @@
 #include "common/macro.hpp"
 #include "core/context.hpp"
 #include "core/controller/controller.hpp"
+#include "core/controller/menubuilder.hpp"
 #include "core/controller/menuhandler.hpp"
+#include "core/random.hpp"
 #include "core/resources.hpp"
 #include "core/system.hpp"
 #include "game/game.hpp"
@@ -21,6 +23,7 @@
 #include "types/state.hpp"
 #include <SDL.h> // Use SDL's portable entry point, including SDL_main on Windows.
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -113,6 +116,39 @@ auto check_hit_points() -> void {
 	require(!hero.is_poisoned(), "Death should clear poison");
 }
 
+auto check_castle_teleport(Context &ctx) -> void {
+	using enum Enums::Character::Ability;
+	using enum Enums::Character::Status;
+	using enum Game::MazeExit;
+	Game game{ctx, Game::Initialisation::EMPTY};
+	auto &hero{game.characters.try_emplace(1, &ctx).first->second};
+	game.state->set_party({1});
+	hero[MAX_HP] = 3;
+	hero[HP_GAIN_PER_TURN] = 0;
+	hero[HP_LOSS_PER_TURN] = 0;
+	hero.set_status(OK);
+	hero.set_current_hp(3);
+	hero[POISON_STRENGTH] = 2;
+	hero.apply_regeneration_and_poison();
+	require(hero.get_current_hp() == 1, "Expected a surviving hero");
+	require(game.maze_exit(false) == NONE, "A survivor left without a teleport");
+	require(game.maze_exit(true) == TOWN, "A survivor missed the castle teleport");
+	hero.apply_regeneration_and_poison();
+	require(hero.get_status() == DEAD, "Poison did not kill the last hero");
+	require(game.maze_exit(true) == GRAVEYARD, "Castle teleport bypassed the graveyard");
+	require(game.maze_exit(false) == GRAVEYARD, "Ordinary party wipe missed the graveyard");
+	game.state->set_party({1, 2});
+	require(game.maze_exit(true) == GRAVEYARD, "A missing companion prevented a wipe");
+	game.state->set_party({1});
+	game.characters.try_emplace(2, &ctx);
+	require(game.maze_exit(true) == GRAVEYARD, "A hero outside the party prevented a wipe");
+	game.state->set_party({1, 2});
+	for (const auto status : {AFRAID, SILENCED}) {
+		game.characters.at(2).set_status(status);
+		require(game.maze_exit(true) == TOWN, "A surviving companion missed the teleport");
+	}
+}
+
 auto check_inventory_slots() -> void {
 	Inventory pack;
 	Item sword;
@@ -173,6 +209,69 @@ auto check_field_casting(Context &ctx, Game &game) -> void {
 	spells.begin({.spell = MILWA, .caster_id = id, .target_id = {}});
 	require(priest.magic().priest_current_spellpoints().at(1) + 1 == points, "Expected one cast after recovery");
 	require(game.state->get_lit_turns() > 5, "MILWA did not renew the light");
+}
+
+auto check_regeneration_limits(const Context &ctx) -> void {
+	using enum Enums::Character::Ability;
+	using enum Enums::Items::TypeID;
+	Inventory pack;
+	auto ring{ctx.resources->items->get(RING_OF_HEALING)};
+	ring.set_regen(std::numeric_limits<int>::max());
+	require(pack.add_type(ring, true), "Cannot add strong ring");
+	require(pack.add_type(ctx.resources->items->get(RING_OF_HEALING), false), "Cannot add unidentified ring");
+	Character hero{};
+	hero.inventory = pack;
+	hero[HP_GAIN_PER_TURN] = 0;
+	hero[HP_LOSS_PER_TURN] = 0;
+	hero[POISON_STRENGTH] = std::numeric_limits<int>::max();
+	require(hero.get_hp_adjustment() == 1, "Healing was capped before applying poison");
+	hero[POISON_STRENGTH] = 0;
+	require(hero.get_hp_adjustment() == std::numeric_limits<int>::max(), "Overflow turned healing into damage");
+	require(pack.add_type(ctx.resources->items->get(RING_OF_DEATH), true), "Cannot add drain");
+	require(pack.get_regeneration() == std::numeric_limits<int>::max() - 2, "Healing was capped before drain");
+	pack.clear();
+	ring.set_regen(std::numeric_limits<int>::min());
+	require(pack.add_type(ring, true), "Cannot add strong drain");
+	require(pack.add_type(ctx.resources->items->get(RING_OF_DEATH), true), "Cannot add second drain");
+	hero.inventory = pack;
+	require(hero.get_hp_adjustment() == std::numeric_limits<int>::min(), "Overflow turned damage into healing");
+}
+
+auto check_carried_regeneration(const Context &ctx) -> void {
+	using enum Enums::Items::TypeID;
+	using enum Enums::Character::Ability;
+	using enum Enums::Character::Status;
+	const auto &items{*ctx.resources->items};
+	Inventory pack;
+	require(pack.add_type(items.get(RING_OF_HEALING), true), "Cannot add healing ring");
+	require(pack.get_regeneration() == 1, "A healing ring should restore one HP");
+	require(pack.add_type(items.get(RING_OF_HEALING), true), "Cannot add second ring");
+	require(pack.get_regeneration() == 2, "Two healing rings should restore two HP");
+	require(pack.add_type(items.get(RING_OF_DEATH), true), "Cannot add death ring");
+	require(pack.get_regeneration() == -1, "Two healing rings and a death ring should drain one HP");
+	Inventory reversed;
+	Item drain{items.get(RING_OF_DEATH)};
+	drain.set_equipped(true);
+	reversed.add(drain);
+	require(reversed.add_type(items.get(RING_OF_HEALING), false), "Cannot add unidentified ring");
+	require(reversed.add_type(items.get(RING_OF_HEALING), true), "Cannot add healing ring");
+	require(reversed.get_regeneration() == -1, "Order or equipment changed the combined HP adjustment");
+	Character hero{};
+	hero.set_status(OK);
+	hero[MAX_HP] = 10;
+	hero.set_current_hp(4);
+	hero[HP_GAIN_PER_TURN] = 0;
+	hero[HP_LOSS_PER_TURN] = 0;
+	hero[POISON_STRENGTH] = 1;
+	require(hero.inventory.add_type(items.get(RING_OF_DEATH), true), "Cannot add death ring");
+	require(hero.inventory.get_regeneration() == -3, "A carried death ring should drain three HP");
+	hero.apply_regeneration_and_poison();
+	require(hero.get_current_hp() == 0 && hero.get_status() == DEAD, "Poison and drain should kill the hero");
+	require(hero.inventory.add_type(items.get(RING_OF_DEATH), true), "Cannot add second death ring");
+	require(hero.inventory.get_regeneration() == -6, "Two death rings should drain six HP");
+	require(hero.inventory.add_type(items.get(AMULET_OF_WERDNA), true), "Cannot add amulet");
+	require(hero.inventory.add_type(items.get(GARB_OF_LORDS), true), "Cannot add garb");
+	require(hero.inventory.get_regeneration() == 0, "The amulet and garb should offset two death rings");
 }
 
 auto check_party_gold(Context &ctx, Game &game) -> void {
@@ -264,6 +363,68 @@ auto check_healing_dice(Context &ctx) -> void {
 	check_healing_spell(ctx, game, DIOS, 1);
 	check_healing_spell(ctx, game, DIAL, 2);
 	check_healing_spell(ctx, game, DIALMA, 3);
+}
+
+auto check_temple_patients(Context &ctx, Game &game) -> void {
+	using enum Enums::Character::Location;
+	using enum Enums::Character::Status;
+	game.wipe_data();
+	game.reset();
+	unsigned int id{0};
+	for (const auto status : {ASLEEP, HELD, DEAD, STONED, ASHES, AFRAID}) {
+		auto &hero{game.characters.try_emplace(++id, &ctx).first->second};
+		hero.create().create_class_alignment(Enums::Character::Class::FIGHTER, Enums::Character::Align::GOOD);
+		hero.create().finalise();
+		hero.create().set_name(std::format("Hero {}", id));
+		hero.set_status(status);
+		hero.set_location(PARTY);
+		hero[Enums::Character::Ability::POISON_STRENGTH] = 1;
+		require(game.save_character(hero) == id, "Unexpected saved hero ID");
+	}
+	game.state->set_party({6, 2, 3, 1, 4, 5});
+	game.return_party_to_town();
+	game.save_game();
+	game.characters.clear();
+	game.load_game();
+	require(game.characters.size() == 6, "Missing hero after returning to town");
+	require(game.state->get_party_characters() == std::vector<unsigned int>{6, 1},
+			"Returning patients stayed in the party or changed its order");
+	for (const auto &[number, hero] : game.characters) {
+		const auto location{number == 1 || number == 6 ? PARTY : TEMPLE};
+		require(hero.get_location() == location, "Incorrect destination after leaving the maze");
+		require(!hero.is_poisoned(), "Returning hero is still poisoned");
+	}
+	require(game.characters.at(2).get_status() == HELD, "Returning to town cured paralysis");
+	require(game.characters.at(3).get_status() == DEAD, "Returning to town revived the dead");
+	require(game.characters.at(1).get_status() == OK && game.characters.at(6).get_status() == OK,
+			"Temporary combat status persisted in town");
+
+	auto &lost{game.characters.at(6)};
+	lost.set_status(LOST);
+	lost.set_current_hp(0);
+	lost.coordinate = Coordinate{1, 1};
+	lost.depth = -1;
+	game.return_party_to_town();
+	require(game.state->get_party_characters() == std::vector{1u}, "Lost hero stayed in the party");
+	require(lost.get_status() == LOST && lost.get_location() == NO_LOCATION, "Lost hero can still rejoin");
+	require(!lost.coordinate.has_value() && !lost.depth.has_value(), "Lost hero kept the previous maze location");
+	game.save_game();
+	game.characters.clear();
+	game.load_game();
+	require(game.state->get_party_characters() == std::vector{1u}, "Lost hero rejoined after loading");
+	require(game.characters.at(6).get_status() == LOST && game.characters.at(6).get_location() == NO_LOCATION,
+			"Lost hero's permanent state did not survive loading");
+
+	game.characters.at(3).set_location(MAZE);
+	game.characters.at(4).set_location(TAVERN); // A patient saved before explicit temple routing.
+	MenuBuilder menus{ctx};
+	std::vector<std::string> items;
+	std::vector<int> ids;
+	menus.build("temple_heal_menu", 40, items, ids, false);
+	require(ids == std::vector{2, 4, 5}, "Temple listed a stranded or lost hero, or hid a town patient");
+	game.characters.at(6).set_location(TAVERN); // Older saves can put a lost hero in the tavern.
+	menus.build("add_menu", 40, items, ids, false);
+	require(ids == std::vector{4}, "Tavern offered a permanently lost hero");
 }
 
 auto check_empty_game(Context &ctx, unsigned int saved_id) -> void {
@@ -486,13 +647,17 @@ int main(int argc, char **argv) {
 		require(suite == "restore", "Unknown test suite");
 		check_restoration(ctx, game);
 		check_field_casting(ctx, game);
+		check_carried_regeneration(ctx);
+		check_regeneration_limits(ctx);
 		check_expedition(ctx, game);
 		Sorcery::Test::check_persistence_matrix(ctx, game);
 		check_healing_targets(ctx, game);
 		check_party_gold(ctx, game);
 		check_healing_dice(ctx);
 		check_inventory_slots();
+		check_castle_teleport(ctx);
 		check_hit_points();
+		check_temple_patients(ctx, game);
 		std::cout << "Binary quickload and XML character restoration checks passed\n";
 	} catch (const std::exception &error) {
 		std::cerr << error.what() << '\n';

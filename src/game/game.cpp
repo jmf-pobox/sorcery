@@ -101,6 +101,27 @@ auto Sorcery::Game::swap_saved_state(Game &other) noexcept -> void {
 	std::swap(_events, other._events);
 }
 
+auto Sorcery::Game::maze_exit(bool returning_to_town) const -> MazeExit {
+	using enum MazeExit;
+	// Poison can kill the last survivor on the step that activates the teleporter.
+	if (party_wiped_out())
+		return GRAVEYARD;
+	return returning_to_town ? TOWN : NONE;
+}
+
+auto Sorcery::Game::party_wiped_out() const -> bool {
+	using enum Enums::Character::Status;
+	for (const auto id : state->get_party_characters()) {
+		const auto member{characters.find(id)};
+		if (member == characters.end())
+			continue;
+		const auto status{member->second.get_status()};
+		if (status == OK || status == AFRAID || status == SILENCED)
+			return false;
+	}
+	return true;
+}
+
 auto Sorcery::Game::reset() -> void {
 
 	_create_game();
@@ -114,12 +135,17 @@ auto Sorcery::Game::wipe_data() -> void {
 
 auto Sorcery::Game::return_party_to_town() -> void {
 	using enum Enums::Character::Status;
-	// Walk a copy so adjacent patients leave together and the other heroes keep their order.
+	// Walk a copy so adjacent patients leave together and the others keep their order.
 	for (const auto id : state->get_party_characters()) {
 		auto &hero{characters.at(id)};
 		hero.set_poisoned_rate(0);
 		const auto status{hero.get_status()};
-		if (status == HELD || status == STONED || status == DEAD || status == ASHES) {
+		if (status == AFRAID || status == ASLEEP) {
+			hero.set_status(OK);
+		} else if (status == LOST) {
+			state->remove_character_by_id(id);
+			hero.set_location(Enums::Character::Location::NO_LOCATION);
+		} else if (status == HELD || status == STONED || status == DEAD || status == ASHES) {
 			state->remove_character_by_id(id);
 			hero.set_location(Enums::Character::Location::TEMPLE);
 		}
